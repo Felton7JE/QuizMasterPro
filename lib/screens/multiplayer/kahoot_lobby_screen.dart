@@ -1,23 +1,24 @@
+import 'dart:async';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../widgets/core/exit_confirm_scope.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'dart:async';
-import '../../providers/game/room_provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../../services/api_service.dart';
+import '../../config/api_config.dart';
+import '../../models/room_model.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../providers/core/websocket_provider.dart';
-
-import '../../models/room_model.dart';
-import '../../widgets/core/custom_button.dart';
-import '../../widgets/profile/cosmetic_avatar.dart';
-import '../../widgets/economy/vip_badge_widget.dart';
-import '../../utils/snackbar_utils.dart';
-import '../../utils/format_utils.dart';
 import '../../providers/economy/store_provider.dart';
-import '../../config/api_config.dart';
-import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import '../../providers/game/room_provider.dart';
+import '../../services/api_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/exit_confirm_scope.dart';
+import '../../widgets/core/loading_logo.dart';
+import '../../widgets/economy/vip_badge_widget.dart';
+import '../../widgets/neo/neo_widgets.dart';
+import '../../widgets/profile/cosmetic_avatar.dart';
 
 class KahootLobbyScreen extends StatefulWidget {
   const KahootLobbyScreen({super.key});
@@ -26,37 +27,18 @@ class KahootLobbyScreen extends StatefulWidget {
   State<KahootLobbyScreen> createState() => _KahootLobbyScreenState();
 }
 
-class _KahootLobbyScreenState extends State<KahootLobbyScreen>
-    with TickerProviderStateMixin {
+class _KahootLobbyScreenState extends State<KahootLobbyScreen> {
   RoomModel? _currentRoom;
   bool _isLoading = true;
   String? _error;
   Timer? _refreshTimer;
   bool _isStartingGame = false;
 
-  late AnimationController _pulseController;
-  late AnimationController _slideController;
-
   @override
   void initState() {
     super.initState();
-
-    _pulseController = AnimationController(
-      duration: const Duration(seconds: 2),
-      vsync: this,
-    )..repeat(reverse: true);
-
-    _slideController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-
     _loadRoomData();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _connectWebSocket();
-    });
-
+    WidgetsBinding.instance.addPostFrameCallback((_) => _connectWebSocket());
     _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted) {
         _refreshTimer?.cancel();
@@ -64,17 +46,14 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
       }
       _refreshRoomData();
     });
-
-    _slideController.forward();
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
-    _pulseController.dispose();
-    _slideController.dispose();
     try {
-      Provider.of<WebSocketProvider>(context, listen: false).removeListener(_onWebSocketEvent);
+      Provider.of<WebSocketProvider>(context, listen: false)
+          .removeListener(_onWebSocketEvent);
     } catch (_) {}
     super.dispose();
   }
@@ -131,7 +110,7 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
         'gameId': gameId,
         'startsAt': event.startsAt.toIso8601String(),
         'playerCategory': playerCategory,
-        'gameMode': 'KAHOOT', // sinaliza ao countdown para ir para /kahoot-game
+        'gameMode': 'KAHOOT',
       },
     );
   }
@@ -142,27 +121,18 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
 
     final wsProv = Provider.of<WebSocketProvider>(context, listen: false);
     wsProv.connectToRoom(roomCode);
-
-    // Mesmo padrão do Duel Lobby: escuta GAME_STARTED → vai para countdown
     wsProv.addListener(_onWebSocketEvent);
   }
 
   Future<void> _refreshRoomData() async {
-    if (!mounted) return;
-    if (_currentRoom != null) {
-      try {
-        final roomProvider = Provider.of<RoomProvider>(context, listen: false);
-        await roomProvider.refreshRoomDetails();
-        if (mounted) {
-          final updatedRoom = roomProvider.currentRoom;
-          setState(() {
-            _currentRoom = updatedRoom;
-          });
-        }
-      } catch (e) {
-        // Ignora erros de polling
+    if (!mounted || _currentRoom == null) return;
+    try {
+      final roomProvider = Provider.of<RoomProvider>(context, listen: false);
+      await roomProvider.refreshRoomDetails();
+      if (mounted) {
+        setState(() => _currentRoom = roomProvider.currentRoom);
       }
-    }
+    } catch (_) {}
   }
 
   Future<void> _startGame() async {
@@ -178,10 +148,8 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
       }
 
       final roomProvider = Provider.of<RoomProvider>(context, listen: false);
-
-      // Auto-ready todos os jogadores (igual ao Duel Lobby)
       if (_currentRoom != null) {
-        for (var player in _currentRoom!.players) {
+        for (final player in _currentRoom!.players) {
           if (!player.isReady) {
             await roomProvider.setPlayerReady(player.userId);
           }
@@ -190,12 +158,11 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
       }
 
       final success = await roomProvider.startGame(currentUser.id);
-
       if (!success && mounted) {
         setState(() => _isStartingGame = false);
-        AppSnackBar.showError(context, roomProvider.error ?? 'Falha ao iniciar o jogo');
+        AppSnackBar.showError(
+            context, roomProvider.error ?? 'Falha ao iniciar o jogo');
       }
-      // Navegação é tratada pelo WebSocket GAME_STARTED
     } catch (e) {
       if (mounted) {
         setState(() => _isStartingGame = false);
@@ -207,52 +174,52 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
   @override
   Widget build(BuildContext context) {
     return ExitConfirmScope(
-          title: 'Sair da sala?',
-          message: 'Se saíres agora, deixas a sala e os outros jogadores seguem sem ti.',
-          confirmLabel: 'Sair da sala',
-          icon: Icons.meeting_room_rounded,
-          onConfirm: () {
-            final auth = Provider.of<AuthProvider>(context, listen: false);
-            Provider.of<WebSocketProvider>(context, listen: false).disconnect();
-            Provider.of<RoomProvider>(context, listen: false)
-                .leaveRoom(auth.currentUser?.id ?? '');
-            Navigator.of(context).pushNamedAndRemoveUntil('/menu', (route) => false);
-          },
+      title: 'Sair da sala?',
+      message: 'Se saíres agora, deixas a sala e os outros jogadores seguem sem ti.',
+      confirmLabel: 'Sair da sala',
+      icon: Icons.meeting_room_rounded,
+      onConfirm: () {
+        final auth = Provider.of<AuthProvider>(context, listen: false);
+        Provider.of<WebSocketProvider>(context, listen: false).disconnect();
+        Provider.of<RoomProvider>(context, listen: false)
+            .leaveRoom(auth.currentUser?.id ?? '');
+        Navigator.of(context).pushNamedAndRemoveUntil('/menu', (route) => false);
+      },
       child: _buildScreen(context),
     );
   }
 
   Widget _buildScreen(BuildContext context) {
+    final nb = context.nb;
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0F172A),
-        body: Center(child: LoadingLogo(size: 60)),
-      );
+      return const NeoScaffold(body: Center(child: LoadingLogo(size: 60)));
     }
 
     if (_error != null || _currentRoom == null) {
-      return Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
+      return NeoScaffold(
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, color: Colors.red, size: 48),
+              const Icon(Icons.error_outline_rounded,
+                  color: AppColors.accentCoral, size: 48),
               const SizedBox(height: 16),
               Text(
                 _error ?? 'Erro desconhecido',
-                style: const TextStyle(color: Colors.white, fontSize: 16),
+                style: TextStyle(color: nb.ink, fontSize: 16),
               ),
-              const SizedBox(height: 24),
-              CustomButton(
-                text: 'Voltar ao Menu',
+              const SizedBox(height: 20),
+              NeoButton(
+                label: 'Voltar ao Menu',
                 onPressed: () {
-                  final auth = Provider.of<AuthProvider>(context, listen: false);
-                  Provider.of<WebSocketProvider>(context, listen: false).disconnect();
-                  Provider.of<RoomProvider>(context, listen: false).leaveRoom(auth.currentUser?.id ?? '');
+                  final auth =
+                      Provider.of<AuthProvider>(context, listen: false);
+                  Provider.of<WebSocketProvider>(context, listen: false)
+                      .disconnect();
+                  Provider.of<RoomProvider>(context, listen: false)
+                      .leaveRoom(auth.currentUser?.id ?? '');
                   Navigator.pushReplacementNamed(context, '/menu');
                 },
-                isPrimary: true,
               ),
             ],
           ),
@@ -262,183 +229,153 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
 
     final authProvider = Provider.of<AuthProvider>(context);
     final currentUser = authProvider.currentUser;
-
     final hostPlayer = _currentRoom!.players.firstWhere(
       (p) => p.isHost || p.userId == _currentRoom!.hostId?.toString(),
       orElse: () => _currentRoom!.players.isNotEmpty
           ? _currentRoom!.players.first
           : PlayerInRoom(
-              userId: '', username: 'Host', fullName: 'Host',
-              isReady: false, isHost: true),
+              userId: '',
+              username: 'Host',
+              fullName: 'Host',
+              isReady: false,
+              isHost: true,
+            ),
     );
-
     final isHost = hostPlayer.userId == currentUser?.id;
     final playerCount = _currentRoom!.players.length;
-    final bool canStart = isHost && playerCount >= 2;
+    final canStart = isHost && playerCount >= 2;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text(
-          'Lobby Kahoot',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        title: 'Lobby Arena',
         actions: [
-          Container(
-            margin: const EdgeInsets.all(8),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF334155)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.copy, color: Color(0xFF6366F1), size: 14),
-                const SizedBox(width: 6),
-                GestureDetector(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: _currentRoom!.roomCode));
-                    AppSnackBar.showSuccess(context, 'Código copiado!');
-                  },
-                  child: SelectableText(
-                    'CÓDIGO: ${_currentRoom!.roomCode}',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1),
-                  ),
-                ),
-              ],
-            ),
+          NeoPill(
+            label: _currentRoom!.roomCode,
+            icon: Icons.copy_rounded,
+            backgroundColor: nb.pillGold,
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: _currentRoom!.roomCode));
+              AppSnackBar.showSuccess(
+                  context, 'Código ${_currentRoom!.roomCode} copiado!');
+            },
           ),
         ],
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
           child: Column(
             children: [
               Text(
                 _currentRoom!.roomName,
-                style: const TextStyle(
-                    fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: nb.ink,
+                ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Compartilhe o código para os jogadores entrarem',
-                style: TextStyle(fontSize: 14, color: Colors.grey[400]),
-              ),
-              const SizedBox(height: 24),
-
-              // Game Details Card — idêntico ao Duel Lobby
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF334155)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildDetailItem(Icons.timer,
-                            '${_currentRoom!.questionTime}s', 'Por Pergunta'),
-                        _buildDetailItem(Icons.format_list_numbered,
-                            '${_currentRoom!.questionCount}', 'Questões'),
-                        _buildDetailItem(
-                            Icons.bar_chart,
-                            FormatUtils.formatDifficulty(_currentRoom!.difficulty),
-                            'Dificuldade'),
-                      ],
-                    ),
-                    const Divider(color: Color(0xFF334155), height: 32),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.category,
-                            color: Color(0xFF6366F1), size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _currentRoom!.categories.join(', '),
-                            style: const TextStyle(color: Colors.white, fontSize: 14),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Players Section
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFF334155)),
+              const SizedBox(height: 12),
+              NeoStatRow(
+                items: [
+                  NeoStatItem(
+                      value: '${_currentRoom!.questionTime}s',
+                      label: 'Por Pergunta'),
+                  NeoStatItem(
+                      value: '${_currentRoom!.questionCount}',
+                      label: 'Questões'),
+                  NeoStatItem(
+                    value:
+                        FormatUtils.formatDifficulty(_currentRoom!.difficulty),
+                    label: 'Dificuldade',
                   ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              NeoPill(
+                label: _currentRoom!.categories
+                    .map(FormatUtils.formatCategory)
+                    .join(', '),
+                icon: Icons.category_rounded,
+                backgroundColor: nb.pillPink,
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: NeoCard(
+                  padding: const EdgeInsets.all(14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.people, color: Color(0xFF6366F1), size: 20),
-                          const SizedBox(width: 8),
+                          const NeoIconTile(
+                            icon: Icons.groups_rounded,
+                            backgroundColor: AppColors.accentGold,
+                            size: 32,
+                            iconSize: 17,
+                          ),
+                          const SizedBox(width: 10),
                           Text(
                             '$playerCount Jogador${playerCount != 1 ? "es" : ""} na Sala',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16),
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       Expanded(
                         child: playerCount == 0
-                            ? const Center(
-                                child: Text('Nenhum jogador ainda...',
-                                    style: TextStyle(color: Colors.white54)),
+                            ? Center(
+                                child: Text(
+                                  'Nenhum jogador ainda...',
+                                  style: TextStyle(color: nb.mutedInk),
+                                ),
                               )
                             : ListView.separated(
                                 itemCount: _currentRoom!.players.length,
-                                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 8),
                                 itemBuilder: (_, index) {
                                   final player = _currentRoom!.players[index];
-                                  final storeProvider = context.read<StoreProvider>();
-                                  final bannerUrl = storeProvider.getBannerUrl(player.activeBannerId);
-                                  final resolvedBanner = ApiConfig.resolveAssetUrl(bannerUrl);
+                                  final storeProvider =
+                                      context.read<StoreProvider>();
+                                  final bannerUrl = storeProvider
+                                      .getBannerUrl(player.activeBannerId);
+                                  final resolvedBanner =
+                                      ApiConfig.resolveAssetUrl(bannerUrl);
+                                  final displayName =
+                                      FormatUtils.formatPublicUsername(
+                                          player.username);
 
                                   return Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF1E293B),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFF334155)),
+                                      color: nb.surfaceAlt,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                          color: nb.border, width: 1.5),
                                       image: resolvedBanner != null
                                           ? DecorationImage(
                                               image: CachedNetworkImageProvider(
                                                 resolvedBanner,
-                                                headers: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
+                                                headers: ApiService.token !=
+                                                        null
+                                                    ? {
+                                                        'Authorization':
+                                                            'Bearer ${ApiService.token}'
+                                                      }
+                                                    : null,
                                               ),
                                               fit: BoxFit.cover,
                                               colorFilter: ColorFilter.mode(
-                                                Colors.black.withValues(alpha: 0.6),
+                                                Colors.black
+                                                    .withValues(alpha: 0.55),
                                                 BlendMode.darken,
                                               ),
                                             )
@@ -447,38 +384,33 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
                                     child: Row(
                                       children: [
                                         CosmeticAvatar(
-                                          radius: 20,
+                                          radius: 18,
                                           avatarUrl: player.avatar,
-                                          username: player.username,
+                                          username: displayName,
                                           activeAvatarId: player.activeAvatarId,
                                           activeFrameId: player.activeFrameId,
                                           isVip: player.isVip,
                                         ),
-                                        const SizedBox(width: 12),
+                                        const SizedBox(width: 10),
                                         Expanded(
                                           child: VipUsernameText(
-                                            username: player.username,
+                                            username: displayName,
                                             isVip: player.isVip,
-                                            style: const TextStyle(
-                                                color: Colors.white, fontSize: 15),
+                                            style: TextStyle(
+                                              color: resolvedBanner != null
+                                                  ? Colors.white
+                                                  : nb.ink,
+                                              fontSize: 14,
+                                            ),
                                           ),
                                         ),
                                         if (player.isHost)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF6366F1)
-                                                  .withValues(alpha: 0.2),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: const Text(
-                                              'Criador',
-                                              style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Color(0xFF6366F1)),
-                                            ),
+                                          const NeoPill(
+                                            label: 'Anfitrião',
+                                            backgroundColor:
+                                                AppColors.accentGold,
+                                            textColor: AppColors.onBrightInk,
+                                            fontSize: 10,
                                           ),
                                       ],
                                     ),
@@ -490,51 +422,51 @@ class _KahootLobbyScreenState extends State<KahootLobbyScreen>
                   ),
                 ),
               ),
-
-              const SizedBox(height: 24),
-
-              // Botões — mesmo padrão do Duel Lobby
-              if (isHost) ...[
-                if (_isStartingGame)
-                  const LoadingLogo(size: 60)
-                else
-                  SizedBox(
-                    width: double.infinity,
-                    child: CustomButton(
-                      text: canStart
-                          ? 'Iniciar Kahoot!'
-                          : 'Aguardando jogadores (mín. 2)...',
-                      onPressed: canStart ? () => _startGame() : null,
-                      isPrimary: canStart,
-                      isLarge: true,
-                    ),
+              const SizedBox(height: 14),
+              if (isHost)
+                NeoButton(
+                  fullWidth: true,
+                  height: 52,
+                  variant: canStart
+                      ? NeoButtonVariant.primary
+                      : NeoButtonVariant.surface,
+                  isLoading: _isStartingGame,
+                  label: canStart
+                      ? 'INICIAR ARENA →'
+                      : 'Aguardando jogadores (mín. 2)...',
+                  onPressed: canStart && !_isStartingGame ? _startGame : null,
+                )
+              else
+                NeoCard(
+                  backgroundColor: nb.heroBg,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: AppColors.accentPink,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Aguardando o anfitrião iniciar...',
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
-              ] else ...[
-                const Text(
-                  'Aguardando o anfitrião iniciar a partida...',
-                  style: TextStyle(color: Colors.white70, fontSize: 16),
                 ),
-                const SizedBox(height: 16),
-                const LoadingLogo(size: 60),
-              ],
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildDetailItem(IconData icon, String value, String label) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 28),
-        const SizedBox(height: 8),
-        Text(value,
-            style: const TextStyle(
-                color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-      ],
     );
   }
 }

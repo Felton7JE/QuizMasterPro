@@ -10,7 +10,10 @@ import '../../models/season_models.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../services/api_service.dart';
 import '../../services/asset_manager_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
 import '../../widgets/core/local_asset_image.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import '../../utils/snackbar_utils.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 
@@ -122,66 +125,59 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
   Widget _buildDownloadBanner() {
     if (!_needsResourceDownload) return const SizedBox.shrink();
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.indigoAccent.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.download_for_offline_rounded,
-              color: Colors.white, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Recursos da Temporada',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-                Text(
-                  'Baixe o plano de fundo e ícones do mapa.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
+      child: NeoCard(
+        backgroundColor: AppColors.accentSky,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            NeoIconTile(
+              icon: Icons.download_for_offline_rounded,
+              backgroundColor: context.nb.surface,
+              iconColor: context.nb.ink,
+              size: 40,
+              iconSize: 22,
             ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.indigoAccent,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Recursos da Temporada',
+                    style: TextStyle(
+                      color: AppColors.onBrightInk,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    'Baixe o plano de fundo e ícones do mapa.',
+                    style: TextStyle(
+                      color: AppColors.onBrightInk,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-            onPressed: () {
-              Navigator.pushNamed(context, '/resource-download').then((_) {
-                _checkIfResourcesNeedDownload();
-              });
-            },
-            child: const Text('Baixar',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
+            const SizedBox(width: 8),
+            NeoButton(
+              label: 'Baixar',
+              height: 36,
+              fontSize: 12,
+              variant: NeoButtonVariant.surface,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              onPressed: () {
+                Navigator.pushNamed(context, '/resource-download').then((_) {
+                  _checkIfResourcesNeedDownload();
+                });
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -269,149 +265,155 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final seasonProv = context.watch<SeasonProvider>();
     final data = seasonProv.seasonData;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: nb.background,
       extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.black.withValues(alpha: 0.35),
-        elevation: 0,
-        flexibleSpace: Container(
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.black.withValues(alpha: 0.7),
-                Colors.transparent,
-              ],
-            ),
+            color: nb.surface.withValues(alpha: 0.94),
+            border: Border(bottom: BorderSide(color: nb.border, width: 2)),
           ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pushNamedAndRemoveUntil(
-              context, '/menu', (route) => false),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.map_rounded, color: Colors.orange),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Jornada da Temporada',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                  color: Colors.white,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (data != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              margin: const EdgeInsets.only(right: 16),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                    color: Colors.orange.withValues(alpha: 0.6), width: 1.5),
-              ),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.star_rounded,
-                      color: Colors.orange, size: 18),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Lvl ${data.currentLevel}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                  InkWell(
+                    onTap: () => Navigator.pushNamedAndRemoveUntil(
+                      context,
+                      '/menu',
+                      (route) => false,
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: nb.background,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: nb.border, width: 2),
+                        boxShadow: nb.pillShadow(),
+                      ),
+                      child: Icon(Icons.arrow_back_rounded, color: nb.ink, size: 20),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Icon(Icons.bolt_rounded,
-                      color: Colors.cyanAccent, size: 18),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${data.seasonPoints} PTs',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Jornada da Temporada',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                        color: nb.ink,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (data != null)
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        NeoPill(
+                          label: 'Lvl ${data.currentLevel}',
+                          icon: Icons.star_rounded,
+                          backgroundColor: AppColors.accentGold,
+                          textColor: AppColors.onBrightInk,
+                          iconColor: AppColors.onBrightInk,
+                          tabularNumbers: true,
+                        ),
+                        NeoPill(
+                          label: '${data.seasonPoints} PTs',
+                          icon: Icons.bolt_rounded,
+                          backgroundColor: AppColors.accentSky,
+                          textColor: AppColors.onBrightInk,
+                          iconColor: AppColors.onBrightInk,
+                          tabularNumbers: true,
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
-        ],
+          ),
+        ),
       ),
       body: seasonProv.isLoading
-          ? const Center(
-              child: LoadingLogo(size: 60),
-            )
+          ? const Center(child: LoadingLogo(size: 56))
           : seasonProv.error != null
               ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.error_outline,
-                          color: Colors.redAccent, size: 48),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Erro ao carregar mapa: ${seasonProv.error}',
-                        style: const TextStyle(color: Colors.white70),
-                        textAlign: TextAlign.center,
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: NeoCard(
+                      backgroundColor: nb.surface,
+                      borderColor: AppColors.accentCoral,
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const NeoIconTile(
+                            icon: Icons.error_outline_rounded,
+                            backgroundColor: AppColors.accentCoral,
+                            size: 52,
+                            iconSize: 28,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Erro ao carregar mapa: ${seasonProv.error}',
+                            style: TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          NeoButton(
+                            label: 'Tentar Novamente',
+                            icon: Icons.refresh_rounded,
+                            onPressed: () {
+                              final auth = context.read<AuthProvider>();
+                              if (auth.currentUser != null) {
+                                context
+                                    .read<SeasonProvider>()
+                                    .fetchSeasonProgress(auth.currentUser!.id);
+                              }
+                            },
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () {
-                          final auth = context.read<AuthProvider>();
-                          if (auth.currentUser != null) {
-                            context
-                                .read<SeasonProvider>()
-                                .fetchSeasonProgress(auth.currentUser!.id);
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6366F1),
-                        ),
-                        child: const Text('Tentar Novamente'),
-                      ),
-                    ],
+                    ),
                   ),
                 )
               : data == null
-                  ? const Center(
-                      child: Text('Nenhuma temporada ativa.',
-                          style: TextStyle(color: Colors.white)),
+                  ? Center(
+                      child: NeoCard(
+                        backgroundColor: nb.surface,
+                        child: Text(
+                          'Nenhuma temporada ativa.',
+                          style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w700),
+                        ),
+                      ),
                     )
                   : _buildMapPath(context, data),
     );
   }
 
   Widget _buildMapPath(BuildContext context, SeasonResponse data) {
-    // A temporada tem sempre 30 níveis fixos no passe
+    final nb = context.nb;
     const int totalLevels = 30;
     final String? bgUrl = ApiService.resolveImageUrl(data.mapBackgroundUrl);
-    final Map<String, String>? authHeaders = ApiService.token != null
-        ? {'Authorization': 'Bearer ${ApiService.token}'}
-        : null;
+    final Map<String, String>? authHeaders =
+        ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null;
 
     final assetManager = context.read<AssetManagerService>();
     final bgPath = bgUrl != null ? assetManager.getLocalPathSync(bgUrl) : null;
-    final topPadding = MediaQuery.of(context).padding.top + kToolbarHeight;
+    final topPadding = MediaQuery.of(context).padding.top + kToolbarHeight + 8;
 
     return Stack(
       children: [
-        // Background do mapa com placeholder (cor sólida enquanto carrega)
         if (bgUrl != null)
           Positioned.fill(
             child: bgPath != null
@@ -419,7 +421,7 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                     File(bgPath),
                     fit: BoxFit.cover,
                     alignment: Alignment.bottomCenter,
-                    color: Colors.black.withValues(alpha: 0.3),
+                    color: Colors.black.withValues(alpha: 0.35),
                     colorBlendMode: BlendMode.darken,
                   )
                 : CachedNetworkImage(
@@ -427,30 +429,23 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                     httpHeaders: authHeaders,
                     fit: BoxFit.cover,
                     alignment: Alignment.bottomCenter,
-                    color: Colors.black.withValues(alpha: 0.3),
+                    color: Colors.black.withValues(alpha: 0.35),
                     colorBlendMode: BlendMode.darken,
-                    placeholder: (context, url) =>
-                        Container(color: const Color(0xFF0F172A)),
+                    placeholder: (context, url) => Container(color: nb.background),
                   ),
           ),
         SingleChildScrollView(
           reverse: true,
           physics: const BouncingScrollPhysics(),
           child: Container(
-            padding: const EdgeInsets.only(
-                top: 100, bottom: 40, left: 20, right: 20),
+            padding: const EdgeInsets.only(top: 100, bottom: 40, left: 20, right: 20),
             child: Center(
               child: Column(
                 children: List.generate(totalLevels, (index) {
-                  // index 0 = nível 30 (topo), index 29 = nível 1 (fundo, onde começa o reverse scroll)
                   final levelNumber = totalLevels - index;
-
-                  // Lógica de nós
                   final isCompleted = levelNumber < data.currentLevel;
                   final isCurrent = levelNumber == data.currentLevel;
                   final isLocked = levelNumber > data.currentLevel;
-
-                  // Calcular offset Sinuoso (curva do mapa)
                   final double offset = math.sin((levelNumber * 0.8)) * 90;
 
                   return SizedBox(
@@ -459,8 +454,14 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                       children: [
                         Transform.translate(
                           offset: Offset(offset, 0),
-                          child: _buildLevelNode(context, levelNumber,
-                              isCompleted, isCurrent, isLocked, data),
+                          child: _buildLevelNode(
+                            context,
+                            levelNumber,
+                            isCompleted,
+                            isCurrent,
+                            isLocked,
+                            data,
+                          ),
                         ),
                         if (index < totalLevels - 1)
                           Padding(
@@ -468,13 +469,12 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                             child: Transform.translate(
                               offset: Offset(offset * 0.5, 0),
                               child: Container(
-                                width: 4,
+                                width: 6,
                                 height: 24,
                                 decoration: BoxDecoration(
-                                  color: isCompleted
-                                      ? Colors.orange
-                                      : Colors.white24,
-                                  borderRadius: BorderRadius.circular(2),
+                                  color: isCompleted ? AppColors.accentGold : nb.surface,
+                                  borderRadius: BorderRadius.circular(3),
+                                  border: Border.all(color: nb.border, width: 1.5),
                                 ),
                               ),
                             ),
@@ -485,8 +485,8 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                 }),
               ),
             ),
-          ), // Container
-        ), // SingleChildScrollView
+          ),
+        ),
         Positioned(
           top: topPadding,
           left: 0,
@@ -497,50 +497,59 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
           Positioned.fill(
             child: Container(
               color: Colors.black54,
-              child: const Center(
-                child: LoadingLogo(size: 60),
-              ),
+              child: const Center(child: LoadingLogo(size: 56)),
             ),
           ),
       ],
     );
   }
 
-  Widget _buildLevelNode(BuildContext context, int levelNumber,
-      bool isCompleted, bool isCurrent, bool isLocked, SeasonResponse data) {
+  Widget _buildLevelNode(
+    BuildContext context,
+    int levelNumber,
+    bool isCompleted,
+    bool isCurrent,
+    bool isLocked,
+    SeasonResponse data,
+  ) {
+    final nb = context.nb;
     SeasonReward? reward;
-    for (var r in data.rewards) {
+    for (final r in data.rewards) {
       if (r.levelRequired == levelNumber) {
         reward = r;
         break;
       }
     }
 
-    final bool isBoss = (reward?.isBossLevel ?? false) ||
+    final isBoss = (reward?.isBossLevel ?? false) ||
         (reward?.bossImageUrl != null) ||
         (levelNumber % 5 == 0);
-    final String? bossImageUrl =
-        ApiService.resolveImageUrl(reward?.bossImageUrl);
-    final String? bossName = reward?.bossName;
+    final bossImageUrl = ApiService.resolveImageUrl(reward?.bossImageUrl);
+    final bossName = reward?.bossName;
 
-    final String? lockedIconUrl =
-        ApiService.resolveImageUrl(data.lockedNodeIconUrl);
-    final String? currentIconUrl =
-        ApiService.resolveImageUrl(data.currentNodeIconUrl);
-    final String? completedIconUrl =
-        ApiService.resolveImageUrl(data.completedNodeIconUrl);
+    final lockedIconUrl = ApiService.resolveImageUrl(data.lockedNodeIconUrl);
+    final currentIconUrl = ApiService.resolveImageUrl(data.currentNodeIconUrl);
+    final completedIconUrl = ApiService.resolveImageUrl(data.completedNodeIconUrl);
+
+    final Color nodeFill = isBoss
+        ? (isCurrent
+            ? AppColors.accentCoral
+            : isCompleted
+                ? AppColors.accentGold
+                : nb.surfaceAlt)
+        : isCompleted
+            ? AppColors.accentMint
+            : isCurrent
+                ? AppColors.accentSky
+                : nb.surfaceAlt;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
         if (isLocked) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Fase bloqueada! Passe de nível na temporada para abrir.'),
-              backgroundColor: Colors.redAccent,
-              duration: Duration(seconds: 2),
-            ),
+          AppSnackBar.showError(
+            context,
+            'Fase bloqueada! Passe de nível na temporada para abrir.',
           );
         } else {
           _showSeasonLevelDetailsModal(
@@ -567,76 +576,17 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                   alignment: Alignment.center,
                   clipBehavior: Clip.none,
                   children: [
-                    // Círculo principal do nó
                     Container(
-                      width: isBoss ? 82 : 68,
-                      height: isBoss ? 82 : 68,
+                      width: isBoss ? 80 : 66,
+                      height: isBoss ? 80 : 66,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: isBoss
-                            ? (isCurrent
-                                ? const LinearGradient(colors: [
-                                    Color(0xFFEF4444),
-                                    Color(0xFF991B1B)
-                                  ])
-                                : isCompleted
-                                    ? const LinearGradient(colors: [
-                                        Color(0xFFF59E0B),
-                                        Color(0xFFD97706)
-                                      ])
-                                    : const LinearGradient(colors: [
-                                        Color(0xFF334155),
-                                        Color(0xFF1E293B)
-                                      ]))
-                            : isCompleted
-                                ? const LinearGradient(colors: [
-                                    Color(0xFF10B981),
-                                    Color(0xFF059669)
-                                  ])
-                                : isCurrent
-                                    ? const LinearGradient(colors: [
-                                        Color(0xFF3B82F6),
-                                        Color(0xFF1D4ED8)
-                                      ])
-                                    : const LinearGradient(colors: [
-                                        Color(0xFF334155),
-                                        Color(0xFF1E293B)
-                                      ]),
-                        boxShadow: isCurrent
-                            ? [
-                                BoxShadow(
-                                  color: (isBoss
-                                          ? Colors.redAccent
-                                          : Colors.blueAccent)
-                                      .withValues(alpha: 0.6),
-                                  blurRadius: 18,
-                                  spreadRadius: 4,
-                                )
-                              ]
-                            : isBoss && isCompleted
-                                ? [
-                                    BoxShadow(
-                                      color:
-                                          Colors.amber.withValues(alpha: 0.4),
-                                      blurRadius: 12,
-                                      spreadRadius: 2,
-                                    )
-                                  ]
-                                : [],
+                        color: nodeFill,
                         border: Border.all(
-                          color: isBoss
-                              ? (isCurrent
-                                  ? Colors.redAccent
-                                  : isCompleted
-                                      ? Colors.amberAccent
-                                      : Colors.white24)
-                              : (isCurrent
-                                  ? Colors.white
-                                  : isCompleted
-                                      ? Colors.greenAccent
-                                      : Colors.white24),
-                          width: isCurrent ? 3.5 : 2,
+                          color: nb.border,
+                          width: isCurrent ? 3 : 2,
                         ),
+                        boxShadow: isCurrent ? nb.cardShadow() : const [],
                       ),
                       child: ClipOval(
                         child: _buildNodeContent(
@@ -652,38 +602,19 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                         ),
                       ),
                     ),
-
-                    // Emblema de Boss no topo
                     if (isBoss)
                       Positioned(
                         top: -10,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            gradient: isCurrent
-                                ? const LinearGradient(colors: [
-                                    Color(0xFFEF4444),
-                                    Color(0xFFDC2626)
-                                  ])
+                            color: isCurrent
+                                ? AppColors.accentCoral
                                 : isCompleted
-                                    ? const LinearGradient(colors: [
-                                        Color(0xFFF59E0B),
-                                        Color(0xFFD97706)
-                                      ])
-                                    : const LinearGradient(colors: [
-                                        Color(0xFF475569),
-                                        Color(0xFF334155)
-                                      ]),
+                                    ? AppColors.accentGold
+                                    : nb.surface,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white, width: 1),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.4),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                            border: Border.all(color: nb.border, width: 1.5),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -692,15 +623,19 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                                 isCompleted
                                     ? Icons.workspace_premium_rounded
                                     : Icons.local_fire_department_rounded,
-                                color: Colors.white,
+                                color: (isCurrent || isCompleted)
+                                    ? AppColors.onBrightInk
+                                    : nb.mutedInk,
                                 size: 12,
                               ),
                               const SizedBox(width: 3),
                               Text(
                                 isCompleted ? 'DERROTADO' : 'BOSS',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
+                                style: TextStyle(
+                                  color: (isCurrent || isCompleted)
+                                      ? AppColors.onBrightInk
+                                      : nb.mutedInk,
+                                  fontWeight: FontWeight.w800,
                                   fontSize: 9,
                                   letterSpacing: 0.5,
                                 ),
@@ -713,54 +648,26 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                 ),
                 const SizedBox(height: 6),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xE60F172A),
+                    color: nb.surface,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isBoss
-                          ? (isCurrent
-                              ? Colors.redAccent.withValues(alpha: 0.8)
-                              : isCompleted
-                                  ? Colors.amber
-                                  : Colors.white24)
-                          : (isCurrent
-                              ? Colors.blueAccent.withValues(alpha: 0.8)
-                              : isCompleted
-                                  ? Colors.greenAccent.withValues(alpha: 0.6)
-                                  : Colors.white12),
-                      width: 1,
+                      color: isCurrent
+                          ? (isBoss ? AppColors.accentCoral : AppColors.accentSky)
+                          : nb.border,
+                      width: isCurrent ? 2 : 1.5,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        isBoss && bossName != null
-                            ? bossName
-                            : 'Fase $levelNumber',
+                        isBoss && bossName != null ? bossName : 'Fase $levelNumber',
                         style: TextStyle(
-                          color: isBoss
-                              ? (isCurrent
-                                  ? Colors.redAccent
-                                  : isCompleted
-                                      ? Colors.amberAccent
-                                      : Colors.white)
-                              : (isCurrent
-                                  ? Colors.white
-                                  : isCompleted
-                                      ? Colors.greenAccent
-                                      : Colors.white70),
+                          color: isLocked ? nb.mutedInk : nb.ink,
                           fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       Text(
@@ -768,17 +675,15 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                             ? 'Bloqueado'
                             : isCurrent
                                 ? (isBoss ? 'Batalhar!' : 'Jogar!')
-                                : 'Concluído ⭐',
+                                : 'Concluído',
                         style: TextStyle(
                           color: isLocked
-                              ? Colors.white38
+                              ? nb.mutedInk
                               : isCurrent
-                                  ? (isBoss
-                                      ? Colors.redAccent
-                                      : Colors.amberAccent)
-                                  : Colors.greenAccent,
+                                  ? (isBoss ? AppColors.accentCoral : AppColors.accentPink)
+                                  : AppColors.accentMint,
                           fontSize: 9,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -803,11 +708,7 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
     required String? currentIconUrl,
     required String? completedIconUrl,
   }) {
-    final Map<String, String>? authHeaders = ApiService.token != null
-        ? {'Authorization': 'Bearer ${ApiService.token}'}
-        : null;
-
-    // 1. Se for Chefão (Boss)
+    final nb = context.nb;
     if (isBoss) {
       if (bossImageUrl != null && bossImageUrl.isNotEmpty) {
         return Stack(
@@ -815,70 +716,61 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
           children: [
             isLocked
                 ? ColorFiltered(
-                    colorFilter: const ColorFilter.mode(
-                        Colors.black54, BlendMode.darken),
+                    colorFilter: const ColorFilter.mode(Colors.black54, BlendMode.darken),
                     child: SizedBox(
-                      width: 82,
-                      height: 82,
-                      child: LocalAssetImage(
-                        imageUrl: bossImageUrl,
-                        fit: BoxFit.cover,
-                      ),
+                      width: 80,
+                      height: 80,
+                      child: LocalAssetImage(imageUrl: bossImageUrl, fit: BoxFit.cover),
                     ),
                   )
                 : SizedBox(
-                    width: 82,
-                    height: 82,
-                    child: LocalAssetImage(
-                      imageUrl: bossImageUrl,
-                      fit: BoxFit.cover,
-                    ),
+                    width: 80,
+                    height: 80,
+                    child: LocalAssetImage(imageUrl: bossImageUrl, fit: BoxFit.cover),
                   ),
             if (isLocked)
               lockedIconUrl != null
                   ? SizedBox(
-                      width: 34,
-                      height: 34,
-                      child: LocalAssetImage(
-                          imageUrl: lockedIconUrl, fit: BoxFit.cover),
+                      width: 32,
+                      height: 32,
+                      child: LocalAssetImage(imageUrl: lockedIconUrl, fit: BoxFit.cover),
                     )
-                  : const Icon(Icons.lock_rounded,
-                      color: Colors.white70, size: 28),
+                  : const Icon(Icons.lock_rounded, color: Colors.white70, size: 28),
             if (isCompleted)
               Positioned(
                 bottom: 4,
                 right: 4,
                 child: Container(
                   padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(
-                      color: Colors.black87, shape: BoxShape.circle),
-                  child: const Icon(Icons.check_circle_rounded,
-                      color: Colors.greenAccent, size: 18),
+                  decoration: const BoxDecoration(color: Colors.black87, shape: BoxShape.circle),
+                  child: const Icon(Icons.check_circle_rounded, color: AppColors.accentMint, size: 18),
                 ),
               ),
           ],
         );
       }
       return Center(
-        child: isLocked
-            ? const Icon(Icons.lock_rounded, color: Colors.white54, size: 32)
-            : const Icon(Icons.shield_rounded, color: Colors.white, size: 36),
+        child: Icon(
+          isLocked ? Icons.lock_rounded : Icons.shield_rounded,
+          color: isLocked ? nb.mutedInk : AppColors.onBrightInk,
+          size: 32,
+        ),
       );
     }
 
-    // 2. Fases Comuns (Não-Boss)
     if (isLocked) {
       if (lockedIconUrl != null && lockedIconUrl.isNotEmpty) {
         return Center(
           child: SizedBox(
-            width: 44,
-            height: 44,
+            width: 42,
+            height: 42,
             child: LocalAssetImage(imageUrl: lockedIconUrl, fit: BoxFit.cover),
           ),
         );
       }
-      return const Center(
-          child: Icon(Icons.lock_rounded, color: Colors.white54, size: 28));
+      return Center(
+        child: Icon(Icons.lock_rounded, color: nb.mutedInk, size: 26),
+      );
     }
 
     if (isCompleted) {
@@ -887,24 +779,22 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
           child: SizedBox(
             width: 42,
             height: 42,
-            child:
-                LocalAssetImage(imageUrl: completedIconUrl, fit: BoxFit.cover),
+            child: LocalAssetImage(imageUrl: completedIconUrl, fit: BoxFit.cover),
           ),
         );
       }
       return const Center(
-          child:
-              Icon(Icons.check_circle_rounded, color: Colors.white, size: 32));
+        child: Icon(Icons.check_circle_rounded, color: AppColors.onBrightInk, size: 30),
+      );
     }
 
-    // isCurrent
     if (currentIconUrl != null && currentIconUrl.isNotEmpty) {
       return Stack(
         alignment: Alignment.center,
         children: [
           SizedBox(
-            width: 48,
-            height: 48,
+            width: 46,
+            height: 46,
             child: LocalAssetImage(imageUrl: currentIconUrl, fit: BoxFit.cover),
           ),
           Text(
@@ -913,10 +803,7 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
               fontWeight: FontWeight.w900,
               fontSize: 20,
               color: Colors.white,
-              shadows: [
-                Shadow(
-                    color: Colors.black, blurRadius: 6, offset: Offset(0, 2)),
-              ],
+              shadows: [Shadow(color: Colors.black, blurRadius: 6, offset: Offset(0, 2))],
             ),
           ),
         ],
@@ -927,9 +814,10 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
       child: Text(
         '$levelNumber',
         style: const TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: 22,
-          color: Colors.white,
+          fontWeight: FontWeight.w800,
+          fontSize: 20,
+          color: AppColors.onBrightInk,
+          fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
     );
@@ -947,326 +835,252 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Barra superior
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(2),
+        final nb = ctx.nb;
+        return Container(
+          decoration: BoxDecoration(
+            color: nb.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(
+              top: BorderSide(color: nb.border, width: 2.5),
+              left: BorderSide(color: nb.border, width: 2.5),
+              right: BorderSide(color: nb.border, width: 2.5),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: nb.divider,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              // Cabeçalho da Fase
-              Row(
-                children: [
-                  if (isBoss && bossImageUrl != null && bossImageUrl.isNotEmpty)
-                    Container(
-                      width: 60,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.redAccent, width: 2.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.redAccent.withValues(alpha: 0.4),
-                            blurRadius: 10,
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: LocalAssetImage(
-                          imageUrl: bossImageUrl,
-                          fit: BoxFit.cover,
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    if (isBoss && bossImageUrl != null && bossImageUrl.isNotEmpty)
+                      Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.accentCoral, width: 2.5),
                         ),
-                      ),
-                    )
-                  else
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor:
-                          isBoss ? Colors.redAccent : const Color(0xFF3B82F6),
-                      child: Icon(
-                        isBoss
+                        child: ClipOval(
+                          child: LocalAssetImage(imageUrl: bossImageUrl, fit: BoxFit.cover),
+                        ),
+                      )
+                    else
+                      NeoIconTile(
+                        icon: isBoss
                             ? Icons.shield_rounded
                             : (isCompleted
                                 ? Icons.check_circle_rounded
                                 : Icons.sports_esports_rounded),
-                        color: Colors.white,
-                        size: 32,
-                      ),
-                    ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isBoss
-                              ? 'Fase $levelNumber - ${bossName ?? "Chefão"}'
-                              : 'Fase $levelNumber - ${data.name}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: isBoss
-                                    ? Colors.redAccent.withValues(alpha: 0.2)
-                                    : Colors.blueAccent.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isBoss
-                                      ? Colors.redAccent
-                                      : Colors.blueAccent,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Text(
-                                isBoss
-                                    ? 'CHEFÃO'
-                                    : (isCompleted
-                                        ? 'CONCLUÍDO'
-                                        : 'EM ANDAMENTO'),
-                                style: TextStyle(
-                                  color: isBoss
-                                      ? Colors.redAccent
-                                      : (isCompleted
-                                          ? Colors.greenAccent
-                                          : const Color(0xFF60A5FA)),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              '10 Perguntas • 15s',
-                              style: TextStyle(
-                                  color: Colors.white60, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              const Divider(color: Colors.white12),
-              const SizedBox(height: 14),
-
-              // Detalhes do Oponente
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isBoss
-                        ? Colors.redAccent.withValues(alpha: 0.5)
-                        : Colors.white12,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    if (isBoss &&
-                        bossImageUrl != null &&
-                        bossImageUrl.isNotEmpty)
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(shape: BoxShape.circle),
-                        child: ClipOval(
-                          child: CachedNetworkImage(
-                            imageUrl: bossImageUrl,
-                            httpHeaders: ApiService.token != null
-                                ? {
-                                    'Authorization':
-                                        'Bearer ${ApiService.token}'
-                                  }
-                                : null,
-                            fit: BoxFit.cover,
-                            placeholder: (c, u) => const SizedBox.shrink(),
-                            errorWidget: (c, u, e) => const Icon(
-                                Icons.shield_rounded,
-                                color: Colors.redAccent),
-                          ),
-                        ),
-                      )
-                    else
-                      CircleAvatar(
-                        radius: 22,
                         backgroundColor:
-                            isBoss ? Colors.redAccent : const Color(0xFF6366F1),
-                        child: Icon(
-                          isBoss
-                              ? Icons.shield_rounded
-                              : Icons.smart_toy_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        ),
+                            isBoss ? AppColors.accentCoral : AppColors.accentSky,
+                        size: 54,
+                        iconSize: 28,
                       ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             isBoss
-                                ? (bossName ?? 'Chefão da Temporada')
-                                : 'Bot Competitivo da Temporada',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                                ? 'Fase $levelNumber · ${bossName ?? "Chefão"}'
+                                : 'Fase $levelNumber · ${data.name}',
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isBoss
-                                ? 'Boss de Capítulo (Desafio Máximo!)'
-                                : 'Duelo 1v1 valendo pontos no Passe',
-                            style: TextStyle(
-                              color: isBoss ? Colors.redAccent : Colors.white54,
-                              fontSize: 12,
-                            ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              NeoPill(
+                                label: isBoss
+                                    ? 'CHEFÃO'
+                                    : (isCompleted ? 'CONCLUÍDO' : 'EM ANDAMENTO'),
+                                backgroundColor: isBoss
+                                    ? AppColors.accentCoral
+                                    : (isCompleted ? AppColors.accentMint : AppColors.accentSky),
+                                textColor: AppColors.onBrightInk,
+                                fontSize: 11,
+                              ),
+                              Text(
+                                '10 Perguntas · 15s',
+                                style: TextStyle(
+                                  color: nb.mutedInk,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
-                    if (isBoss)
-                      Row(
-                        children: List.generate(3, (idx) {
-                          return const Padding(
-                            padding: EdgeInsets.only(left: 2),
-                            child: Icon(
-                              Icons.favorite_rounded,
-                              size: 18,
-                              color: Colors.redAccent,
-                            ),
-                          );
-                        }),
-                      ),
                   ],
                 ),
-              ),
-
-              // Recompensas da Fase (Se houver)
-              if (reward != null &&
-                  (reward.freeRewardType != 'NONE' ||
-                      (reward.premiumRewardType != null &&
-                          reward.premiumRewardType != 'NONE'))) ...[
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
-                  ),
+                const SizedBox(height: 16),
+                NeoCard(
+                  backgroundColor: nb.background,
+                  borderColor: isBoss ? AppColors.accentCoral : nb.border,
+                  padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
+                      if (isBoss && bossImageUrl != null && bossImageUrl.isNotEmpty)
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: nb.border, width: 1.5),
+                          ),
+                          child: ClipOval(
+                            child: CachedNetworkImage(
+                              imageUrl: bossImageUrl,
+                              httpHeaders: ApiService.token != null
+                                  ? {'Authorization': 'Bearer ${ApiService.token}'}
+                                  : null,
+                              fit: BoxFit.cover,
+                              placeholder: (_, __) => const SizedBox.shrink(),
+                              errorWidget: (_, __, ___) => const Icon(
+                                Icons.shield_rounded,
+                                color: AppColors.accentCoral,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        NeoIconTile(
+                          icon: isBoss ? Icons.shield_rounded : Icons.smart_toy_rounded,
+                          backgroundColor: isBoss ? AppColors.accentCoral : AppColors.accentSky,
+                          size: 42,
+                          iconSize: 22,
                         ),
-                        child: const Icon(Icons.card_giftcard_rounded,
-                            color: Colors.amber, size: 22),
-                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Prêmio ao passar este Nível:',
-                              style: TextStyle(
-                                  color: Colors.amber,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 2),
                             Text(
-                              reward.premiumRewardValue ??
-                                  reward.freeRewardValue ??
-                                  'Recompensas do Passe',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600),
+                              isBoss
+                                  ? (bossName ?? 'Chefão da Temporada')
+                                  : 'Bot Competitivo da Temporada',
+                              style: TextStyle(
+                                color: nb.ink,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
+                            ),
+                            Text(
+                              isBoss
+                                  ? 'Boss de Capítulo (Desafio Máximo!)'
+                                  : 'Duelo 1v1 valendo pontos no Passe',
+                              style: TextStyle(
+                                color: isBoss ? AppColors.accentCoral : nb.mutedInk,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
                       ),
+                      if (isBoss)
+                        Row(
+                          children: List.generate(3, (idx) {
+                            return const Padding(
+                              padding: EdgeInsets.only(left: 2),
+                              child: Icon(
+                                Icons.favorite_rounded,
+                                size: 18,
+                                color: AppColors.accentCoral,
+                              ),
+                            );
+                          }),
+                        ),
                     ],
                   ),
                 ),
-              ],
-
-              const SizedBox(height: 24),
-
-              // Botão de Iniciar Duelo / Desafiar Boss
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton.icon(
+                if (reward != null &&
+                    (reward.freeRewardType != 'NONE' ||
+                        (reward.premiumRewardType != null &&
+                            reward.premiumRewardType != 'NONE'))) ...[
+                  const SizedBox(height: 12),
+                  NeoCard(
+                    backgroundColor: nb.background,
+                    borderColor: AppColors.accentGold,
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        const NeoIconTile(
+                          icon: Icons.card_giftcard_rounded,
+                          backgroundColor: AppColors.accentGold,
+                          size: 38,
+                          iconSize: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Prêmio ao passar este Nível:',
+                                style: TextStyle(
+                                  color: nb.mutedInk,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                reward.premiumRewardValue ??
+                                    reward.freeRewardValue ??
+                                    'Recompensas do Passe',
+                                style: TextStyle(
+                                  color: nb.ink,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                NeoButton(
+                  label: isBoss
+                      ? 'DESAFIAR BOSS'
+                      : (isCompleted ? 'JOGAR NOVAMENTE' : 'INICIAR DUELO'),
+                  icon: isBoss ? Icons.flash_on_rounded : Icons.play_arrow_rounded,
+                  variant: isBoss ? NeoButtonVariant.danger : NeoButtonVariant.mint,
+                  fullWidth: true,
+                  height: 52,
+                  fontSize: 15,
                   onPressed: () {
                     Navigator.pop(ctx);
                     _startSeasonGame(levelNumber, data, isBoss);
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isBoss
-                        ? const Color(0xFFEF4444)
-                        : const Color(0xFF10B981),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 4,
-                    shadowColor:
-                        (isBoss ? Colors.redAccent : Colors.greenAccent)
-                            .withValues(alpha: 0.4),
-                  ),
-                  icon: Icon(
-                    isBoss ? Icons.flash_on_rounded : Icons.play_arrow_rounded,
-                    size: 26,
-                    color: Colors.white,
-                  ),
-                  label: Text(
-                    isBoss
-                        ? 'DESAFIAR BOSS'
-                        : (isCompleted ? 'JOGAR NOVAMENTE' : 'INICIAR DUELO'),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

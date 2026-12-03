@@ -9,12 +9,17 @@ import '../../providers/core/auth_provider.dart';
 import '../../providers/solo/solo_provider.dart';
 import '../../services/app_audio_service.dart';
 import '../../services/solo_service.dart';
+import '../../services/ad_service.dart';
 import '../../services/websocket_service.dart';
 import '../../widgets/profile/cosmetic_avatar.dart';
 import '../../widgets/economy/vip_badge_widget.dart';
 import '../../widgets/chat/in_game_chat_bubble.dart';
 import '../../widgets/chat/in_game_chat_sheet.dart';
 import '../../widgets/chat/in_game_chat_button.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 import '../../utils/snackbar_utils.dart';
 
@@ -422,6 +427,9 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
       return;
     }
 
+    final isVip = context.read<AuthProvider>().currentUser?.isVip ?? false;
+    await context.read<AdService>().showInterstitialAfterMatch(isVip: isVip);
+    if (!mounted) return;
     _showResultsDialog(response);
   }
 
@@ -462,102 +470,85 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
+        final nb = ctx.nb;
+        final statusColor = res.victory ? AppColors.accentMint : AppColors.accentCoral;
         return AlertDialog(
-          backgroundColor: const Color(0xFF1E293B),
+          backgroundColor: nb.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(
-              color: isBoss ? (res.victory ? Colors.amber : Colors.redAccent) : Colors.transparent,
-              width: 2,
-            ),
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: isBoss ? statusColor : nb.border, width: 2.5),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                res.victory
+              NeoIconTile(
+                icon: res.victory
                     ? (isBoss ? Icons.military_tech_rounded : Icons.emoji_events_rounded)
                     : (isBoss ? Icons.dangerous_rounded : Icons.sentiment_very_dissatisfied_rounded),
-                size: 72,
-                color: res.victory ? Colors.amber : Colors.redAccent,
+                backgroundColor: res.victory ? AppColors.accentGold : AppColors.accentCoral,
+                size: 64,
+                iconSize: 34,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Text(
                 res.victory
-                    ? (isBoss ? '👑 CHEFE DERROTADO!' : 'VITÓRIA!')
-                    : (isBoss ? '💀 O CHEFE VENCEU!' : 'DERROTA!'),
+                    ? (isBoss ? 'CHEFE DERROTADO!' : 'VITÓRIA!')
+                    : (isBoss ? 'O CHEFE VENCEU!' : 'DERROTA!'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: res.victory ? Colors.amber : Colors.redAccent,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: res.victory ? AppColors.accentMint : AppColors.accentCoral,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 res.message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
+                style: TextStyle(color: nb.mutedInk, fontSize: 13, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 16),
-
-              // Placar comparativo
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Column(
-                      children: [
-                        const Text('TU', style: TextStyle(color: Colors.white54, fontSize: 12)),
-                        Text('$_playerScore pts',
-                            style: const TextStyle(
-                                color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 18)),
-                      ],
-                    ),
-                    const Text('VS', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
-                    Column(
-                      children: [
-                        Text(_gameData?.botName ?? 'BOT', style: const TextStyle(color: Colors.white54, fontSize: 12)),
-                        Text('$_botScore pts',
-                            style: const TextStyle(
-                                color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 18)),
-                      ],
-                    ),
-                  ],
-                ),
+              NeoStatRow(
+                backgroundColor: nb.background,
+                items: [
+                  NeoStatItem(
+                    label: 'TU',
+                    value: '$_playerScore pts',
+                    icon: Icons.person_rounded,
+                    accentColor: AppColors.accentMint,
+                  ),
+                  NeoStatItem(
+                    label: _gameData?.botName ?? 'BOT',
+                    value: '$_botScore pts',
+                    icon: Icons.smart_toy_rounded,
+                    accentColor: AppColors.accentCoral,
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-
-              // Estrelas (Se venceu)
-              if (res.victory)
+              if (res.victory) ...[
+                const SizedBox(height: 14),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(3, (starIdx) {
                     return Icon(
                       Icons.star_rounded,
                       size: 32,
-                      color: starIdx < res.starsEarned ? Colors.amber : Colors.white24,
+                      color: starIdx < res.starsEarned
+                          ? AppColors.accentGold
+                          : nb.divider,
                     );
                   }),
                 ),
-
-              const SizedBox(height: 24),
-              ElevatedButton(
+              ],
+              const SizedBox(height: 20),
+              NeoButton(
+                label: 'VOLTAR AO MAPA',
+                icon: Icons.map_rounded,
+                fullWidth: true,
                 onPressed: () {
-                  Navigator.pop(ctx); // Fechar Dialog
-                  Navigator.pop(context); // Voltar ao Mapa
+                  Navigator.pop(ctx);
+                  Navigator.pop(context);
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6366F1),
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                child: const Text('VOLTAR AO MAPA', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -576,27 +567,46 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
   }
 
   Widget _buildScreen(BuildContext context) {
+    final nb = context.nb;
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0F172A),
-        body: Center(child: LoadingLogo(size: 60)),
+      return const NeoScaffold(
+        body: Center(child: LoadingLogo(size: 56)),
       );
     }
 
     if (_errorMessage != null || _gameData == null) {
-      return Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
+      return NeoScaffold(
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(_errorMessage ?? 'Erro desconhecido', style: const TextStyle(color: Colors.white)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Voltar ao Mapa'),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: NeoCard(
+              backgroundColor: nb.surface,
+              borderColor: AppColors.accentCoral,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const NeoIconTile(
+                    icon: Icons.error_outline_rounded,
+                    backgroundColor: AppColors.accentCoral,
+                    size: 52,
+                    iconSize: 28,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    _errorMessage ?? 'Erro desconhecido',
+                    style: TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  NeoButton(
+                    label: 'Voltar ao Mapa',
+                    icon: Icons.arrow_back_rounded,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       );
@@ -605,17 +615,28 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
     final currentQuestion = _gameData!.questions[_currentQuestionIndex];
     final List<dynamic> options = currentQuestion['options'] ?? [];
     final bool isGoldenLast = (_currentQuestionIndex == _gameData!.questions.length - 1);
+    final timerColor = _timeRemaining <= 4
+        ? AppColors.accentCoral
+        : _gameData!.isBossLevel
+            ? AppColors.accentGold
+            : AppColors.accentMint;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        title: Text(
-          'Nível ${_gameData!.levelNumber} - Pergunta ${_currentQuestionIndex + 1}/${_gameData!.questions.length}',
-          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        title: 'Nível ${_gameData!.levelNumber} · Q${_currentQuestionIndex + 1}/${_gameData!.questions.length}',
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: NeoPill(
+              label: '${_timeRemaining}s',
+              icon: Icons.timer_rounded,
+              backgroundColor: timerColor,
+              textColor: AppColors.onBrightInk,
+              iconColor: AppColors.onBrightInk,
+              tabularNumbers: true,
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: AnimatedBuilder(
@@ -624,21 +645,16 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
             final offset = _shakeAnim.value > 0
                 ? Offset(math.sin(_shakeAnim.value * math.pi) * 6, 0)
                 : Offset.zero;
-            return Transform.translate(
-              offset: offset,
-              child: child,
-            );
+            return Transform.translate(offset: offset, child: child);
           },
           child: Stack(
             children: [
               Positioned.fill(
                 child: Column(
                   children: [
-                    // Placar DUPLO: Jogador VS BOT / CHEFE
                     _buildScoreBoard(context),
-
-                    // Banner de Provocação do Chefe Animado
-                    if (_gameData!.isBossLevel && (_gameData!.bossTaunt != null && _gameData!.bossTaunt!.isNotEmpty))
+                    if (_gameData!.isBossLevel &&
+                        (_gameData!.bossTaunt != null && _gameData!.bossTaunt!.isNotEmpty))
                       SlideTransition(
                         position: _tauntSlideAnim,
                         child: FadeTransition(
@@ -646,23 +662,23 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                           child: Container(
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF991B1B), Color(0xFF450A0A)],
-                              ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accentCoral,
+                              border: Border(bottom: BorderSide(color: nb.border, width: 2)),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.psychology_alt_rounded, color: Colors.amber, size: 20),
+                                const Icon(Icons.psychology_alt_rounded,
+                                    color: AppColors.onBrightInk, size: 18),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     '${_gameData!.botName}: "${_gameData!.bossTaunt}"',
                                     style: const TextStyle(
-                                      color: Colors.white,
+                                      color: AppColors.onBrightInk,
                                       fontSize: 12,
                                       fontStyle: FontStyle.italic,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
@@ -673,88 +689,83 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                           ),
                         ),
                       ),
-
-                    // Banner da Pergunta de Ouro (2x Pontos)
                     if (isGoldenLast)
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        color: Colors.amber,
+                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.accentGold,
+                          border: Border(bottom: BorderSide(color: nb.border, width: 2)),
+                        ),
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.stars_rounded, color: Colors.black87, size: 20),
+                            Icon(Icons.stars_rounded, color: AppColors.onBrightInk, size: 18),
                             SizedBox(width: 6),
                             Text(
-                              'PERGUNTA DE OURO - VALOR DUPLO (2X PONTOS)',
-                              style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 12),
+                              'PERGUNTA DE OURO · VALOR DUPLO (2X)',
+                              style: TextStyle(
+                                color: AppColors.onBrightInk,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
                             ),
                           ],
                         ),
                       ),
-
-                    // Barra do Timer Regressivo
                     AnimatedBuilder(
                       animation: _timerAnimController,
                       builder: (context, child) {
-                        return LinearProgressIndicator(
-                          value: 1.0 - _timerAnimController.value,
-                          backgroundColor: Colors.white10,
-                          color: _timeRemaining <= 4 ? Colors.redAccent : (_gameData!.isBossLevel ? Colors.orangeAccent : Colors.amber),
-                          minHeight: 6,
+                        final val = (1.0 - _timerAnimController.value).clamp(0.0, 1.0);
+                        return Container(
+                          height: 8,
+                          color: nb.surfaceAlt,
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: val,
+                            child: Container(color: timerColor),
+                          ),
                         );
                       },
                     ),
-
-                    const SizedBox(height: 16),
-
-                    // Pergunta
+                    const SizedBox(height: 14),
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Column(
                           children: [
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1E293B),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                    color: _gameData!.isBossLevel
-                                        ? Colors.redAccent.withValues(alpha: 0.6)
-                                        : (isGoldenLast ? Colors.amber : Colors.white10),
-                                    width: isGoldenLast || _gameData!.isBossLevel ? 2 : 1),
-                                boxShadow: _gameData!.isBossLevel
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.redAccent.withValues(alpha: 0.15),
-                                          blurRadius: 12,
-                                          spreadRadius: 1,
-                                        )
-                                      ]
-                                    : null,
-                              ),
-                              child: Text(
-                                currentQuestion['questionText'] ?? '',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.4,
+                            NeoCard(
+                              backgroundColor: nb.heroBg,
+                              borderColor: _gameData!.isBossLevel
+                                  ? AppColors.accentCoral
+                                  : (isGoldenLast ? AppColors.accentGold : nb.border),
+                              borderWidth: (isGoldenLast || _gameData!.isBossLevel) ? 2.5 : 2,
+                              padding: const EdgeInsets.all(18),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: Text(
+                                  currentQuestion['questionText'] ?? '',
+                                  style: TextStyle(
+                                    color: nb.ink,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.32,
+                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
-                                textAlign: TextAlign.center,
                               ),
                             ),
-
-                            const SizedBox(height: 20),
-
-                            // Opções de Resposta
+                            const SizedBox(height: 16),
                             Expanded(
                               child: ListView.builder(
+                                padding: const EdgeInsets.only(bottom: 76),
                                 itemCount: options.length,
                                 itemBuilder: (ctx, idx) {
-                                  return _buildOptionButton(idx, options[idx].toString(), currentQuestion['correctAnswer']);
+                                  return _buildOptionButton(
+                                    idx,
+                                    options[idx].toString(),
+                                    currentQuestion['correctAnswer'],
+                                  );
                                 },
                               ),
                             ),
@@ -765,22 +776,21 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                   ],
                 ),
               ),
-
-              // Overlay de dano sofrido (Flash avermelhado)
               if (_playerDamagedThisTurn)
                 IgnorePointer(
                   child: Container(
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.redAccent.withValues(alpha: 0.7), width: 4),
+                      border: Border.all(
+                        color: AppColors.accentCoral.withValues(alpha: 0.75),
+                        width: 4,
+                      ),
                     ),
                   ),
                 ),
-
-              // In-Game Chat Overlay
               Positioned(
-                bottom: 90,
-                left: 20,
-                right: 20,
+                bottom: 80,
+                left: 16,
+                right: 16,
                 child: InGameChatOverlay(
                   latestMessage: _latestChatMessage,
                   onDismiss: () {
@@ -788,8 +798,6 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                   },
                 ),
               ),
-
-              // Botão flutuante de Chat / Reações
               Positioned(
                 bottom: 16,
                 right: 16,
@@ -806,28 +814,33 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
   }
 
   Widget _buildScoreBoard(BuildContext context) {
+    final nb = context.nb;
     final auth = context.watch<AuthProvider>();
     final user = auth.currentUser;
     final isBoss = _gameData?.isBossLevel == true;
     final bossImg = isBoss ? _getBossImage(_gameData?.categoryName ?? '') : null;
+    final displayUserName = FormatUtils.formatPublicUsername(user?.username ?? 'Jogador');
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isBoss ? const Color(0xFF1C1322) : const Color(0xFF1E293B),
-        border: isBoss ? const Border(bottom: BorderSide(color: Colors.redAccent, width: 1.5)) : null,
+        color: nb.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: isBoss ? AppColors.accentCoral : nb.border,
+            width: 2,
+          ),
+        ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Jogador
           Expanded(
             child: Row(
               children: [
                 CosmeticAvatar(
-                  radius: 20,
+                  radius: 18,
                   avatarUrl: user?.avatar,
-                  username: user?.username ?? 'U',
+                  username: displayUserName,
                   activeAvatarId: user?.activeAvatarId,
                   activeFrameId: user?.activeFrameId,
                   isVip: user?.isVip ?? false,
@@ -838,46 +851,32 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       VipUsernameText(
-                        username: user?.username ?? 'Jogador',
+                        username: displayUserName,
                         isVip: user?.isVip ?? false,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: nb.ink, fontWeight: FontWeight.w800, fontSize: 13),
                       ),
-                      Text('$_playerScore pts',
-                          style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 16)),
+                      Text(
+                        '$_playerScore pts',
+                        style: const TextStyle(
+                          color: AppColors.accentMint,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-
-          // VS Indicator
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: isBoss ? Colors.red.shade900 : const Color(0xFF0F172A),
-              borderRadius: const BorderRadius.all(Radius.circular(10)),
-              boxShadow: isBoss
-                  ? [
-                      BoxShadow(
-                        color: Colors.red.withValues(alpha: 0.5),
-                        blurRadius: 8,
-                        spreadRadius: 1,
-                      )
-                    ]
-                  : null,
-            ),
-            child: Text(
-              isBoss ? '⚔️ CHEFE' : 'VS',
-              style: TextStyle(
-                color: isBoss ? Colors.white : Colors.amber,
-                fontWeight: FontWeight.bold,
-                fontSize: 11,
-              ),
-            ),
+          NeoPill(
+            label: isBoss ? 'CHEFE' : 'VS',
+            backgroundColor: isBoss ? AppColors.accentCoral : AppColors.accentGold,
+            textColor: AppColors.onBrightInk,
+            fontSize: 11,
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           ),
-
-          // BOT / CHEFE Oponente
           Expanded(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -889,13 +888,19 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (isBoss) const Icon(Icons.local_fire_department, color: Colors.orangeAccent, size: 14),
+                          if (isBoss)
+                            const Icon(
+                              Icons.local_fire_department_rounded,
+                              color: AppColors.accentCoral,
+                              size: 14,
+                            ),
                           Flexible(
                             child: Text(
                               _gameData?.botName ?? 'BOT',
                               style: TextStyle(
-                                color: isBoss ? Colors.orangeAccent : Colors.white,
-                                fontWeight: FontWeight.bold,
+                                color: isBoss ? AppColors.accentCoral : nb.ink,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -905,120 +910,114 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Text('$_botScore pts',
-                              style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 16)),
-                      if (_botAnsweredThisTurn) ...[
-                        const SizedBox(width: 4),
-                        Icon(
-                          _botWasCorrectThisTurn == true ? Icons.check_circle : Icons.cancel,
-                          color: _botWasCorrectThisTurn == true ? Colors.greenAccent : Colors.redAccent,
-                          size: 14,
-                        ),
-                      ]
-                    ],
-                  ),
-                ],
-              ),
-                ),
-              const SizedBox(width: 8),
-              if (isBoss)
-                AnimatedBuilder(
-                  animation: _bossAuraAnim,
-                  builder: (context, child) {
-                    return Transform.scale(
-                      scale: _bossAuraAnim.value,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.redAccent.withValues(alpha: 0.5 * _bossAuraAnim.value),
-                              blurRadius: 12,
-                              spreadRadius: 2,
+                          Text(
+                            '$_botScore pts',
+                            style: const TextStyle(
+                              color: AppColors.accentCoral,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          if (_botAnsweredThisTurn) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              _botWasCorrectThisTurn == true
+                                  ? Icons.check_circle_rounded
+                                  : Icons.cancel_rounded,
+                              color: _botWasCorrectThisTurn == true
+                                  ? AppColors.accentMint
+                                  : AppColors.accentCoral,
+                              size: 14,
                             ),
                           ],
-                        ),
-                        child: CircleAvatar(
-                          radius: 20,
-                          backgroundColor: Colors.purple.shade900,
-                          backgroundImage: bossImg != null ? AssetImage(bossImg) : null,
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (isBoss)
+                  AnimatedBuilder(
+                    animation: _bossAuraAnim,
+                    builder: (context, child) {
+                      return Transform.scale(
+                        scale: _bossAuraAnim.value,
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.accentCoral,
+                            border: Border.all(color: nb.border, width: 2),
+                            image: bossImg != null
+                                ? DecorationImage(image: AssetImage(bossImg), fit: BoxFit.cover)
+                                : null,
+                          ),
+                          alignment: Alignment.center,
                           child: bossImg == null
-                              ? Text((_gameData?.botName ?? 'B')[0],
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))
+                              ? Text(
+                                  (_gameData?.botName ?? 'B')[0],
+                                  style: const TextStyle(
+                                    color: AppColors.onBrightInk,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                )
                               : null,
                         ),
+                      );
+                    },
+                  )
+                else
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.accentCoral,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: nb.border, width: 2),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      (_gameData?.botName ?? 'B')[0],
+                      style: const TextStyle(
+                        color: AppColors.onBrightInk,
+                        fontWeight: FontWeight.w800,
                       ),
-                    );
-                  },
-                )
-              else
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: Colors.redAccent,
-                  child: Text((_gameData?.botName ?? 'B')[0],
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
-            ],
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
-}
+        ],
+      ),
+    );
+  }
 
   Widget _buildOptionButton(int index, String optionText, int? correctAnswerIndex) {
-    Color btnColor = const Color(0xFF1E293B);
-    Color borderColor = Colors.white10;
+    final isCorrect = index == correctAnswerIndex;
+    final isSelected = index == _selectedOptionIndex;
 
+    NeoAnswerState answerState;
     if (_hasAnswered) {
-      if (index == correctAnswerIndex) {
-        btnColor = const Color(0xFF059669); // Verde para correta
-        borderColor = Colors.greenAccent;
-      } else if (index == _selectedOptionIndex) {
-        btnColor = const Color(0xFFDC2626); // Vermelho para incorreta
-        borderColor = Colors.redAccent;
+      if (isCorrect) {
+        answerState = NeoAnswerState.correct;
+      } else if (isSelected) {
+        answerState = NeoAnswerState.wrong;
+      } else {
+        answerState = NeoAnswerState.dimmed;
       }
+    } else {
+      answerState = isSelected ? NeoAnswerState.selected : NeoAnswerState.idle;
     }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: _hasAnswered ? null : () => _submitPlayerAnswer(index),
-        borderRadius: BorderRadius.circular(16),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          decoration: BoxDecoration(
-            color: btnColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.1),
-                ),
-                child: Center(
-                  child: Text(
-                    String.fromCharCode(65 + index), // A, B, C, D
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  optionText,
-                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
-                ),
-              ),
-            ],
-          ),
-        ),
+      child: NeoAnswerOption(
+        letter: String.fromCharCode(65 + index),
+        text: optionText,
+        state: answerState,
+        onTap: _hasAnswered ? () {} : () => _submitPlayerAnswer(index),
       ),
     );
   }

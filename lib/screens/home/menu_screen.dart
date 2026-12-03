@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
-import '../../widgets/core/exit_confirm_scope.dart';
 import 'package:flutter/services.dart';
-import '../../widgets/core/app_logo_text.dart';
 import 'package:provider/provider.dart';
 import '../../providers/core/auth_provider.dart';
-import '../../widgets/profile/cosmetic_avatar.dart';
-import '../../theme/app_colors.dart';
-import '../../utils/responsive_utils.dart';
+import '../../providers/core/theme_provider.dart';
+import '../../providers/economy/store_provider.dart';
 import '../../services/app_audio_service.dart';
-
-import '../menu/widgets/user_gamification_header.dart';
-import '../menu/widgets/welcome_section.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/loading_helper.dart';
+import '../../widgets/core/app_logo_text.dart';
+import '../../widgets/core/exit_confirm_scope.dart';
+import '../../widgets/neo/neo_widgets.dart';
+import '../../widgets/profile/cosmetic_avatar.dart';
 import '../menu/widgets/quick_action_card.dart';
 import '../menu/widgets/recent_activity_section.dart';
-import '../../widgets/game/category_card.dart';
+import '../menu/widgets/user_gamification_header.dart';
+import '../menu/widgets/welcome_section.dart';
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -34,200 +36,372 @@ class _MenuScreenState extends State<MenuScreen> {
     }
   }
 
+  void _openStore(BuildContext context) {
+    LoadingHelper.navigateWithPreload(
+      context: context,
+      routeName: '/store',
+      fetchData: () async {
+        final prov = context.read<StoreProvider>();
+        if (prov.availableItems.isEmpty && prov.availableTitles.isEmpty) {
+          await prov.loadAllData();
+        }
+      },
+      extractImageUrls: () {
+        final prov = context.read<StoreProvider>();
+        return [
+          ...prov.availableItems.map((e) => e.value),
+          ...prov.purchasedItems.map((e) => e.value),
+        ];
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ExitConfirmScope(
-          title: 'Sair do QuizMaster Pro?',
-          message: 'Tens a certeza que queres fechar a aplicação?',
-          confirmLabel: 'Fechar app',
-          cancelLabel: 'Ficar',
-          icon: Icons.power_settings_new_rounded,
-          onConfirm: () => SystemNavigator.pop(),
+      title: 'Sair do MeuQuiz+?',
+      message: 'Tens a certeza que queres fechar a aplicação?',
+      confirmLabel: 'Fechar app',
+      cancelLabel: 'Ficar',
+      icon: Icons.power_settings_new_rounded,
+      onConfirm: () => SystemNavigator.pop(),
       child: _buildScreen(context),
     );
   }
 
   Widget _buildScreen(BuildContext context) {
-    double horizontalPadding = context.isVerySmallScreen ? 16 : 20;
-    double verticalPadding = context.isVerySmallScreen ? 16 : 20;
+    final nb = context.nb;
+    final themeProvider = context.watch<ThemeProvider>();
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        title: const AppLogoText(fontSize: 20),
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        showBack: false,
+        titleWidget: const AppLogoText(fontSize: 19),
         actions: [
+          NeoPill(
+            label: themeProvider.isDarkMode ? 'Noite' : 'Dia',
+            icon: themeProvider.isDarkMode
+                ? Icons.dark_mode_rounded
+                : Icons.light_mode_rounded,
+            backgroundColor: nb.surface,
+            iconColor: AppColors.accentGold,
+            fontSize: 11,
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            onTap: themeProvider.toggleTheme,
+          ),
+          const SizedBox(width: 6),
           IconButton(
-            icon: const Icon(Icons.people_alt_outlined, color: Colors.white, size: 24),
+            icon: Icon(Icons.people_alt_rounded, color: nb.ink, size: 22),
             tooltip: 'Amigos',
-            onPressed: () => Navigator.pushNamed(context, '/social', arguments: 0),
+            onPressed: () =>
+                Navigator.pushNamed(context, '/social', arguments: 0),
           ),
-          IconButton(
-            icon: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 22),
-            tooltip: 'Mensagens',
-            onPressed: () => Navigator.pushNamed(context, '/social', arguments: 2),
-          ),
-          const SizedBox(width: 4),
           Consumer<AuthProvider>(
             builder: (context, authProvider, child) {
               final user = authProvider.currentUser;
-
               if (user == null) {
-                return Row(
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => Navigator.pushNamed(context, '/login'),
-                      icon: const Icon(Icons.login, color: AppColors.primary, size: 18),
-                      label: const Text(
-                        'Entrar',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                  ],
+                return NeoPill(
+                  label: 'Entrar',
+                  backgroundColor: AppColors.accentGold,
+                  textColor: AppColors.onBrightInk,
+                  onTap: () => Navigator.pushNamed(context, '/login'),
                 );
               }
-
-              return Row(
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => Navigator.pushNamed(context, '/profile'),
-                    child: CosmeticAvatar(
-                      radius: 20,
-                      avatarUrl: user.avatar,
-                      username: user.username,
-                      activeAvatarId: user.activeAvatarId,
-                      activeFrameId: user.activeFrameId,
-                      isVip: user.isVip,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                ],
+              return InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.pushNamed(context, '/profile'),
+                child: CosmeticAvatar(
+                  radius: 19,
+                  avatarUrl: user.avatar,
+                  username: user.username,
+                  activeAvatarId: user.activeAvatarId,
+                  activeFrameId: user.activeFrameId,
+                  isVip: user.isVip,
+                ),
               );
             },
           ),
         ],
       ),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: horizontalPadding,
-            vertical: verticalPadding,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // User Gamification Stats Header
-              const UserGamificationHeader(),
-              const SizedBox(height: 16),
-              
-              // Welcome Section
-              const WelcomeSection(),
-              const SizedBox(height: 32),
-              
-              // Game Modes Section
-              _buildGameModesGrid(context),
-              const SizedBox(height: 32),
-              
-              // Quick Actions Section
-              _buildQuickActionsGrid(context),
-              const SizedBox(height: 32),
-              
-              // Recent Activity Section
-              const RecentActivitySection(),
-            ],
-          ),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const UserGamificationHeader(),
+            const SizedBox(height: 14),
+            const WelcomeSection(),
+            const SizedBox(height: 22),
+            _buildModesBentoGrid(context, nb),
+            const SizedBox(height: 22),
+            _buildQuickActionsGrid(context, nb),
+            const SizedBox(height: 22),
+            const RecentActivitySection(),
+          ],
         ),
+      ),
+      bottomNavigationBar: _NeoBottomBar(
+        onOpenStore: () => _openStore(context),
       ),
     );
   }
 
-  Widget _buildGameModesGrid(BuildContext context) {
+  Widget _buildModesBentoGrid(BuildContext context, NeoBrutalTheme nb) {
+    final modes = [
+      (
+        'Modos Solo',
+        'Aventura & Passe',
+        Icons.person_rounded,
+        AppColors.accentGold,
+        '/solo_modes',
+      ),
+      (
+        'Online & Salas',
+        '1v1, Equipa & Arena',
+        Icons.public_rounded,
+        AppColors.accentPink,
+        '/online_modes',
+      ),
+      (
+        'Estudo IA',
+        'Flashcards & PDFs',
+        Icons.school_rounded,
+        AppColors.accentLime,
+        '/study_modes',
+      ),
+      (
+        'Modo Livre',
+        'Treino & Sobrevivência',
+        Icons.bolt_rounded,
+        AppColors.accentSky,
+        '/free-mode',
+      ),
+    ];
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CategoryCard(
-          title: 'SOLO',
-          subtitle: 'Aventura, Temporada e Modo Livre',
-          icon: Icons.person_outline,
-          gradient: const [Color(0xFFF59E0B), Color(0xFFD97706)],
-          onTap: () => Navigator.pushNamed(context, '/solo_modes'),
+        Text(
+          'Modos de Jogo',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+            color: nb.ink,
+          ),
         ),
-        const SizedBox(height: 16),
-        CategoryCard(
-          title: 'ONLINE',
-          subtitle: 'Desafia amigos em 1v1, Equipa ou Salas',
-          icon: Icons.public,
-          gradient: const [Color(0xFF3B82F6), Color(0xFF2563EB)],
-          onTap: () => Navigator.pushNamed(context, '/online_modes'),
-        ),
-        const SizedBox(height: 16),
-        CategoryCard(
-          title: 'ESTUDO',
-          subtitle: 'Gera quizzes com IA para estudar',
-          icon: Icons.school_outlined,
-          gradient: const [Color(0xFF10B981), Color(0xFF059669)],
-          onTap: () => Navigator.pushNamed(context, '/study_modes'),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: modes.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.32,
+          ),
+          itemBuilder: (context, index) {
+            final (title, subtitle, icon, color, route) = modes[index];
+            return NeoCard(
+              onTap: () => Navigator.pushNamed(context, route),
+              padding: const EdgeInsets.all(13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  NeoIconTile(
+                    icon: icon,
+                    backgroundColor: color,
+                    size: 40,
+                    iconSize: 20,
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: nb.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: nb.mutedInk,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
   }
 
-  Widget _buildQuickActionsGrid(BuildContext context) {
-    int crossAxisCount = context.isVerySmallScreen ? 2 : (context.isSmallScreen ? 3 : 4);
-
+  Widget _buildQuickActionsGrid(BuildContext context, NeoBrutalTheme nb) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Ações Rápidas',
           style: TextStyle(
-            fontSize: context.isVerySmallScreen ? 20 : 24,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+            color: nb.ink,
           ),
         ),
-        SizedBox(height: context.screenHeight * 0.02),
+        const SizedBox(height: 10),
         GridView.count(
-          crossAxisCount: crossAxisCount,
+          crossAxisCount: MediaQuery.of(context).size.width > 600 ? 4 : 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: context.screenWidth * 0.04,
-          mainAxisSpacing: context.screenHeight * 0.02,
-          childAspectRatio: 1.0,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.55,
           children: const [
             QuickActionCard(
-              icon: Icons.assignment,
+              icon: Icons.assignment_turned_in_rounded,
               title: 'Missões',
-              description: 'Complete missões e ganhe prêmios',
+              description: 'Prêmios diários',
               route: '/quests',
             ),
             QuickActionCard(
-              icon: Icons.storefront,
+              icon: Icons.storefront_rounded,
               title: 'Loja',
-              description: 'Compre cosméticos e equipe títulos',
+              description: 'Selos & Cristais',
               route: '/store',
             ),
             QuickActionCard(
-              icon: Icons.star,
+              icon: Icons.emoji_events_rounded,
               title: 'Ranking',
-              description: 'Veja sua posição no ranking global',
+              description: 'Pódio global',
               route: '/ranking',
             ),
             QuickActionCard(
-              icon: Icons.settings,
-              title: 'Configurações',
-              description: 'Personalize sua experiência',
+              icon: Icons.settings_rounded,
+              title: 'Ajustes',
+              description: 'Tema & Áudio',
               route: '/settings',
             ),
           ],
         ),
       ],
+    );
+  }
+}
+
+class _NeoBottomBar extends StatelessWidget {
+  final VoidCallback onOpenStore;
+
+  const _NeoBottomBar({required this.onOpenStore});
+
+  @override
+  Widget build(BuildContext context) {
+    final nb = context.nb;
+    return Container(
+      decoration: BoxDecoration(
+        color: nb.surface,
+        border: Border(top: BorderSide(color: nb.border, width: 2)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              _BottomItem(
+                icon: Icons.home_rounded,
+                label: 'Início',
+                isActive: true,
+                onTap: () {},
+              ),
+              _BottomItem(
+                icon: Icons.map_rounded,
+                label: 'Jornada',
+                onTap: () => Navigator.pushNamed(context, '/solo-map'),
+              ),
+              _BottomItem(
+                icon: Icons.leaderboard_rounded,
+                label: 'Ranking',
+                onTap: () => Navigator.pushNamed(context, '/ranking'),
+              ),
+              _BottomItem(
+                icon: Icons.storefront_rounded,
+                label: 'Loja',
+                onTap: onOpenStore,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _BottomItem({
+    required this.icon,
+    required this.label,
+    this.isActive = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nb = context.nb;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: isActive
+              ? BoxDecoration(
+                  color: nb.pillPink,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: nb.border, width: 1.5),
+                  boxShadow: nb.pillShadow(),
+                )
+              : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: isActive ? nb.ink : nb.mutedInk,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isActive ? FontWeight.w900 : FontWeight.w700,
+                  color: isActive ? nb.ink : nb.mutedInk,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

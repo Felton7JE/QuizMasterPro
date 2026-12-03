@@ -1,42 +1,24 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../widgets/core/meu_quiz_logo_text.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/core/meu_quiz_logo_text.dart';
 import '../../providers/economy/store_provider.dart';
 import '../../providers/core/auth_provider.dart';
+import '../../services/billing_service.dart';
 import '../../models/store_item.dart';
 import '../../models/title_model.dart';
 import '../../models/user_model.dart';
 import '../../config/cosmetics_config.dart';
 import '../../config/api_config.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/snackbar_utils.dart';
 import '../../widgets/profile/cosmetic_avatar.dart';
 import '../../widgets/economy/crystal_balance_chip.dart';
 import '../../widgets/economy/vip_badge_widget.dart';
 import '../../widgets/core/local_asset_image.dart';
-
-// ============================================================
-//  Paleta de cores e utilitários de raridade
-// ============================================================
-class _StoreColors {
-  static const bg = Color(0xFF0A0E1A);
-  static const surface = Color(0xFF111827);
-  static const card = Color(0xFF1A2235);
-  static const cardBorder = Color(0xFF2A3A55);
-  static const accent = Color(0xFF6366F1);
-  static const accentGlow = Color(0x446366F1);
-  static const gold = Color(0xFFFFD700);
-  static const goldGlow = Color(0x44FFD700);
-  static const success = Color(0xFF10B981);
-  static const textPrimary = Color(0xFFEDF2F7);
-  static const textSecondary = Color(0xFF94A3B8);
-  static const bannerGradStart = Color(0xFF7C3AED);
-  static const bannerGradEnd = Color(0xFF4F46E5);
-  static const phraseGradStart = Color(0xFF0EA5E9);
-  static const phraseGradEnd = Color(0xFF6366F1);
-  static const phraseGlow = Color(0x440EA5E9);
-  static const titleGradStart = Color(0xFFD97706);
-  static const titleGradEnd = Color(0xFFEF4444);
-}
+import '../../widgets/neo/neo_widgets.dart';
 
 // ============================================================
 //  StoreScreen principal
@@ -51,7 +33,8 @@ class StoreScreen extends StatefulWidget {
 class _StoreScreenState extends State<StoreScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  int _selectedCategoryIndex = 0; // 0 = Banners, 1 = Frases
+  int _selectedCategoryIndex = 0; // 0 = Banners, 1 = Frases, etc.
+  StreamSubscription<BillingEvent>? _billingSub;
 
   @override
   void initState() {
@@ -59,48 +42,74 @@ class _StoreScreenState extends State<StoreScreen>
     _tabController = TabController(length: 3, vsync: this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<StoreProvider>().loadAllData();
+      final billing = context.read<BillingService>();
+      billing.initialize();
+      _billingSub = billing.events.listen((event) {
+        if (!mounted) return;
+        if (event.type == BillingEventType.success) {
+          AppSnackBar.showSuccess(context, event.message);
+        } else if (event.type == BillingEventType.error) {
+          AppSnackBar.showError(context, event.message);
+        } else {
+          AppSnackBar.showInfo(context, event.message);
+        }
+      });
     });
   }
 
   @override
   void dispose() {
+    _billingSub?.cancel();
     _tabController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final user = context.watch<AuthProvider>().currentUser;
     final coins = user?.coins ?? 0;
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
 
-    return Scaffold(
-      backgroundColor: _StoreColors.bg,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
-        elevation: 0,
-        title: MeuQuizLogoText(
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        titleWidget: MeuQuizLogoText(
           fontSize: isSmallScreen ? 18 : 20,
         ),
-        iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           _CoinsWidget(coins: coins),
           const SizedBox(width: 8),
           const CrystalBalanceChip(),
           const SizedBox(width: 12),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.indigoAccent,
-          labelColor: Colors.indigoAccent,
-          unselectedLabelColor: Colors.grey,
-          tabs: const [
-            Tab(text: 'Cosméticos'),
-            Tab(text: 'Títulos'),
-            Tab(text: '🔮 Cristais & VIP'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Container(
+            decoration: BoxDecoration(
+              color: nb.surface,
+              border: Border(
+                top: BorderSide(color: nb.divider, width: 1.5),
+                bottom: BorderSide(color: nb.border, width: 2),
+              ),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              indicatorColor: AppColors.accentPink,
+              indicatorWeight: 3,
+              labelColor: nb.ink,
+              unselectedLabelColor: nb.mutedInk,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              tabs: const [
+                Tab(text: 'Cosméticos'),
+                Tab(text: 'Títulos'),
+                Tab(text: 'Cristais & VIP'),
+              ],
+            ),
+          ),
         ),
       ),
       body: Consumer<StoreProvider>(
@@ -121,19 +130,18 @@ class _StoreScreenState extends State<StoreScreen>
   }
 
   List<Widget> _buildCarousels(
-    List<StoreItem> items, 
-    StoreProvider store, 
+    List<StoreItem> items,
+    StoreProvider store,
     Widget Function(StoreItem item) cardBuilder,
   ) {
+    final nb = context.nb;
     if (items.isEmpty) {
       return [
         const SliverToBoxAdapter(child: _EmptyState(message: 'Nenhum item disponível.')),
       ];
     }
-    
-    final slivers = <Widget>[];
 
-    // Destaques (Top 5 items by ID)
+    final slivers = <Widget>[];
     final featured = items.toList()..sort((a, b) => b.id.compareTo(a.id));
     final topFeatured = featured.take(5).toList();
     if (topFeatured.isNotEmpty) {
@@ -142,9 +150,12 @@ class _StoreScreenState extends State<StoreScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: Text('Itens em Destaque', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Text(
+                  'Itens em Destaque',
+                  style: TextStyle(color: nb.ink, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
               ),
               SizedBox(
                 height: 260,
@@ -152,8 +163,8 @@ class _StoreScreenState extends State<StoreScreen>
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: topFeatured.length,
-                  separatorBuilder: (ctx, i) => const SizedBox(width: 16),
-                  itemBuilder: (ctx, i) => SizedBox(width: 160, child: cardBuilder(topFeatured[i])),
+                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                  itemBuilder: (_, i) => SizedBox(width: 164, child: cardBuilder(topFeatured[i])),
                 ),
               ),
               const SizedBox(height: 16),
@@ -163,19 +174,30 @@ class _StoreScreenState extends State<StoreScreen>
       );
     }
 
-    // Rarities
-    final rarities = ['LEGENDARY', 'EPIC', 'RARE', 'COMMON'];
+    const rarities = ['LEGENDARY', 'EPIC', 'RARE', 'COMMON'];
     for (final rarity in rarities) {
-      final rarityItems = items.where((i) => (i.rarity).toUpperCase() == rarity).toList();
+      final rarityItems = items.where((i) => i.rarity.toUpperCase() == rarity).toList();
       if (rarityItems.isEmpty) continue;
 
-      Color rarityColor;
-      String rarityLabel;
+      final Color rarityColor;
+      final String rarityLabel;
       switch (rarity) {
-        case 'LEGENDARY': rarityColor = Colors.orange; rarityLabel = 'Lendário'; break;
-        case 'EPIC': rarityColor = Colors.purpleAccent; rarityLabel = 'Épico'; break;
-        case 'RARE': rarityColor = Colors.lightBlueAccent; rarityLabel = 'Raro'; break;
-        default: rarityColor = Colors.grey; rarityLabel = 'Comum'; break;
+        case 'LEGENDARY':
+          rarityColor = AppColors.accentGold;
+          rarityLabel = 'Lendário';
+          break;
+        case 'EPIC':
+          rarityColor = AppColors.accentPinkSoft;
+          rarityLabel = 'Épico';
+          break;
+        case 'RARE':
+          rarityColor = AppColors.accentSky;
+          rarityLabel = 'Raro';
+          break;
+        default:
+          rarityColor = nb.surfaceAlt;
+          rarityLabel = 'Comum';
+          break;
       }
 
       slivers.add(
@@ -185,12 +207,12 @@ class _StoreScreenState extends State<StoreScreen>
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Row(
-                  children: [
-                    Icon(Icons.star_rounded, color: rarityColor, size: 20),
-                    const SizedBox(width: 8),
-                    Text(rarityLabel, style: TextStyle(color: rarityColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                  ],
+                child: NeoPill(
+                  label: rarityLabel.toUpperCase(),
+                  icon: Icons.star_rounded,
+                  backgroundColor: rarityColor,
+                  textColor: rarity == 'COMMON' ? nb.ink : AppColors.onBrightInk,
+                  iconColor: rarity == 'COMMON' ? nb.ink : AppColors.onBrightInk,
                 ),
               ),
               SizedBox(
@@ -199,8 +221,8 @@ class _StoreScreenState extends State<StoreScreen>
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: rarityItems.length,
-                  separatorBuilder: (ctx, i) => const SizedBox(width: 16),
-                  itemBuilder: (ctx, i) => SizedBox(width: 160, child: cardBuilder(rarityItems[i])),
+                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                  itemBuilder: (_, i) => SizedBox(width: 164, child: cardBuilder(rarityItems[i])),
                 ),
               ),
               const SizedBox(height: 16),
@@ -213,11 +235,7 @@ class _StoreScreenState extends State<StoreScreen>
     return slivers;
   }
 
-  // ----------------------------------------------------------
-  //  Tab de CosmÃ©ticos
-  // ----------------------------------------------------------
   Widget _buildCosmeticsTab(StoreProvider store) {
-    // Filtrar por tipo
     final bannerItems = [
       ...store.availableItems.where((i) => i.type == 'BANNER'),
       ...store.purchasedItems.where((i) => i.type == 'BANNER'),
@@ -239,22 +257,18 @@ class _StoreScreenState extends State<StoreScreen>
       ...store.purchasedItems.where((i) => i.type == 'PROFILE_FRAME'),
     ];
     final extraItems = [
-      ...store.availableItems
-          .where((i) => ['ENERGY_REFILL', 'XP_BOOST'].contains(i.type)),
-      ...store.purchasedItems
-          .where((i) => ['ENERGY_REFILL', 'XP_BOOST'].contains(i.type)),
+      ...store.availableItems.where((i) => ['ENERGY_REFILL', 'XP_BOOST'].contains(i.type)),
+      ...store.purchasedItems.where((i) => ['ENERGY_REFILL', 'XP_BOOST'].contains(i.type)),
     ];
 
-    final bool hasBanners = bannerItems.isNotEmpty;
-    final bool hasPhrases = phraseItems.isNotEmpty;
-    final bool hasEmotes = emoteItems.isNotEmpty;
-    final bool hasAvatars = avatarItems.isNotEmpty;
-    final bool hasFrames = frameItems.isNotEmpty;
-    final bool hasExtras = extraItems.isNotEmpty;
+    final hasBanners = bannerItems.isNotEmpty;
+    final hasPhrases = phraseItems.isNotEmpty;
+    final hasEmotes = emoteItems.isNotEmpty;
+    final hasAvatars = avatarItems.isNotEmpty;
+    final hasFrames = frameItems.isNotEmpty;
 
     return CustomScrollView(
       slivers: [
-        // Selector de sub-categoria
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -266,59 +280,47 @@ class _StoreScreenState extends State<StoreScreen>
                     label: 'Banners',
                     icon: Icons.image_rounded,
                     isSelected: _selectedCategoryIndex == 0,
-                    gradient: const LinearGradient(colors: [
-                      _StoreColors.bannerGradStart,
-                      _StoreColors.bannerGradEnd
-                    ]),
+                    activeColor: AppColors.accentPink,
                     onTap: () => setState(() => _selectedCategoryIndex = 0),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   _CategoryChip(
                     label: 'Frases',
                     icon: Icons.chat_bubble_rounded,
                     isSelected: _selectedCategoryIndex == 1,
-                    gradient: const LinearGradient(colors: [
-                      _StoreColors.phraseGradStart,
-                      _StoreColors.phraseGradEnd
-                    ]),
+                    activeColor: AppColors.accentSky,
                     onTap: () => setState(() => _selectedCategoryIndex = 1),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   _CategoryChip(
                     label: 'Emojis',
                     icon: Icons.sentiment_satisfied_alt_rounded,
                     isSelected: _selectedCategoryIndex == 2,
-                    gradient: const LinearGradient(colors: [
-                      Color(0xFFFF5722),
-                      Color(0xFFFF9800),
-                    ]),
+                    activeColor: AppColors.accentGold,
                     onTap: () => setState(() => _selectedCategoryIndex = 2),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   _CategoryChip(
                     label: 'Avatares',
                     icon: Icons.face_rounded,
                     isSelected: _selectedCategoryIndex == 3,
-                    gradient: const LinearGradient(
-                        colors: [Colors.purpleAccent, Colors.deepPurple]),
+                    activeColor: AppColors.accentMint,
                     onTap: () => setState(() => _selectedCategoryIndex = 3),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   _CategoryChip(
                     label: 'Molduras',
                     icon: Icons.crop_square_rounded,
                     isSelected: _selectedCategoryIndex == 4,
-                    gradient: const LinearGradient(
-                        colors: [Colors.orangeAccent, Colors.deepOrange]),
+                    activeColor: AppColors.accentCoral,
                     onTap: () => setState(() => _selectedCategoryIndex = 4),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   _CategoryChip(
                     label: 'Extras',
                     icon: Icons.star_rounded,
                     isSelected: _selectedCategoryIndex == 5,
-                    gradient: const LinearGradient(
-                        colors: [Colors.greenAccent, Colors.teal]),
+                    activeColor: AppColors.accentLime,
                     onTap: () => setState(() => _selectedCategoryIndex = 5),
                   ),
                 ],
@@ -326,19 +328,10 @@ class _StoreScreenState extends State<StoreScreen>
             ),
           ),
         ),
-
         if (_selectedCategoryIndex == 0) ...[
-          _buildSectionHeader(
-              'Banners',
-              Icons.image_rounded,
-              const LinearGradient(colors: [
-                _StoreColors.bannerGradStart,
-                _StoreColors.bannerGradEnd
-              ])),
+          _buildSectionHeader('Banners', Icons.image_rounded, AppColors.accentPink, lightInk: true),
           if (!hasBanners)
-            const SliverToBoxAdapter(
-              child: _EmptyState(message: 'Nenhum banner disponível.'),
-            )
+            const SliverToBoxAdapter(child: _EmptyState(message: 'Nenhum banner disponível.'))
           else
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -362,19 +355,9 @@ class _StoreScreenState extends State<StoreScreen>
               ),
             ),
         ] else if (_selectedCategoryIndex == 1) ...[
-          // Header de secção Frases
-          _buildSectionHeader(
-              'Frases Provocativas',
-              Icons.chat_bubble_rounded,
-              const LinearGradient(colors: [
-                _StoreColors.phraseGradStart,
-                _StoreColors.phraseGradEnd
-              ])),
-
+          _buildSectionHeader('Frases Provocativas', Icons.chat_bubble_rounded, AppColors.accentSky),
           if (!hasPhrases)
-            const SliverToBoxAdapter(
-              child: _EmptyState(message: 'Nenhuma frase disponível.'),
-            )
+            const SliverToBoxAdapter(child: _EmptyState(message: 'Nenhuma frase disponível.'))
           else
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -390,21 +373,11 @@ class _StoreScreenState extends State<StoreScreen>
                   childCount: phraseItems.length,
                 ),
               ),
-            )
+            ),
         ] else if (_selectedCategoryIndex == 2) ...[
-          // ---------- EMOJIS & REAÇÕES ----------
-          _buildSectionHeader(
-              'Emojis & Reações',
-              Icons.sentiment_satisfied_alt_rounded,
-              const LinearGradient(colors: [
-                Color(0xFFFF5722),
-                Color(0xFFFF9800),
-              ])),
-
+          _buildSectionHeader('Emojis & Reações', Icons.sentiment_satisfied_alt_rounded, AppColors.accentGold),
           if (!hasEmotes)
-            const SliverToBoxAdapter(
-              child: _EmptyState(message: 'Nenhum emoji disponível no momento.'),
-            )
+            const SliverToBoxAdapter(child: _EmptyState(message: 'Nenhum emoji disponível no momento.'))
           else
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -423,64 +396,54 @@ class _StoreScreenState extends State<StoreScreen>
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.88,
+                  childAspectRatio: 0.84,
                 ),
               ),
             ),
         ] else if (_selectedCategoryIndex == 3) ...[
-          // ---------- AVATARES ----------
           if (!hasAvatars)
-            const SliverToBoxAdapter(
-              child: _EmptyState(message: 'Nenhum avatar disponível.'),
-            )
+            const SliverToBoxAdapter(child: _EmptyState(message: 'Nenhum avatar disponível.'))
           else ...() {
-            // Agrupar avatares por raridade
             final Map<String, List<StoreItem>> groupedAvatares = {};
-            for (var item in avatarItems) {
-              final r = item.rarity;
-              if (!groupedAvatares.containsKey(r)) {
-                groupedAvatares[r] = [];
-              }
-              groupedAvatares[r]!.add(item);
+            for (final item in avatarItems) {
+              groupedAvatares.putIfAbsent(item.rarity, () => []).add(item);
             }
-            
-            // Definir a ordem e configurações de cada raridade
+
             final rarities = [
-              {'name': 'Básico', 'icon': Icons.person_outline, 'colors': [Colors.grey.shade400, Colors.grey.shade600]},
-              {'name': 'Comum', 'icon': Icons.face_rounded, 'colors': [Colors.blue.shade300, Colors.blue.shade500]},
-              {'name': 'Incomum', 'icon': Icons.videogame_asset_rounded, 'colors': [Colors.green.shade400, Colors.green.shade600]},
-              {'name': 'Raro', 'icon': Icons.auto_awesome, 'colors': [Colors.purple.shade400, Colors.purple.shade600]},
-              {'name': 'Épico', 'icon': Icons.local_fire_department_rounded, 'colors': [Colors.orange.shade400, Colors.deepOrange.shade600]},
-              {'name': 'Lendário', 'icon': Icons.workspace_premium_rounded, 'colors': [Colors.amber.shade400, Colors.amber.shade700]},
-              {'name': 'Supremo', 'icon': Icons.diamond_rounded, 'colors': [Colors.pinkAccent.shade400, Colors.purpleAccent.shade700]},
+              {'name': 'Básico', 'icon': Icons.person_outline_rounded, 'color': AppColors.accentSky},
+              {'name': 'Comum', 'icon': Icons.face_rounded, 'color': AppColors.accentSky},
+              {'name': 'Incomum', 'icon': Icons.videogame_asset_rounded, 'color': AppColors.accentMint},
+              {'name': 'Raro', 'icon': Icons.auto_awesome_rounded, 'color': AppColors.accentPinkSoft},
+              {'name': 'Épico', 'icon': Icons.local_fire_department_rounded, 'color': AppColors.accentCoral},
+              {'name': 'Lendário', 'icon': Icons.workspace_premium_rounded, 'color': AppColors.accentGold},
+              {'name': 'Supremo', 'icon': Icons.diamond_rounded, 'color': AppColors.accentPink},
             ];
 
-            List<Widget> slivers = [];
-            
-            for (var r in rarities) {
+            final List<Widget> slivers = [];
+            for (final r in rarities) {
               final rName = r['name'] as String;
-              if (groupedAvatares.containsKey(rName) && groupedAvatares[rName]!.isNotEmpty) {
-                final groupItems = groupedAvatares[rName]!;
-                
+              final groupItems = groupedAvatares[rName];
+              if (groupItems != null && groupItems.isNotEmpty) {
+                final color = r['color'] as Color;
                 slivers.add(
                   _buildSectionHeader(
                     rName.toUpperCase(),
                     r['icon'] as IconData,
-                    LinearGradient(colors: r['colors'] as List<Color>)
-                  )
+                    color,
+                    lightInk: color == AppColors.accentPink,
+                  ),
                 );
-                
                 slivers.add(
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: 220,
+                      height: 224,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         itemCount: groupItems.length,
-                        separatorBuilder: (ctx, i) => const SizedBox(width: 16),
-                        itemBuilder: (ctx, i) => SizedBox(
-                          width: 150,
+                        separatorBuilder: (_, __) => const SizedBox(width: 14),
+                        itemBuilder: (_, i) => SizedBox(
+                          width: 156,
                           child: _AvatarCard(
                             item: groupItems[i],
                             isPurchased: store.purchasedItems.any((p) => p.id == groupItems[i].id),
@@ -491,34 +454,27 @@ class _StoreScreenState extends State<StoreScreen>
                         ),
                       ),
                     ),
-                  )
+                  ),
                 );
               }
             }
-            
-            // Adicionar itens que possam não ter caído nas raridades predefinidas
-            final predefinedKeys = rarities.map((e) => e['name'] as String).toList();
-            for (var key in groupedAvatares.keys) {
+
+            final predefinedKeys = rarities.map((e) => e['name'] as String).toSet();
+            for (final key in groupedAvatares.keys) {
               if (!predefinedKeys.contains(key)) {
                 final groupItems = groupedAvatares[key]!;
-                slivers.add(
-                  _buildSectionHeader(
-                    key.toUpperCase(),
-                    Icons.face_rounded,
-                    const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)])
-                  )
-                );
+                slivers.add(_buildSectionHeader(key.toUpperCase(), Icons.face_rounded, AppColors.accentSky));
                 slivers.add(
                   SliverToBoxAdapter(
                     child: SizedBox(
-                      height: 220,
+                      height: 224,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         itemCount: groupItems.length,
-                        separatorBuilder: (ctx, i) => const SizedBox(width: 16),
-                        itemBuilder: (ctx, i) => SizedBox(
-                          width: 150,
+                        separatorBuilder: (_, __) => const SizedBox(width: 14),
+                        itemBuilder: (_, i) => SizedBox(
+                          width: 156,
                           child: _AvatarCard(
                             item: groupItems[i],
                             isPurchased: store.purchasedItems.any((p) => p.id == groupItems[i].id),
@@ -529,24 +485,16 @@ class _StoreScreenState extends State<StoreScreen>
                         ),
                       ),
                     ),
-                  )
+                  ),
                 );
               }
             }
-            
             return slivers;
           }(),
         ] else if (_selectedCategoryIndex == 4) ...[
-          // ---------- MOLDURAS ----------
-          _buildSectionHeader(
-              'Molduras',
-              Icons.crop_square_rounded,
-              const LinearGradient(
-                  colors: [Color(0xFFF97316), Color(0xFFEF4444)])),
+          _buildSectionHeader('Molduras', Icons.crop_square_rounded, AppColors.accentCoral),
           if (!hasFrames)
-            const SliverToBoxAdapter(
-              child: _EmptyState(message: 'Nenhuma moldura disponível.'),
-            )
+            const SliverToBoxAdapter(child: _EmptyState(message: 'Nenhuma moldura disponível.'))
           else
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -554,58 +502,46 @@ class _StoreScreenState extends State<StoreScreen>
                 delegate: SliverChildBuilderDelegate(
                   (ctx, i) => _FrameCard(
                     item: frameItems[i],
-                    isPurchased: store.purchasedItems
-                        .any((p) => p.id == frameItems[i].id),
+                    isPurchased: store.purchasedItems.any((p) => p.id == frameItems[i].id),
                     store: store,
                     onBuy: () => _handleBuy(frameItems[i], store),
                     onEquip: () => _handleEquip(frameItems[i], store),
                   ),
                   childCount: frameItems.length,
                 ),
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.85,
+                  childAspectRatio: 0.82,
                 ),
               ),
             ),
         ] else if (_selectedCategoryIndex == 5) ...[
-          // ---------- EXTRAS ----------
-          _buildSectionHeader(
-              'Itens Consumíveis',
-              Icons.bolt_rounded,
-              const LinearGradient(
-                  colors: [Color(0xFF10B981), Color(0xFF0EA5E9)])),
-          ..._buildCarousels(extraItems, store, (item) => _ExtraCard(
-            item: item,
-            isPurchased: store.purchasedItems.any((p) => p.id == item.id),
-            store: store,
-            onBuy: () => _handleBuy(item, store),
-            onConsume: () => _handleConsume(item, store),
-          )),
+          _buildSectionHeader('Itens Consumíveis', Icons.bolt_rounded, AppColors.accentMint),
+          ..._buildCarousels(
+            extraItems,
+            store,
+            (item) => _ExtraCard(
+              item: item,
+              isPurchased: store.purchasedItems.any((p) => p.id == item.id),
+              store: store,
+              onBuy: () => _handleBuy(item, store),
+              onConsume: () => _handleConsume(item, store),
+            ),
+          ),
         ],
-
         const SliverToBoxAdapter(child: SizedBox(height: 32)),
       ],
     );
   }
 
-  // ----------------------------------------------------------
-  //  Tab de Titulos
-  // ----------------------------------------------------------
   Widget _buildTitlesTab(StoreProvider store) {
+    final nb = context.nb;
     return CustomScrollView(
       slivers: [
         if (store.earnedTitles.isNotEmpty) ...[
-          _buildSectionHeader(
-              'Meus Titulos',
-              Icons.workspace_premium_rounded,
-              const LinearGradient(colors: [
-                _StoreColors.titleGradStart,
-                _StoreColors.titleGradEnd
-              ])),
+          _buildSectionHeader('Meus Títulos', Icons.workspace_premium_rounded, AppColors.accentGold),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList(
@@ -614,26 +550,18 @@ class _StoreScreenState extends State<StoreScreen>
                   title: store.earnedTitles[i],
                   isEarned: true,
                   store: store,
-                  onEquip: () =>
-                      _handleEquipTitle(store.earnedTitles[i], store),
+                  onEquip: () => _handleEquipTitle(store.earnedTitles[i], store),
                 ),
                 childCount: store.earnedTitles.length,
               ),
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
         ],
-        _buildSectionHeader(
-            'Titulos a Conquistar',
-            Icons.lock_outline_rounded,
-            LinearGradient(colors: [
-              Colors.grey.shade700,
-              Colors.grey.shade600,
-            ])),
+        _buildSectionHeader('Títulos a Conquistar', Icons.lock_outline_rounded, nb.surfaceAlt),
         if (store.availableTitles.isEmpty)
           const SliverToBoxAdapter(
-            child:
-                _EmptyState(message: 'Todos os titulos foram conquistados!'),
+            child: _EmptyState(message: 'Todos os títulos foram conquistados!'),
           )
         else
           SliverPadding(
@@ -654,41 +582,34 @@ class _StoreScreenState extends State<StoreScreen>
     );
   }
 
-  // ----------------------------------------------------------
-  //  Sliver section header
-  // ----------------------------------------------------------
-  Widget _buildSectionHeader(String title, IconData icon, Gradient gradient) {
+  Widget _buildSectionHeader(
+    String title,
+    IconData icon,
+    Color tileColor, {
+    bool lightInk = false,
+  }) {
+    final nb = context.nb;
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                gradient: gradient,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: (gradient as LinearGradient)
-                        .colors
-                        .first
-                        .withValues(alpha: 0.4),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Icon(icon, color: Colors.white, size: 18),
+            NeoIconTile(
+              icon: icon,
+              backgroundColor: tileColor,
+              iconColor: lightInk
+                  ? Colors.white
+                  : (tileColor == nb.surfaceAlt ? nb.ink : AppColors.onBrightInk),
+              size: 36,
+              iconSize: 18,
             ),
             const SizedBox(width: 10),
             Text(
               title,
-              style: const TextStyle(
-                color: _StoreColors.textPrimary,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ],
@@ -697,9 +618,6 @@ class _StoreScreenState extends State<StoreScreen>
     );
   }
 
-  // ----------------------------------------------------------
-  //  Shimmer de carregamento
-  // ----------------------------------------------------------
   Widget _buildShimmerGrid() {
     return GridView.builder(
       padding: const EdgeInsets.all(16),
@@ -714,421 +632,291 @@ class _StoreScreenState extends State<StoreScreen>
     );
   }
 
-  // ----------------------------------------------------------
-  //  Estado de erro
-  // ----------------------------------------------------------
   Widget _buildErrorState(StoreProvider store) {
+    final nb = context.nb;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.error_outline_rounded,
-                color: Colors.redAccent, size: 48),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: NeoCard(
+          backgroundColor: nb.surface,
+          borderColor: AppColors.accentCoral,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const NeoIconTile(
+                icon: Icons.error_outline_rounded,
+                backgroundColor: AppColors.accentCoral,
+                size: 54,
+                iconSize: 28,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                store.error!,
+                style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w600),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 18),
+              NeoButton(
+                label: 'Tentar Novamente',
+                icon: Icons.refresh_rounded,
+                onPressed: () => store.loadAllData(),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            store.error!,
-            style: const TextStyle(color: _StoreColors.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton.icon(
-            onPressed: () => store.loadAllData(),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _StoreColors.accent,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            ),
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-            label: const Text('Tentar Novamente',
-                style: TextStyle(color: Colors.white)),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  // ----------------------------------------------------------
-  //  Helpers de localização do item
-  // ----------------------------------------------------------
   String _getEquipLocation(StoreItem item) {
     switch (item.type) {
-      case 'AVATAR':        return 'Loja → Avatares ou Menu → Perfil';
-      case 'PROFILE_FRAME': return 'Loja → Molduras ou Menu → Perfil';
-      case 'BANNER':        return 'Loja → Banners ou Menu → Perfil';
-      case 'TEXT_PHRASE':   return 'Loja → Frases ou Menu → Perfil';
+      case 'AVATAR':
+        return 'Loja → Avatares ou Menu → Perfil';
+      case 'PROFILE_FRAME':
+        return 'Loja → Molduras ou Menu → Perfil';
+      case 'BANNER':
+        return 'Loja → Banners ou Menu → Perfil';
+      case 'TEXT_PHRASE':
+        return 'Loja → Frases ou Menu → Perfil';
       case 'EMOTE':
-      case 'EMOJI':         return 'Loja → Emojis ou Menu → Perfil';
-      case 'ENERGY_REFILL': return 'Loja → Extras (usa automaticamente)';
-      case 'XP_BOOST':      return 'Loja → Extras (usa automaticamente)';
-      default:              return 'Loja → Cosméticos';
+      case 'EMOJI':
+        return 'Loja → Emojis ou Menu → Perfil';
+      case 'ENERGY_REFILL':
+      case 'XP_BOOST':
+        return 'Loja → Extras (usa automaticamente)';
+      default:
+        return 'Loja → Cosméticos';
     }
   }
 
   IconData _getItemIcon(StoreItem item) {
     switch (item.type) {
-      case 'AVATAR':        return Icons.face_rounded;
-      case 'PROFILE_FRAME': return Icons.crop_square_rounded;
-      case 'BANNER':        return Icons.image_rounded;
-      case 'TEXT_PHRASE':   return Icons.chat_bubble_rounded;
+      case 'AVATAR':
+        return Icons.face_rounded;
+      case 'PROFILE_FRAME':
+        return Icons.crop_square_rounded;
+      case 'BANNER':
+        return Icons.image_rounded;
+      case 'TEXT_PHRASE':
+        return Icons.chat_bubble_rounded;
       case 'EMOTE':
-      case 'EMOJI':         return Icons.sentiment_satisfied_alt_rounded;
-      case 'ENERGY_REFILL': return Icons.bolt_rounded;
-      case 'XP_BOOST':      return Icons.star_rounded;
-      default:              return Icons.shopping_bag_rounded;
+      case 'EMOJI':
+        return Icons.sentiment_satisfied_alt_rounded;
+      case 'ENERGY_REFILL':
+        return Icons.bolt_rounded;
+      case 'XP_BOOST':
+        return Icons.star_rounded;
+      default:
+        return Icons.shopping_bag_rounded;
     }
   }
 
-  // ----------------------------------------------------------
-  //  Dialog de confirmação de compra
-  // ----------------------------------------------------------
   Future<bool> _showPurchaseConfirmDialog(StoreItem item) async {
     final resolvedUrl = ApiConfig.resolveAssetUrl(item.value);
     final isAvatar = item.type == 'AVATAR';
     final isEmote = item.type == 'EMOTE' || item.type == 'EMOJI';
+    final isCrystals = item.currencyType == 'CRYSTALS';
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A2235),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFF2A3A55)),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.3),
-                blurRadius: 30,
-                spreadRadius: 2,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // ── Ícone / Preview ──────────────────────────
-              Container(
-                width: 90,
-                height: 90,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: isAvatar && resolvedUrl != null
-                        ? [const Color(0xFF6366F1), const Color(0xFF4F46E5)]
-                        : [const Color(0xFF6366F1), const Color(0xFF4F46E5)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+      builder: (ctx) {
+        final nb = ctx.nb;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          child: NeoCard(
+            backgroundColor: nb.surface,
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.accentGold,
+                    border: Border.all(color: nb.border, width: 2.5),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.4),
-                      blurRadius: 20,
-                      spreadRadius: 2,
-                    ),
-                  ],
+                  child: isAvatar && resolvedUrl != null
+                      ? ClipOval(
+                          child: LocalAssetImage(imageUrl: resolvedUrl, fit: BoxFit.cover),
+                        )
+                      : isEmote
+                          ? Center(child: Text(item.value, style: const TextStyle(fontSize: 40)))
+                          : Icon(_getItemIcon(item), size: 40, color: AppColors.onBrightInk),
                 ),
-                child: isAvatar && resolvedUrl != null
-                    ? ClipOval(
-                        child: LocalAssetImage(
-                          imageUrl: resolvedUrl,
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : isEmote
-                        ? Center(
-                            child: Text(
-                              item.value,
-                              style: const TextStyle(fontSize: 42),
-                            ),
-                          )
-                        : Icon(_getItemIcon(item), size: 44, color: Colors.white),
-              ),
-              const SizedBox(height: 16),
-
-              // ── Texto ────────────────────────────────────
-              const Text(
-                'Confirmar Compra',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w500,
+                const SizedBox(height: 14),
+                Text(
+                  'Confirmar Compra',
+                  style: TextStyle(
+                    color: nb.mutedInk,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                item.name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: 4),
+                Text(
+                  item.name,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                item.description,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 13,
+                const SizedBox(height: 4),
+                Text(
+                  item.description,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: nb.mutedInk, fontSize: 13),
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              // ── Preço ────────────────────────────────────
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: (item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : const Color(0xFFFFD700)).withValues(alpha: 0.3)),
+                const SizedBox(height: 16),
+                NeoPill(
+                  label:
+                      '${isCrystals ? '💎' : '🪙'} ${item.price} ${isCrystals ? 'cristais' : 'moedas'}',
+                  backgroundColor: isCrystals ? AppColors.accentSky : AppColors.accentGold,
+                  textColor: AppColors.onBrightInk,
+                  fontSize: 15,
+                  tabularNumbers: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 20),
+                Row(
                   children: [
-                    Text(item.currencyType == 'CRYSTALS' ? '🔮' : '🪙', style: const TextStyle(fontSize: 20)),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${item.price} ${item.currencyType == 'CRYSTALS' ? 'cristais' : 'moedas'}',
-                      style: TextStyle(
-                        color: item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : const Color(0xFFFFD700),
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: NeoButton(
+                        label: 'Cancelar',
+                        variant: NeoButtonVariant.surface,
+                        fullWidth: true,
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: NeoButton(
+                        label: 'Confirmar',
+                        variant: NeoButtonVariant.primary,
+                        fullWidth: true,
+                        onPressed: () => Navigator.of(ctx).pop(true),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 24),
-
-              // ── Botões ───────────────────────────────────
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(ctx).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF94A3B8),
-                        side: const BorderSide(color: Color(0xFF2A3A55)),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Cancelar',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () => Navigator.of(ctx).pop(true),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        'Confirmar',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     return confirmed ?? false;
   }
 
-  // ----------------------------------------------------------
-  //  Dialog de sucesso pós-compra
-  // ----------------------------------------------------------
   void _showPurchaseSuccessDialog(StoreItem item) {
     showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A2235),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF10B981).withValues(alpha: 0.25),
-                blurRadius: 30,
-                spreadRadius: 2,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // ── Ícone de sucesso animado ──────────────────
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                  border: Border.all(color: const Color(0xFF10B981), width: 2),
+      builder: (ctx) {
+        final nb = ctx.nb;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          child: NeoCard(
+            backgroundColor: nb.surface,
+            borderColor: AppColors.accentMint,
+            borderWidth: 2.5,
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const NeoIconTile(
+                  icon: Icons.check_circle_rounded,
+                  backgroundColor: AppColors.accentMint,
+                  size: 60,
+                  iconSize: 34,
                 ),
-                child: const Icon(
-                  Icons.check_circle_rounded,
-                  color: Color(0xFF10B981),
-                  size: 40,
+                const SizedBox(height: 14),
+                Text(
+                  'Compra realizada!',
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-
-              const Text(
-                'Compra realizada!',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: 4),
+                Text(
+                  item.name,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.accentMint,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                item.name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFF10B981),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // ── Onde equipar ─────────────────────────────
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF2A3A55)),
-                ),
-                child: Column(
-                  children: [
-                    const Text(
-                      'Encontre seu item em:',
-                      style: TextStyle(
-                        color: Color(0xFF94A3B8),
-                        fontSize: 12,
-                        letterSpacing: 0.5,
+                const SizedBox(height: 14),
+                NeoCard(
+                  backgroundColor: nb.background,
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Encontre seu item em:',
+                        style: TextStyle(
+                          color: nb.mutedInk,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(_getItemIcon(item), color: const Color(0xFF6366F1), size: 18),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            _getEquipLocation(item),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(_getItemIcon(item), color: AppColors.accentPink, size: 18),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _getEquipLocation(item),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: nb.ink,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
+                const SizedBox(height: 18),
+                NeoButton(
+                  label: 'Entendido!',
+                  variant: NeoButtonVariant.primary,
+                  fullWidth: true,
                   onPressed: () => Navigator.of(ctx).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    'Entendido!',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  // ----------------------------------------------------------
-  //  Handlers de acção
-  // ----------------------------------------------------------
   Future<void> _handleBuy(StoreItem item, StoreProvider store) async {
-    // 1. Mostrar dialog de confirmação
     final confirmed = await _showPurchaseConfirmDialog(item);
     if (!confirmed || !mounted) return;
 
-    // 2. Processar a compra
     final success = await store.buyItem(item);
     if (!mounted) return;
 
     if (success) {
-      // 3. Mostrar dialog de sucesso com indicação de onde equipar
       _showPurchaseSuccessDialog(item);
     } else {
-      // Erro: mostrar snackbar vermelho
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          backgroundColor: Colors.redAccent,
-          content: Row(
-            children: [
-              const Icon(Icons.error_rounded, color: Colors.white),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  store.error ?? 'Erro ao comprar item.',
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      AppSnackBar.showError(context, store.error ?? 'Erro ao comprar item.');
     }
   }
 
@@ -1136,91 +924,27 @@ class _StoreScreenState extends State<StoreScreen>
     final success = await store.equipItem(item);
     if (!mounted) return;
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          backgroundColor: _StoreColors.accent,
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.white),
-              const SizedBox(width: 8),
-              Text('${item.name} equipado!',
-                  style: const TextStyle(color: Colors.white)),
-            ],
-          ),
-        ),
-      );
+      AppSnackBar.showSuccess(context, '${item.name} equipado!');
     } else if (store.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          backgroundColor: Colors.orange,
-          content: Row(
-            children: [
-              const Icon(Icons.warning_amber_rounded, color: Colors.white),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(store.error!,
-                    style: const TextStyle(color: Colors.white)),
-              ),
-            ],
-          ),
-        ),
-      );
+      AppSnackBar.showWarning(context, store.error!);
     }
   }
 
   Future<void> _handleConsume(StoreItem item, StoreProvider store) async {
     final success = await store.consumeItem(item.type);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        backgroundColor: success ? _StoreColors.success : Colors.redAccent,
-        content: Row(
-          children: [
-            Icon(
-              success ? Icons.check_circle_rounded : Icons.error_rounded,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              success
-                  ? '${item.name} usado com sucesso! ⚡'
-                  : store.error ?? 'Erro ao usar item.',
-              style: const TextStyle(color: Colors.white),
-            ),
-          ],
-        ),
-      ),
-    );
+    if (success) {
+      AppSnackBar.showSuccess(context, '${item.name} usado com sucesso!');
+    } else {
+      AppSnackBar.showError(context, store.error ?? 'Erro ao usar item.');
+    }
   }
 
   Future<void> _handleEquipTitle(TitleModel title, StoreProvider store) async {
     final success = await store.equipTitle(title);
     if (!mounted) return;
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          backgroundColor: _StoreColors.gold.withValues(alpha: 0.9),
-          content: Row(
-            children: [
-              const Icon(Icons.military_tech_rounded, color: Colors.white),
-              const SizedBox(width: 8),
-              Text('Título "${title.name}" equipado! 👑',
-                  style: const TextStyle(color: Colors.white)),
-            ],
-          ),
-        ),
-      );
+      AppSnackBar.showReward(context, 'Título "${title.name}" equipado!');
     }
   }
 
@@ -1228,337 +952,235 @@ class _StoreScreenState extends State<StoreScreen>
   //  Tab de Cristais Mágicos 🔮 e Desbloqueio VIP
   // ----------------------------------------------------------
   Widget _buildCrystalsAndVipTab(BuildContext context, StoreProvider store) {
+    final nb = context.nb;
     final auth = context.watch<AuthProvider>();
+    final billing = context.watch<BillingService>();
     final user = auth.currentUser;
     final isVip = user?.isVip ?? false;
     final crystals = user?.crystals ?? 0;
+    final isBuyingVip = billing.purchasingProductId == BillingService.vipPassId;
+    final vipPrice = billing.getDisplayPrice(BillingService.vipPassId);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Banner de Destaque VIP
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF3B0764),
-                  Color(0xFF1E1B4B),
-                  Color(0xFF1E293B),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: isVip ? const Color(0xFFFFD700) : const Color(0xFFA855F7),
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: (isVip ? const Color(0xFFFFD700) : const Color(0xFFA855F7))
-                      .withValues(alpha: 0.3),
-                  blurRadius: 16,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
+          NeoCard(
+            backgroundColor: nb.heroBg,
+            borderColor: isVip ? AppColors.accentGold : AppColors.accentPink,
+            borderWidth: 2.5,
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFD700).withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Text('👑', style: TextStyle(fontSize: 24)),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Passe VIP Meu Quiz +',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  if (isVip)
-                                    const VipBadge(scale: 0.9)
-                                  else
-                                    const Text(
-                                      'Desbloqueio Permanente',
-                                      style: TextStyle(
-                                        color: Color(0xFFFFD700),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    const NeoIconTile(
+                      icon: Icons.workspace_premium_rounded,
+                      backgroundColor: AppColors.accentGold,
+                      size: 46,
+                      iconSize: 24,
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Passe VIP Meu Quiz +',
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          if (isVip)
+                            const VipBadge(scale: 0.9)
+                          else
+                            const NeoPill(
+                              label: 'Desbloqueio Permanente',
+                              backgroundColor: AppColors.accentGold,
+                              textColor: AppColors.onBrightInk,
+                              fontSize: 11,
+                              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Vantagens Exclusivas VIP:',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+                    color: nb.ink,
+                    fontWeight: FontWeight.w800,
                     fontSize: 13,
                   ),
                 ),
                 const SizedBox(height: 8),
-                _buildVipPerkRow(Icons.auto_awesome, '10 Quizzes de Estudo IA por dia (0 Cristais)'),
+                _buildVipPerkRow(Icons.auto_awesome_rounded, '10 Quizzes de Estudo IA por dia (0 Cristais)'),
                 _buildVipPerkRow(Icons.timer_outlined, 'Cooldown Ultrarrápido de apenas 3 minutos'),
-                _buildVipPerkRow(Icons.verified, 'Selo VIP Dourado oficial em todos os modos e rankings'),
+                _buildVipPerkRow(Icons.verified_rounded, 'Selo VIP Dourado oficial em todos os modos e rankings'),
                 _buildVipPerkRow(Icons.stars_rounded, 'Bónus de 2x XP e multiplicador de recompensas'),
-                const SizedBox(height: 18),
+                _buildVipPerkRow(Icons.block_rounded, 'Livre de anúncios obrigatórios ao fim das partidas'),
+                const SizedBox(height: 16),
                 if (isVip)
-                  Container(
+                  const SizedBox(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF10B981)),
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20),
-                        SizedBox(width: 8),
-                        Text(
-                          'STATUS VIP ATIVO ⭐',
-                          style: TextStyle(
-                            color: Color(0xFF10B981),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                      ],
+                    child: NeoPill(
+                      label: 'STATUS VIP ATIVO',
+                      icon: Icons.check_circle_rounded,
+                      backgroundColor: AppColors.accentMint,
+                      textColor: AppColors.onBrightInk,
+                      iconColor: AppColors.onBrightInk,
+                      fontSize: 13,
+                      padding: EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                     ),
                   )
                 else
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFFD700),
-                        foregroundColor: Colors.black87,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                  Column(
+                    children: [
+                      NeoButton(
+                        label: isBuyingVip ? 'Processando...' : 'Ativar Passe VIP ($vipPrice)',
+                        icon: Icons.workspace_premium_rounded,
+                        variant: NeoButtonVariant.gold,
+                        fullWidth: true,
+                        height: 48,
+                        isLoading: isBuyingVip,
+                        onPressed: billing.isPurchasing
+                            ? null
+                            : () => billing.buyProduct(BillingService.vipPassId, auth),
+                      ),
+                      const SizedBox(height: 10),
+                      NeoButton(
+                        label: 'Ou desbloquear com 50 Cristais 💎',
+                        variant: NeoButtonVariant.sky,
+                        fullWidth: true,
+                        height: 44,
+                        onPressed: () => _buyVipWithCrystals(context, auth),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        onPressed: billing.isRestoring ? null : () => billing.restorePurchases(auth),
+                        icon: Icon(Icons.restore_rounded, size: 16, color: nb.mutedInk),
+                        label: Text(
+                          billing.isRestoring ? 'Restaurando compras...' : 'Restaurar compras anteriores',
+                          style: TextStyle(color: nb.mutedInk, fontSize: 12, fontWeight: FontWeight.w600),
                         ),
-                        elevation: 4,
                       ),
-                      icon: const Text('👑', style: TextStyle(fontSize: 18)),
-                      label: const Text(
-                        'Assinar Passe VIP (250 MT / mês)',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                      onPressed: () => _buyVipWithCrystals(context, auth),
-                    ),
+                    ],
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
-
-          // Seção de Indicação / Referral (5 amigos = 15 cristais)
+          const SizedBox(height: 16),
           _buildReferralCard(user, auth),
-          const SizedBox(height: 18),
-          
-          // Seção de Resgate de Código Promocional
+          const SizedBox(height: 16),
           _buildPromoCodeCard(context, auth),
-          const SizedBox(height: 24),
-
-          // Seção de Pacotes de Cristais
+          const SizedBox(height: 20),
+          _buildCrystalToCoinConverterCard(context, auth),
+          const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                '🔮 Pacotes de Cristais Mágicos',
+              Text(
+                'Pacotes de Cristais Mágicos',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
+                  color: nb.ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2E1065),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.5)),
-                ),
-                child: Row(
-                  children: [
-                    const Text('🔮', style: TextStyle(fontSize: 13)),
-                    const SizedBox(width: 4),
-                    Text(
-                      '$crystals',
-                      style: const TextStyle(
-                        color: Color(0xFFE9D5FF),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
+              NeoPill(
+                label: '💎 $crystals',
+                backgroundColor: AppColors.accentSky,
+                textColor: AppColors.onBrightInk,
+                tabularNumbers: true,
               ),
             ],
           ),
           const SizedBox(height: 12),
+          ...BillingService.crystalPacks.map((pack) {
+            final isPopular = pack.isPopular;
+            final isBuyingThis = billing.purchasingProductId == pack.id;
+            final displayPrice = billing.getDisplayPrice(pack.id);
 
-          ...CrystalShopModal.crystalPacks.map((pack) {
-            final isPopular = pack['isPopular'] as bool;
-
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF161C30),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: isPopular
-                      ? const Color(0xFFFFD700)
-                      : const Color(0xFFA855F7).withValues(alpha: 0.3),
-                  width: isPopular ? 1.8 : 1.0,
-                ),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                leading: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2E1065),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.4)),
-                  ),
-                  child: Center(
-                    child: Text(
-                      pack['icon'] as String,
-                      style: const TextStyle(fontSize: 22),
-                    ),
-                  ),
-                ),
-                title: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: NeoCard(
+                backgroundColor: nb.surface,
+                borderColor: isPopular ? AppColors.accentGold : nb.border,
+                borderWidth: isPopular ? 2.5 : 2,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
                   children: [
-                    Text(
-                      '${pack['crystals']} Cristais',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: nb.background,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: nb.border, width: 1.5),
                       ),
+                      child: Center(child: Text(pack.icon, style: const TextStyle(fontSize: 22))),
                     ),
-                    if (pack['bonus'] > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '+${pack['bonus']} BÓNUS',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                '${pack.crystals} Cristais',
+                                style: TextStyle(
+                                  color: nb.ink,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              if (pack.bonus > 0)
+                                NeoPill(
+                                  label: '+${pack.bonus} BÓNUS',
+                                  backgroundColor: AppColors.accentMint,
+                                  textColor: AppColors.onBrightInk,
+                                  fontSize: 10,
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                ),
+                            ],
                           ),
-                        ),
-                      ),
-                  ],
-                ),
-                subtitle: Text(
-                  pack['title'] as String,
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-                trailing: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isPopular
-                        ? const Color(0xFFFFD700)
-                        : const Color(0xFFA855F7),
-                    foregroundColor: isPopular ? Colors.black87 : Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () async {
-                    final added = (pack['crystals'] as int) + (pack['bonus'] as int);
-                    
-                    final confirm = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        backgroundColor: const Color(0xFF131127),
-                        title: const Text('Confirmar Compra', style: TextStyle(color: Colors.white)),
-                        content: Text(
-                          'Desejas comprar o pacote ${pack['title']} por ${pack['price']}?',
-                          style: const TextStyle(color: Colors.white70),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Cancelar', style: TextStyle(color: Colors.white54)),
-                          ),
-                          ElevatedButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFA855F7)),
-                            child: const Text('Comprar', style: TextStyle(color: Colors.white)),
+                          const SizedBox(height: 2),
+                          Text(
+                            pack.title,
+                            style: TextStyle(color: nb.mutedInk, fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
-                    );
-                    
-                    if (confirm == true && context.mounted) {
-                      final updated = user!.copyWith(crystals: user.crystals + added);
-                      auth.updateUser(updated);
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          backgroundColor: const Color(0xFF10B981),
-                          content: Text('🎉 Recebeste +$added Cristais Mágicos!'),
-                        ),
-                      );
-                    }
-                  },
-                  child: Text(
-                    pack['price'] as String,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    NeoButton(
+                      label: displayPrice,
+                      height: 40,
+                      fontSize: 13,
+                      variant: isPopular ? NeoButtonVariant.gold : NeoButtonVariant.primary,
+                      isLoading: isBuyingThis,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      onPressed: billing.isPurchasing
+                          ? null
+                          : () => billing.buyProduct(pack.id, auth),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
           const SizedBox(height: 20),
         ],
       ),
@@ -1566,16 +1188,17 @@ class _StoreScreenState extends State<StoreScreen>
   }
 
   Widget _buildVipPerkRow(IconData icon, String text) {
+    final nb = context.nb;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFFFFD700), size: 16),
+          Icon(icon, color: AppColors.accentGold, size: 16),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: TextStyle(color: nb.mutedInk, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -1584,62 +1207,46 @@ class _StoreScreenState extends State<StoreScreen>
   }
 
   Widget _buildReferralCard(UserModel? user, AuthProvider auth) {
+    final nb = context.nb;
     final referralCode = user?.referralCode ?? 'QM-PRO';
     final count = user?.referralCount ?? 0;
     final inCycle = count % 5;
     final needed = 5 - inCycle;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1E1B4B), Color(0xFF3B0764)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFA855F7).withValues(alpha: 0.15),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: AppColors.accentSky,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFA855F7).withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Text('🎁', style: TextStyle(fontSize: 22)),
+              const NeoIconTile(
+                icon: Icons.card_giftcard_rounded,
+                backgroundColor: AppColors.accentSky,
+                size: 42,
+                iconSize: 22,
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Convide Amigos & Ganhe Cristais',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        color: nb.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
-                      'A cada 5 amigos = +15 Cristais 🔮',
+                      'A cada 5 amigos = +15 Cristais',
                       style: TextStyle(
-                        color: Color(0xFFE9D5FF),
+                        color: nb.mutedInk,
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -1647,20 +1254,18 @@ class _StoreScreenState extends State<StoreScreen>
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          const Text(
+          const SizedBox(height: 12),
+          Text(
             'Partilha o teu código único com colegas. Quando eles se cadastrarem e resgatarem o teu código, vocês dois ganham!',
-            style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+            style: TextStyle(color: nb.mutedInk, fontSize: 12, height: 1.4),
           ),
           const SizedBox(height: 14),
-
-          // Caixa do Código de Convite
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
+              color: nb.background,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.4)),
+              border: Border.all(color: nb.border, width: 2),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1668,38 +1273,39 @@ class _StoreScreenState extends State<StoreScreen>
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'TEU CÓDIGO DE CONVITE',
-                      style: TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1),
+                      style: TextStyle(
+                        color: nb.mutedInk,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       referralCode,
-                      style: const TextStyle(
-                        color: Color(0xFFFFD700),
+                      style: TextStyle(
+                        color: nb.ink,
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: 2,
                       ),
                     ),
                   ],
                 ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFA855F7),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                  icon: const Icon(Icons.copy_rounded, size: 16),
-                  label: const Text('Copiar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                NeoButton(
+                  label: 'Copiar',
+                  icon: Icons.copy_rounded,
+                  height: 38,
+                  fontSize: 12,
+                  variant: NeoButtonVariant.gold,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: referralCode));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('📋 Código de convite copiado para a área de transferência!'),
-                        backgroundColor: Color(0xFF10B981),
-                      ),
+                    AppSnackBar.showSuccess(
+                      context,
+                      'Código de convite copiado para a área de transferência!',
                     );
                   },
                 ),
@@ -1707,52 +1313,54 @@ class _StoreScreenState extends State<StoreScreen>
             ),
           ),
           const SizedBox(height: 14),
-
-          // Barra de Progresso para a próxima recompensa
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'Progresso: $inCycle/5 convites',
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                style: TextStyle(color: nb.ink, fontSize: 12, fontWeight: FontWeight.w800),
               ),
               Text(
-                'Faltam $needed para +15 🔮',
-                style: const TextStyle(color: Color(0xFFFDE047), fontSize: 12, fontWeight: FontWeight.w600),
+                'Faltam $needed para +15 💎',
+                style: const TextStyle(
+                  color: AppColors.accentSky,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: inCycle / 5.0,
-              minHeight: 8,
-              backgroundColor: const Color(0xFF0F172A),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFA855F7)),
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: nb.background,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: nb.border, width: 1.5),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: (inCycle / 5.0).clamp(0.0, 1.0),
+                child: Container(color: AppColors.accentSky),
+              ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'Total de amigos convidados: $count',
-            style: const TextStyle(color: Colors.grey, fontSize: 11),
+            style: TextStyle(color: nb.mutedInk, fontSize: 11, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 14),
-
-          // Botão para resgatar código recebido de amigo
-          SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFE9D5FF),
-                side: const BorderSide(color: Color(0xFFA855F7)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              icon: const Icon(Icons.card_giftcard_rounded, size: 18),
-              label: const Text('Foste convidado? Resgatar Código (+5 🔮)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-              onPressed: () => _showRedeemReferralDialog(context, auth),
-            ),
+          const SizedBox(height: 12),
+          NeoButton(
+            label: 'Foste convidado? Resgatar Código (+5 💎)',
+            icon: Icons.card_giftcard_rounded,
+            variant: NeoButtonVariant.surface,
+            fullWidth: true,
+            height: 44,
+            fontSize: 12,
+            onPressed: () => _showRedeemReferralDialog(context, auth),
           ),
         ],
       ),
@@ -1764,69 +1372,76 @@ class _StoreScreenState extends State<StoreScreen>
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1B38),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Text('🎁 ', style: TextStyle(fontSize: 22)),
-            Text('Resgatar Código de Convite', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Insere o código de convite fornecido pelo teu amigo para receberes 5 Cristais Mágicos 🔮 de boas-vindas!',
-              style: TextStyle(color: Colors.white70, fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              textAlign: TextAlign.center,
-              textCapitalization: TextCapitalization.characters,
-              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 2),
-              decoration: InputDecoration(
-                hintText: 'QM-XXXXX',
-                hintStyle: TextStyle(color: Colors.grey.shade600, letterSpacing: 2),
-                filled: true,
-                fillColor: const Color(0xFF0F172A),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      builder: (ctx) {
+        final nb = ctx.nb;
+        return AlertDialog(
+          backgroundColor: nb.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: nb.border, width: 2.5),
+          ),
+          title: Row(
+            children: [
+              const NeoIconTile(
+                icon: Icons.card_giftcard_rounded,
+                backgroundColor: AppColors.accentSky,
+                size: 36,
+                iconSize: 18,
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Resgatar Código',
+                  style: TextStyle(color: nb.ink, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Insere o código de convite fornecido pelo teu amigo para receberes 5 Cristais Mágicos de boas-vindas!',
+                style: TextStyle(color: nb.mutedInk, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              NeoInputField(
+                controller: controller,
+                hintText: 'QM-XXXXX',
+                textCapitalization: TextCapitalization.characters,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancelar', style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w700)),
+            ),
+            NeoButton(
+              label: 'Resgatar (+5 💎)',
+              height: 40,
+              fontSize: 12,
+              variant: NeoButtonVariant.sky,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              onPressed: () async {
+                final code = controller.text.trim();
+                if (code.isEmpty) return;
+                Navigator.pop(ctx);
+
+                final message = await auth.applyReferralCode(code);
+                if (context.mounted && message != null) {
+                  if (message.contains('sucesso')) {
+                    AppSnackBar.showSuccess(context, message);
+                  } else {
+                    AppSnackBar.showError(context, message);
+                  }
+                }
+              },
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFA855F7),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () async {
-              final code = controller.text.trim();
-              if (code.isEmpty) return;
-              Navigator.pop(ctx);
-
-              final message = await auth.applyReferralCode(code);
-              if (context.mounted && message != null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(message),
-                    backgroundColor: message.contains('sucesso') ? const Color(0xFF10B981) : Colors.redAccent,
-                  ),
-                );
-              }
-            },
-            child: const Text('Resgatar (+5 🔮)', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1837,80 +1452,250 @@ class _StoreScreenState extends State<StoreScreen>
     if (user.crystals < 50) {
       showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: const Color(0xFF1E1B38),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
-            children: [
-              Text('🔮 ', style: TextStyle(fontSize: 22)),
-              Text('Cristais Insuficientes', style: TextStyle(color: Colors.white, fontSize: 18)),
-            ],
-          ),
-          content: Text(
-            'Precisas de 50 Cristais 🔮 para desbloquear o status VIP.\nTens atualmente ${user.crystals} Cristais.',
-            style: const TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK', style: TextStyle(color: Colors.white54)),
+        builder: (ctx) {
+          final nb = ctx.nb;
+          return AlertDialog(
+            backgroundColor: nb.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: nb.border, width: 2.5),
             ),
-          ],
-        ),
+            title: Text(
+              'Cristais Insuficientes',
+              style: TextStyle(color: nb.ink, fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            content: Text(
+              'Precisas de 50 Cristais para desbloquear o status VIP.\nTens atualmente ${user.crystals} Cristais.',
+              style: TextStyle(color: nb.mutedInk),
+            ),
+            actions: [
+              NeoButton(
+                label: 'OK',
+                height: 38,
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ],
+          );
+        },
       );
       return;
     }
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E1B38),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Text('👑 ', style: TextStyle(fontSize: 22)),
-            Text('Desbloquear VIP', style: TextStyle(color: Colors.white, fontSize: 18)),
-          ],
-        ),
-        content: const Text(
-          'Desejas gastar 50 Cristais 🔮 para ativar permanentemente o teu Passe VIP Meu Quiz +?',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar', style: TextStyle(color: Colors.white54)),
+      builder: (ctx) {
+        final nb = ctx.nb;
+        return AlertDialog(
+          backgroundColor: nb.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: nb.border, width: 2.5),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFFD700),
-              foregroundColor: Colors.black87,
+          title: Text(
+            'Desbloquear VIP',
+            style: TextStyle(color: nb.ink, fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          content: Text(
+            'Desejas gastar 50 Cristais para ativar permanentemente o teu Passe VIP Meu Quiz +?',
+            style: TextStyle(color: nb.mutedInk),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancelar', style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w700)),
             ),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final success = await auth.buyVip();
-              
-              if (success) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      backgroundColor: Color(0xFF10B981),
-                      content: Text('🎉 Parabéns! O teu Status VIP foi ativado permanentemente! 👑'),
-                    ),
+            NeoButton(
+              label: 'Confirmar (50 💎)',
+              height: 40,
+              fontSize: 12,
+              variant: NeoButtonVariant.gold,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                final success = await auth.buyVip();
+                if (!context.mounted) return;
+                if (success) {
+                  AppSnackBar.showReward(
+                    context,
+                    'Parabéns! O teu Status VIP foi ativado permanentemente!',
                   );
+                } else {
+                  AppSnackBar.showError(context, 'Erro ao ativar VIP. Tenta novamente mais tarde.');
                 }
-              } else {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      backgroundColor: Colors.redAccent,
-                      content: Text('Erro ao ativar VIP. Tenta novamente mais tarde.'),
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCrystalToCoinConverterCard(BuildContext context, AuthProvider auth) {
+    final nb = context.nb;
+    final user = auth.currentUser;
+    final userCrystals = user?.crystals ?? 0;
+
+    const packs = [
+      {'crystals': 5, 'coins': 75, 'badge': ''},
+      {'crystals': 15, 'coins': 250, 'badge': '+11%'},
+      {'crystals': 50, 'coins': 900, 'badge': '+20%'},
+      {'crystals': 100, 'coins': 2000, 'badge': 'MELHOR'},
+    ];
+
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: AppColors.accentGold,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const NeoIconTile(
+                icon: Icons.currency_exchange_rounded,
+                backgroundColor: AppColors.accentGold,
+                size: 40,
+                iconSize: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Converter Cristais em Moedas',
+                      style: TextStyle(
+                        color: nb.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
+                    Text(
+                      'Troque Cristais por Moedas com bónus nos pacotes maiores',
+                      style: TextStyle(color: nb.mutedInk, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: packs.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 1.75,
+            ),
+            itemBuilder: (ctx, idx) {
+              final pack = packs[idx];
+              final crystalsCost = pack['crystals'] as int;
+              final coinsGain = pack['coins'] as int;
+              final badge = pack['badge'] as String;
+              final canAfford = userCrystals >= crystalsCost;
+
+              return NeoCard(
+                backgroundColor: nb.background,
+                borderColor: badge == 'MELHOR' ? AppColors.accentGold : nb.border,
+                borderWidth: badge == 'MELHOR' ? 2.5 : 1.5,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                onTap: () async {
+                  if (!canAfford) {
+                    AppSnackBar.showError(
+                      context,
+                      'Cristais insuficientes. Precisas de $crystalsCost Cristais.',
+                    );
+                    return;
+                  }
+
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (dCtx) {
+                      final dNb = dCtx.nb;
+                      return AlertDialog(
+                        backgroundColor: dNb.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(color: dNb.border, width: 2.5),
+                        ),
+                        title: Text(
+                          'Confirmar Conversão',
+                          style: TextStyle(color: dNb.ink, fontWeight: FontWeight.w800),
+                        ),
+                        content: Text(
+                          'Converter $crystalsCost Cristais em $coinsGain Moedas?',
+                          style: TextStyle(color: dNb.mutedInk),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dCtx, false),
+                            child: Text('Cancelar', style: TextStyle(color: dNb.mutedInk)),
+                          ),
+                          NeoButton(
+                            label: 'Converter',
+                            variant: NeoButtonVariant.gold,
+                            height: 38,
+                            onPressed: () => Navigator.pop(dCtx, true),
+                          ),
+                        ],
+                      );
+                    },
                   );
-                }
-              }
+
+                  if (confirm == true && context.mounted) {
+                    final res = await auth.convertCrystalsToCoins(crystalsCost);
+                    if (!context.mounted) return;
+                    final msg = res['message']?.toString() ?? 'Conversão concluída!';
+                    if (res['success'] == true) {
+                      AppSnackBar.showSuccess(context, msg);
+                    } else {
+                      AppSnackBar.showError(context, msg);
+                    }
+                  }
+                },
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '🪙 $coinsGain',
+                          style: TextStyle(
+                            color: nb.ink,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (badge.isNotEmpty)
+                          NeoPill(
+                            label: badge,
+                            backgroundColor:
+                                badge == 'MELHOR' ? AppColors.accentGold : AppColors.accentMint,
+                            textColor: AppColors.onBrightInk,
+                            fontSize: 9,
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Por $crystalsCost 💎 Cristais',
+                      style: TextStyle(
+                        color: canAfford ? AppColors.accentSky : nb.mutedInk,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              );
             },
-            child: const Text('Confirmar (50 🔮)', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1918,51 +1703,40 @@ class _StoreScreenState extends State<StoreScreen>
   }
 
   Widget _buildPromoCodeCard(BuildContext context, AuthProvider auth) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E1B38),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.4), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    final nb = context.nb;
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: AppColors.accentPink,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.card_giftcard_rounded, color: Color(0xFF818CF8), size: 22),
+              const NeoIconTile(
+                icon: Icons.card_giftcard_rounded,
+                backgroundColor: AppColors.accentPink,
+                iconColor: Colors.white,
+                size: 40,
+                iconSize: 20,
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Resgatar Código Promocional',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        color: nb.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
                       'Ganhe cristais via desenvolvedor ou eventos',
                       style: TextStyle(
-                        color: Colors.white60,
+                        color: nb.mutedInk,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1973,23 +1747,12 @@ class _StoreScreenState extends State<StoreScreen>
             ],
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => _showPromoCodeDialog(context, auth),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text(
-                'Resgatar Código',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
+          NeoButton(
+            label: 'Resgatar Código',
+            variant: NeoButtonVariant.primary,
+            fullWidth: true,
+            height: 44,
+            onPressed: () => _showPromoCodeDialog(context, auth),
           ),
         ],
       ),
@@ -1997,72 +1760,68 @@ class _StoreScreenState extends State<StoreScreen>
   }
 
   void _showPromoCodeDialog(BuildContext context, AuthProvider auth) {
-    final TextEditingController controller = TextEditingController();
-    bool isLoading = false;
+    final controller = TextEditingController();
+    var isLoading = false;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          backgroundColor: const Color(0xFF131127),
-          title: const Text('Código Promocional', style: TextStyle(color: Colors.white)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Insira o código fornecido pelo desenvolvedor.',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: 'Ex: VIP100',
-                  hintStyle: const TextStyle(color: Colors.white38),
-                  filled: true,
-                  fillColor: const Color(0xFF1A1A2E),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
+        builder: (ctx, setState) {
+          final nb = ctx.nb;
+          return AlertDialog(
+            backgroundColor: nb.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: nb.border, width: 2.5),
+            ),
+            title: Text(
+              'Código Promocional',
+              style: TextStyle(color: nb.ink, fontWeight: FontWeight.w800),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Insira o código fornecido pelo desenvolvedor.',
+                  style: TextStyle(color: nb.mutedInk, fontSize: 13),
                 ),
+                const SizedBox(height: 14),
+                NeoInputField(
+                  controller: controller,
+                  hintText: 'Ex: VIP100',
+                  textCapitalization: TextCapitalization.characters,
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: isLoading ? null : () => Navigator.pop(ctx),
+                child: Text('Cancelar', style: TextStyle(color: nb.mutedInk)),
+              ),
+              NeoButton(
+                label: 'Resgatar',
+                isLoading: isLoading,
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                onPressed: isLoading
+                    ? null
+                    : () async {
+                        if (controller.text.trim().isEmpty) return;
+                        setState(() => isLoading = true);
+                        final msg = await auth.redeemPromoCode(controller.text);
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                          if (msg != null && msg.contains('resgatado')) {
+                            AppSnackBar.showSuccess(ctx, msg);
+                          } else {
+                            AppSnackBar.showError(ctx, msg ?? 'Erro.');
+                          }
+                        }
+                      },
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: isLoading ? null : () => Navigator.pop(ctx),
-              child: const Text('Cancelar', style: TextStyle(color: Colors.white54)),
-            ),
-            ElevatedButton(
-              onPressed: isLoading
-                  ? null
-                  : () async {
-                      if (controller.text.trim().isEmpty) return;
-                      setState(() => isLoading = true);
-                      
-                      final msg = await auth.redeemPromoCode(controller.text);
-                      
-                      if (ctx.mounted) {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(
-                            backgroundColor: msg != null && msg.contains('resgatado')
-                                ? const Color(0xFF10B981)
-                                : Colors.redAccent,
-                            content: Text(msg ?? 'Erro.'),
-                          ),
-                        );
-                      }
-                    },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
-              child: isLoading
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('Resgatar', style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -2072,6 +1831,10 @@ class _StoreScreenState extends State<StoreScreen>
 //  Widgets utilitÃ¡rios reutilizÃ¡veis
 // ============================================================
 
+Color _contrastInkOn(Color bg) {
+  return bg == AppColors.accentPink ? Colors.white : AppColors.onBrightInk;
+}
+
 /// Widget de moedas no header
 class _CoinsWidget extends StatelessWidget {
   final int coins;
@@ -2079,33 +1842,14 @@ class _CoinsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            _StoreColors.gold.withValues(alpha: 0.15),
-            _StoreColors.gold.withValues(alpha: 0.05),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _StoreColors.gold.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.monetization_on_rounded,
-              color: _StoreColors.gold, size: 18),
-          const SizedBox(width: 6),
-          Text(
-            _formatCoins(coins),
-            style: const TextStyle(
-              color: _StoreColors.gold,
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
-          ),
-        ],
-      ),
+    final nb = context.nb;
+    return NeoPill(
+      label: _formatCoins(coins),
+      icon: Icons.monetization_on_rounded,
+      backgroundColor: nb.pillGold,
+      textColor: nb.ink,
+      iconColor: AppColors.accentGold,
+      tabularNumbers: true,
     );
   }
 
@@ -2115,61 +1859,54 @@ class _CoinsWidget extends StatelessWidget {
   }
 }
 
-/// Chip de categoria
+/// Chip de categoria Neo-Brutal
 class _CategoryChip extends StatelessWidget {
   final String label;
   final IconData icon;
   final bool isSelected;
-  final Gradient gradient;
+  final Color activeColor;
   final VoidCallback onTap;
 
   const _CategoryChip({
     required this.label,
     required this.icon,
     required this.isSelected,
-    required this.gradient,
+    required this.activeColor,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
+    final fg = isSelected ? _contrastInkOn(activeColor) : nb.ink;
+
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          gradient: isSelected ? gradient : null,
-          color: isSelected ? null : _StoreColors.card,
+          color: isSelected ? activeColor : nb.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? Colors.transparent : _StoreColors.cardBorder,
+            color: nb.border,
+            width: isSelected ? 2 : 1.5,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: (gradient as LinearGradient)
-                        .colors
-                        .first
-                        .withValues(alpha: 0.4),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  )
-                ]
-              : null,
+          boxShadow: isSelected ? nb.pillShadow() : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon,
-                color: isSelected ? Colors.white : _StoreColors.textSecondary,
-                size: 16),
+            Icon(icon, color: fg, size: 16),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? Colors.white : _StoreColors.textSecondary,
-                fontWeight: FontWeight.w600,
+                color: fg,
+                fontWeight: FontWeight.w800,
                 fontSize: 13,
               ),
             ),
@@ -2180,7 +1917,6 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-
 /// Estado vazio
 class _EmptyState extends StatelessWidget {
   final String message;
@@ -2188,18 +1924,197 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     return Padding(
-      padding: const EdgeInsets.all(40),
-      child: Column(
-        children: [
-          Icon(Icons.inventory_2_outlined,
-              color: _StoreColors.textSecondary.withValues(alpha: 0.5),
-              size: 48),
-          const SizedBox(height: 12),
-          Text(message,
+      padding: const EdgeInsets.all(24),
+      child: NeoCard(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        backgroundColor: nb.surface,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            NeoIconTile(
+              icon: Icons.inventory_2_outlined,
+              backgroundColor: nb.surfaceAlt,
+              iconColor: nb.mutedInk,
+              size: 54,
+              iconSize: 28,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
               style: TextStyle(
-                  color: _StoreColors.textSecondary.withValues(alpha: 0.7))),
+                color: nb.mutedInk,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Botão partilhado de Compra / Equipar / Consumir na Loja
+class _StoreActionButton extends StatelessWidget {
+  final StoreItem item;
+  final bool isPurchased;
+  final bool isActive;
+  final bool isBuying;
+  final VoidCallback? onEquip;
+  final Future<void> Function()? onBuy;
+  final VoidCallback? onConsume;
+  final Color equipColor;
+  final String equippedLabel;
+  final Color consumeColor;
+  final IconData? consumeIcon;
+  final String? consumeLabel;
+  final bool showCurrencyWord;
+  final bool compact;
+
+  const _StoreActionButton({
+    required this.item,
+    required this.isPurchased,
+    this.isActive = false,
+    this.isBuying = false,
+    this.onEquip,
+    this.onBuy,
+    this.onConsume,
+    this.equipColor = AppColors.accentPink,
+    this.equippedLabel = 'Equipado',
+    this.consumeColor = AppColors.accentMint,
+    this.consumeIcon,
+    this.consumeLabel,
+    this.showCurrencyWord = false,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nb = context.nb;
+    final padH = compact ? 10.0 : 12.0;
+    final padV = compact ? 7.0 : 9.0;
+
+    late Color bgColor;
+    late Color fgColor;
+    late VoidCallback? tapHandler;
+    Widget content;
+
+    if (onConsume != null && isPurchased) {
+      bgColor = consumeColor;
+      fgColor = _contrastInkOn(consumeColor);
+      tapHandler = onConsume;
+      content = Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (consumeIcon != null) ...[
+            Icon(consumeIcon, color: fgColor, size: 15),
+            const SizedBox(width: 5),
+          ],
+          Flexible(
+            child: Text(
+              consumeLabel ?? 'Usar',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: fgColor,
+                fontWeight: FontWeight.w900,
+                fontSize: 12,
+              ),
+            ),
+          ),
         ],
+      );
+    } else if (isPurchased) {
+      bgColor = isActive ? nb.surfaceAlt : equipColor;
+      fgColor = isActive ? nb.mutedInk : _contrastInkOn(equipColor);
+      tapHandler = isActive ? null : onEquip;
+      content = Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isActive) ...[
+            Icon(Icons.check_rounded, color: fgColor, size: 14),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            isActive ? equippedLabel : 'Equipar',
+            style: TextStyle(
+              color: fgColor,
+              fontWeight: FontWeight.w900,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      );
+    } else {
+      final isCrystals = item.currencyType == 'CRYSTALS';
+      bgColor = isCrystals ? AppColors.accentSky : AppColors.accentGold;
+      fgColor = AppColors.onBrightInk;
+      tapHandler = isBuying ? null : () => onBuy?.call();
+      content = isBuying
+          ? SizedBox(
+              width: 15,
+              height: 15,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: fgColor,
+              ),
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isCrystals
+                      ? Icons.diamond_rounded
+                      : Icons.monetization_on_rounded,
+                  color: fgColor,
+                  size: 14,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  showCurrencyWord
+                      ? '${item.price} ${isCrystals ? 'cristais' : 'moedas'}'
+                      : '${item.price}',
+                  style: TextStyle(
+                    color: fgColor,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            );
+    }
+
+    final isDisabled = tapHandler == null;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: tapHandler == null
+            ? null
+            : () {
+                HapticFeedback.lightImpact();
+                tapHandler!();
+              },
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isDisabled ? nb.divider : nb.border,
+              width: 1.8,
+            ),
+            boxShadow: isDisabled ? null : nb.buttonShadow(),
+          ),
+          child: content,
+        ),
       ),
     );
   }
@@ -2257,10 +2172,10 @@ class _BannerCardState extends State<_BannerCard>
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final authProvider = context.watch<AuthProvider>();
     final isActive = authProvider.currentUser?.activeBannerId == widget.item.id;
 
-    // Não precisamos de gradiente, apenas da imagem
     return GestureDetector(
       onTapDown: (_) => _anim.forward(),
       onTapUp: (_) => _anim.reverse(),
@@ -2269,27 +2184,15 @@ class _BannerCardState extends State<_BannerCard>
         scale: _scale,
         child: Container(
           decoration: BoxDecoration(
-            color: _StoreColors.card,
-            borderRadius: BorderRadius.circular(18),
+            color: nb.surface,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isActive ? _StoreColors.accent : _StoreColors.cardBorder,
-              width: isActive ? 2 : 1,
+              color: isActive ? AppColors.accentPink : nb.border,
+              width: isActive ? 2.5 : 2,
             ),
             boxShadow: isActive
-                ? [
-                    const BoxShadow(
-                      color: _StoreColors.accentGlow,
-                      blurRadius: 16,
-                      spreadRadius: 2,
-                    )
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    )
-                  ],
+                ? nb.cardShadow(color: AppColors.accentPink)
+                : nb.cardShadow(),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2298,25 +2201,21 @@ class _BannerCardState extends State<_BannerCard>
               Expanded(
                 child: ClipRRect(
                   borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(17),
-                    topRight: Radius.circular(17),
+                    topLeft: Radius.circular(14),
+                    topRight: Radius.circular(14),
                   ),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       LocalAssetImage(
-                        imageUrl: ApiConfig.resolveAssetUrl(widget.item.value, isThumb: true) ?? '',
+                        imageUrl: ApiConfig.resolveAssetUrl(
+                              widget.item.value,
+                              isThumb: true,
+                            ) ??
+                            '',
                         fit: BoxFit.cover,
                       ),
-
-                      // PadrÃ£o geomÃ©trico decorativo
                       CustomPaint(painter: _GeometricPatternPainter()),
-                      // Ãcone central
-                      const Center(
-                        child: Icon(Icons.image_rounded,
-                            color: Colors.white54, size: 40),
-                      ),
-                      // Badge "EQUIPADO"
                       if (isActive)
                         Positioned(
                           top: 8,
@@ -2325,28 +2224,21 @@ class _BannerCardState extends State<_BannerCard>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: _StoreColors.success,
+                              color: AppColors.accentMint,
                               borderRadius: BorderRadius.circular(8),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _StoreColors.success
-                                      .withValues(alpha: 0.4),
-                                  blurRadius: 8,
-                                ),
-                              ],
+                              border: Border.all(color: nb.border, width: 1.5),
                             ),
                             child: const Text(
                               'EQUIPADO',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.onBrightInk,
                                 fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.8,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.7,
                               ),
                             ),
                           ),
                         ),
-                      // Badge "POSSUÍDO" (nÃ£o equipado)
                       if (widget.isPurchased && !isActive)
                         Positioned(
                           top: 8,
@@ -2355,16 +2247,17 @@ class _BannerCardState extends State<_BannerCard>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: _StoreColors.accent.withValues(alpha: 0.9),
+                              color: AppColors.accentPink,
                               borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: nb.border, width: 1.5),
                             ),
                             child: const Text(
                               'POSSUÍDO',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.8,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.7,
                               ),
                             ),
                           ),
@@ -2373,7 +2266,8 @@ class _BannerCardState extends State<_BannerCard>
                   ),
                 ),
               ),
-              // Info e botÃ£o
+              Container(height: 1.5, color: nb.border),
+              // Info e botão
               Padding(
                 padding: const EdgeInsets.all(10),
                 child: Column(
@@ -2381,9 +2275,9 @@ class _BannerCardState extends State<_BannerCard>
                   children: [
                     Text(
                       widget.item.name,
-                      style: const TextStyle(
-                        color: _StoreColors.textPrimary,
-                        fontWeight: FontWeight.bold,
+                      style: TextStyle(
+                        color: nb.ink,
+                        fontWeight: FontWeight.w900,
                         fontSize: 13,
                       ),
                       maxLines: 1,
@@ -2392,77 +2286,23 @@ class _BannerCardState extends State<_BannerCard>
                     const SizedBox(height: 2),
                     Text(
                       widget.item.description,
-                      style: const TextStyle(
-                          color: _StoreColors.textSecondary, fontSize: 10),
+                      style: TextStyle(color: nb.mutedInk, fontSize: 10.5),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
-                      child: widget.isPurchased
-                          ? ElevatedButton(
-                              onPressed: isActive ? null : widget.onEquip,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isActive
-                                    ? Colors.grey.shade800
-                                    : _StoreColors.accent,
-                                disabledBackgroundColor: Colors.grey.shade800,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 8),
-                                elevation: 0,
-                              ),
-                              child: Text(
-                                isActive ? 'Equipado âœ“' : 'Equipar',
-                                style: TextStyle(
-                                  color: isActive
-                                      ? Colors.grey.shade500
-                                      : Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            )
-                          : ElevatedButton(
-                              onPressed: _isBuying ? null : _buy,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    (widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold).withValues(alpha: 0.15),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                    side: BorderSide(
-                                        color: (widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold)
-                                            .withValues(alpha: 0.4))),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 8),
-                                elevation: 0,
-                              ),
-                              child: _isBuying
-                                  ? SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold))
-                                  : Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(widget.item.currencyType == 'CRYSTALS' ? Icons.diamond_rounded : Icons.monetization_on_rounded,
-                                            color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold, size: 14),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${widget.item.price}',
-                                          style: TextStyle(
-                                            color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
+                      child: _StoreActionButton(
+                        item: widget.item,
+                        isPurchased: widget.isPurchased,
+                        isActive: isActive,
+                        isBuying: _isBuying,
+                        onEquip: widget.onEquip,
+                        onBuy: _buy,
+                        equipColor: AppColors.accentPink,
+                        compact: true,
+                      ),
                     ),
                   ],
                 ),
@@ -2509,159 +2349,73 @@ class _PhraseCardState extends State<_PhraseCard> {
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final storeProvider = context.watch<StoreProvider>();
     final isActive = storeProvider.isItemEquipped(widget.item.id);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _StoreColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isActive ? _StoreColors.accent : _StoreColors.cardBorder,
-        ),
-        boxShadow: isActive
-            ? [
-                const BoxShadow(
-                  color: _StoreColors.phraseGlow,
-                  blurRadius: 16,
-                  spreadRadius: 2,
-                )
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: Row(
-        children: [
-          // Ícone decorativo com gradiente
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  _StoreColors.phraseGradStart,
-                  _StoreColors.phraseGradEnd
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: NeoCard(
+        padding: const EdgeInsets.all(14),
+        backgroundColor: nb.surface,
+        borderColor: isActive ? AppColors.accentSky : nb.border,
+        borderWidth: isActive ? 2.5 : 2,
+        shadowColor: isActive ? AppColors.accentSky : null,
+        child: Row(
+          children: [
+            const NeoIconTile(
+              icon: Icons.chat_bubble_rounded,
+              backgroundColor: AppColors.accentSky,
+              iconColor: AppColors.onBrightInk,
+              size: 48,
+              iconSize: 22,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '"${widget.item.value}"',
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    widget.item.name,
+                    style: TextStyle(color: nb.mutedInk, fontSize: 11.5),
+                  ),
+                  if (widget.isPurchased) ...[
+                    const SizedBox(height: 6),
+                    NeoPill(
+                      label: isActive ? 'EQUIPADA' : 'POSSUÍDO',
+                      backgroundColor:
+                          isActive ? AppColors.accentMint : nb.pillBlue,
+                      textColor: isActive ? AppColors.onBrightInk : nb.ink,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      fontSize: 10,
+                    ),
+                  ],
                 ],
               ),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: _StoreColors.phraseGradStart.withValues(alpha: 0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
             ),
-            child: const Icon(Icons.chat_bubble_rounded,
-                color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 14),
-          // Texto
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '"${widget.item.value}"',
-                  style: const TextStyle(
-                    color: _StoreColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  widget.item.name,
-                  style: const TextStyle(
-                      color: _StoreColors.textSecondary, fontSize: 11),
-                ),
-                if (widget.isPurchased)
-                  Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: _StoreColors.accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: _StoreColors.accent.withValues(alpha: 0.3)),
-                    ),
-                    child: const Text('Possuído',
-                        style: TextStyle(
-                            color: _StoreColors.accent,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold)),
-                  ),
-              ],
+            const SizedBox(width: 10),
+            _StoreActionButton(
+              item: widget.item,
+              isPurchased: widget.isPurchased,
+              isActive: isActive,
+              isBuying: _isBuying,
+              onEquip: widget.onEquip,
+              onBuy: _buy,
+              equipColor: AppColors.accentSky,
             ),
-          ),
-          const SizedBox(width: 10),
-          // Botão de acção
-          widget.isPurchased
-              ? ElevatedButton(
-                  onPressed: isActive ? null : widget.onEquip,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        isActive ? Colors.grey.shade800 : _StoreColors.accent,
-                    disabledBackgroundColor: Colors.grey.shade800,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    elevation: 0,
-                  ),
-                  child: Text(isActive ? 'Equipado' : 'Equipar',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12)),
-                )
-                  : GestureDetector(
-                  onTap: _isBuying ? null : _buy,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: (widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                          color: (widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold).withValues(alpha: 0.4)),
-                    ),
-                    child: _isBuying
-                        ? SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold))
-                        : Row(
-                            children: [
-                              Icon(widget.item.currencyType == 'CRYSTALS' ? Icons.diamond_rounded : Icons.monetization_on_rounded,
-                                  color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold, size: 14),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${widget.item.price}',
-                                style: TextStyle(
-                                  color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -2701,138 +2455,60 @@ class _EmoteCardState extends State<_EmoteCard> {
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final storeProvider = context.watch<StoreProvider>();
     final isActive = storeProvider.isItemEquipped(widget.item.id);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: _StoreColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isActive ? Colors.amberAccent : _StoreColors.cardBorder,
-          width: isActive ? 2 : 1,
-        ),
-        boxShadow: isActive
-            ? [
-                BoxShadow(
-                  color: Colors.amberAccent.withValues(alpha: 0.35),
-                  blurRadius: 16,
-                  spreadRadius: 2,
-                )
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
+    return NeoCard(
+      padding: const EdgeInsets.all(12),
+      backgroundColor: nb.surface,
+      borderColor: isActive ? AppColors.accentGold : nb.border,
+      borderWidth: isActive ? 2.5 : 2,
+      shadowColor: isActive ? AppColors.accentGold : null,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Emoji Container
           Container(
-            width: 64,
-            height: 64,
+            width: 62,
+            height: 62,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isActive
-                    ? [Colors.amber.shade700, Colors.deepOrange.shade600]
-                    : [const Color(0xFF232D42), const Color(0xFF161F30)],
-              ),
+              color: isActive ? AppColors.accentGold : nb.surfaceAlt,
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              border: Border.all(color: nb.border, width: 2),
+              boxShadow: nb.pillShadow(),
             ),
             child: Text(
               widget.item.value,
-              style: const TextStyle(fontSize: 34),
+              style: const TextStyle(fontSize: 32),
             ),
           ),
           const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: Text(
-              widget.item.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isActive ? Colors.amberAccent : _StoreColors.textPrimary,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
+          Text(
+            widget.item.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: nb.ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
             ),
           ),
           const SizedBox(height: 10),
-          widget.isPurchased
-              ? SizedBox(
-                  height: 32,
-                  child: ElevatedButton(
-                    onPressed: isActive ? null : widget.onEquip,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          isActive ? Colors.grey.shade800 : const Color(0xFF6366F1),
-                      disabledBackgroundColor: Colors.grey.shade800,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      isActive ? 'Equipado' : 'Equipar',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                )
-                  : GestureDetector(
-                  onTap: _isBuying ? null : _buy,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: (widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                          color: (widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold).withValues(alpha: 0.4)),
-                    ),
-                    child: _isBuying
-                        ? SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold))
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(widget.item.currencyType == 'CRYSTALS' ? Icons.diamond_rounded : Icons.monetization_on_rounded,
-                                  color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold, size: 14),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${widget.item.price}',
-                                style: TextStyle(
-                                  color: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
+          SizedBox(
+            width: double.infinity,
+            child: _StoreActionButton(
+              item: widget.item,
+              isPurchased: widget.isPurchased,
+              isActive: isActive,
+              isBuying: _isBuying,
+              onEquip: widget.onEquip,
+              onBuy: _buy,
+              equipColor: AppColors.accentGold,
+              compact: true,
+            ),
+          ),
         ],
       ),
     );
@@ -2857,167 +2533,96 @@ class _TitleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final authProvider = context.watch<AuthProvider>();
     final isActive = authProvider.currentUser?.activeTitleId == title.id;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _StoreColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isActive
-              ? _StoreColors.gold.withValues(alpha: 0.6)
-              : (isEarned
-                  ? _StoreColors.gold.withValues(alpha: 0.2)
-                  : _StoreColors.cardBorder),
-          width: isActive ? 2 : 1,
-        ),
-        boxShadow: isActive
-            ? [
-                const BoxShadow(
-                  color: _StoreColors.goldGlow,
-                  blurRadius: 16,
-                  spreadRadius: 2,
-                ),
-              ]
-            : [
-                BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4)),
-              ],
-      ),
-      child: Row(
-        children: [
-          // Ãcone
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: isEarned
-                  ? const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        _StoreColors.titleGradStart,
-                        _StoreColors.titleGradEnd
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: NeoCard(
+        padding: const EdgeInsets.all(14),
+        backgroundColor: nb.surface,
+        borderColor: isActive ? AppColors.accentGold : nb.border,
+        borderWidth: isActive ? 2.5 : 2,
+        shadowColor: isActive ? AppColors.accentGold : null,
+        child: Row(
+          children: [
+            NeoIconTile(
+              icon: isEarned
+                  ? Icons.workspace_premium_rounded
+                  : Icons.lock_rounded,
+              backgroundColor: isEarned ? AppColors.accentGold : nb.surfaceAlt,
+              iconColor: isEarned ? AppColors.onBrightInk : nb.mutedInk,
+              size: 48,
+              iconSize: 22,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title.name,
+                          style: TextStyle(
+                            color: nb.ink,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      if (isActive) ...[
+                        const SizedBox(width: 6),
+                        const NeoPill(
+                          label: 'ATIVO',
+                          backgroundColor: AppColors.accentGold,
+                          textColor: AppColors.onBrightInk,
+                          padding:
+                              EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          fontSize: 9.5,
+                        ),
                       ],
-                    )
-                  : null,
-              color: isEarned ? null : _StoreColors.cardBorder,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: isEarned
-                  ? [
-                      BoxShadow(
-                        color:
-                            _StoreColors.titleGradStart.withValues(alpha: 0.3),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Icon(
-              isEarned ? Icons.workspace_premium_rounded : Icons.lock_rounded,
-              color: isEarned ? Colors.white : _StoreColors.textSecondary,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 14),
-          // Texto
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title.name,
-                        style: TextStyle(
-                          color: isEarned
-                              ? _StoreColors.gold
-                              : _StoreColors.textSecondary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    if (isActive) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: _StoreColors.gold.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                              color: _StoreColors.gold.withValues(alpha: 0.4)),
-                        ),
-                        child: const Text('ACTIVO',
-                            style: TextStyle(
-                                color: _StoreColors.gold,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5)),
-                      ),
                     ],
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  title.description,
-                  style: const TextStyle(
-                      color: _StoreColors.textSecondary, fontSize: 12),
-                ),
-                const SizedBox(height: 4),
-                _buildConditionChip(title),
-              ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    title.description,
+                    style: TextStyle(color: nb.mutedInk, fontSize: 12),
+                  ),
+                  const SizedBox(height: 6),
+                  _buildConditionChip(context, title),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          // BotÃ£o ou Ã­cone de cadeado
-          if (isEarned && onEquip != null)
-            ElevatedButton(
-              onPressed: isActive ? null : onEquip,
-              style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    isActive ? Colors.grey.shade800 : _StoreColors.gold,
-                disabledBackgroundColor: Colors.grey.shade800,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                elevation: 0,
+            const SizedBox(width: 10),
+            if (isEarned && onEquip != null)
+              NeoButton(
+                label: isActive ? 'Equipado' : 'Equipar',
+                onPressed: isActive ? null : onEquip,
+                variant:
+                    isActive ? NeoButtonVariant.surface : NeoButtonVariant.gold,
+                height: 38,
+                fontSize: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              )
+            else if (!isEarned)
+              NeoIconTile(
+                icon: Icons.lock_rounded,
+                backgroundColor: nb.surfaceAlt,
+                iconColor: nb.mutedInk,
+                size: 38,
+                iconSize: 18,
               ),
-              child: Text(
-                isActive ? 'âœ“' : 'Equipar',
-                style: TextStyle(
-                  color: isActive ? Colors.grey.shade500 : Colors.black,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
-            )
-          else if (!isEarned)
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: _StoreColors.cardBorder,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.lock_rounded,
-                  color: _StoreColors.textSecondary, size: 18),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildConditionChip(TitleModel title) {
+  Widget _buildConditionChip(BuildContext context, TitleModel title) {
+    final nb = context.nb;
     final condMap = {
       'GAMES_PLAYED': (
         'Jogar ${title.conditionValue}x',
@@ -3032,21 +2637,22 @@ class _TitleCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: _StoreColors.surface,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _StoreColors.cardBorder),
+        color: nb.surfaceAlt,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: nb.divider, width: 1.2),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(cond.$2, size: 11, color: _StoreColors.textSecondary),
+          Icon(cond.$2, size: 11, color: nb.mutedInk),
           const SizedBox(width: 4),
           Text(
             cond.$1,
-            style: const TextStyle(
-                color: _StoreColors.textSecondary,
-                fontSize: 10,
-                fontWeight: FontWeight.w500),
+            style: TextStyle(
+              color: nb.mutedInk,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),
@@ -3073,7 +2679,7 @@ class _ShimmerCardState extends State<_ShimmerCard>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1200))
+        vsync: this, duration: const Duration(milliseconds: 1100))
       ..repeat(reverse: true);
     _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
   }
@@ -3086,28 +2692,29 @@ class _ShimmerCardState extends State<_ShimmerCard>
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     return AnimatedBuilder(
       animation: _anim,
       builder: (_, __) {
-        final opacity = 0.3 + (_anim.value * 0.4);
+        final fill = Color.lerp(nb.surface, nb.surfaceAlt, _anim.value)!;
+        final blockColor = nb.divider.withValues(alpha: 0.35 + _anim.value * 0.3);
         return Container(
           decoration: BoxDecoration(
-            color: Color.lerp(
-                const Color(0xFF1A2235), const Color(0xFF2A3A55), _anim.value),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _StoreColors.cardBorder),
+            color: fill,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: nb.border, width: 2),
+            boxShadow: nb.cardShadow(),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Preview placeholder
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
-                    color: _StoreColors.cardBorder.withValues(alpha: opacity),
+                    color: blockColor,
                     borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(17),
-                      topRight: Radius.circular(17),
+                      topLeft: Radius.circular(14),
+                      topRight: Radius.circular(14),
                     ),
                   ),
                 ),
@@ -3121,8 +2728,7 @@ class _ShimmerCardState extends State<_ShimmerCard>
                       height: 12,
                       width: 100,
                       decoration: BoxDecoration(
-                        color:
-                            _StoreColors.cardBorder.withValues(alpha: opacity),
+                        color: blockColor,
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
@@ -3131,8 +2737,7 @@ class _ShimmerCardState extends State<_ShimmerCard>
                       height: 10,
                       width: 70,
                       decoration: BoxDecoration(
-                        color: _StoreColors.cardBorder
-                            .withValues(alpha: opacity * 0.7),
+                        color: blockColor,
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
@@ -3140,8 +2745,7 @@ class _ShimmerCardState extends State<_ShimmerCard>
                     Container(
                       height: 32,
                       decoration: BoxDecoration(
-                        color:
-                            _StoreColors.cardBorder.withValues(alpha: opacity),
+                        color: blockColor,
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
@@ -3157,17 +2761,16 @@ class _ShimmerCardState extends State<_ShimmerCard>
 }
 
 // ============================================================
-//  Painter de padrÃ£o geomÃ©trico para os banners
+//  Painter de padrão geométrico para os banners
 // ============================================================
 class _GeometricPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.07)
+      ..color = Colors.white.withValues(alpha: 0.08)
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
 
-    // Linhas diagonais decorativas
     for (double i = -size.height; i < size.width + size.height; i += 20) {
       canvas.drawLine(
         Offset(i, 0),
@@ -3176,12 +2779,14 @@ class _GeometricPatternPainter extends CustomPainter {
       );
     }
 
-    // CÃ­rculo central decorativo
     final circlePaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.06)
       ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(size.width / 2, size.height / 2),
-        size.height * 0.55, circlePaint);
+    canvas.drawCircle(
+      Offset(size.width / 2, size.height / 2),
+      size.height * 0.55,
+      circlePaint,
+    );
   }
 
   @override
@@ -3240,9 +2845,9 @@ class _AvatarCardState extends State<_AvatarCard>
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final authProvider = context.watch<AuthProvider>();
     final isActive = authProvider.currentUser?.activeAvatarId == widget.item.id;
-
     final colorPair = CosmeticsConfig.getAvatarColors(widget.item.id);
 
     return GestureDetector(
@@ -3251,136 +2856,86 @@ class _AvatarCardState extends State<_AvatarCard>
       onTapCancel: () => _anim.reverse(),
       child: ScaleTransition(
         scale: _scale,
-        child: Container(
-          decoration: BoxDecoration(
-            color: _StoreColors.card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isActive ? const Color(0xFF8B5CF6) : _StoreColors.cardBorder,
-              width: isActive ? 2 : 1,
-            ),
-            boxShadow: isActive
-                ? [const BoxShadow(color: Color(0x448B5CF6), blurRadius: 16, spreadRadius: 2)]
-                : [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 4))],
-          ),
+        child: NeoCard(
+          padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+          backgroundColor: nb.surface,
+          borderColor: isActive ? AppColors.accentMint : nb.border,
+          borderWidth: isActive ? 2.5 : 2,
+          shadowColor: isActive ? AppColors.accentMint : null,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(height: 16),
-              // Avatar circular preview
               Stack(
                 alignment: Alignment.topRight,
                 children: [
                   Container(
-                    width: 80,
-                    height: 80,
+                    width: 78,
+                    height: 78,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: colorPair[0].withValues(alpha: 0.5),
-                          blurRadius: 16,
-                          spreadRadius: 2,
-                        )
-                      ],
+                      border: Border.all(
+                        color: isActive ? colorPair[0] : nb.border,
+                        width: 2.5,
+                      ),
                     ),
                     child: CosmeticAvatar(
-                      radius: 40,
+                      radius: 38,
                       avatarUrl: ApiConfig.resolveAssetUrl(widget.item.value),
                       username: authProvider.currentUser?.username ?? '?',
                       activeAvatarId: widget.item.id,
-                      isVip: false, // Don't show VIP badge on store previews
+                      isVip: false, // Preview limpo sem badge VIP gigante
                     ),
                   ),
                   if (isActive)
                     Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: _StoreColors.success,
+                      decoration: BoxDecoration(
+                        color: AppColors.accentMint,
                         shape: BoxShape.circle,
+                        border: Border.all(color: nb.border, width: 1.5),
                       ),
-                      child: const Icon(Icons.check, color: Colors.white, size: 12),
+                      child: const Icon(
+                        Icons.check_rounded,
+                        color: AppColors.onBrightInk,
+                        size: 12,
+                      ),
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Column(
-                  children: [
-                    Text(
-                      widget.item.name,
-                      style: const TextStyle(
-                        color: _StoreColors.textPrimary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.item.description,
-                      style: const TextStyle(
-                          color: _StoreColors.textSecondary, fontSize: 10),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: widget.isPurchased
-                          ? ElevatedButton(
-                              onPressed: isActive ? null : widget.onEquip,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isActive
-                                    ? Colors.grey.shade800
-                                    : const Color(0xFF8B5CF6),
-                                disabledBackgroundColor: Colors.grey.shade800,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                elevation: 0,
-                              ),
-                              child: Text(
-                                isActive ? 'Equipado' : 'Equipar',
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12),
-                              ),
-                            )
-                          : ElevatedButton.icon(
-                              onPressed: _isBuying ? null : _buy,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                elevation: 0,
-                              ),
-                              icon: _isBuying
-                                  ? const SizedBox(
-                                      width: 14, height: 14,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white))
-                                  : Icon(widget.item.currencyType == 'CRYSTALS' ? Icons.diamond_rounded : Icons.monetization_on_rounded, color: Colors.white, size: 14),
-                              label: Text(
-                                _isBuying ? '' : '${widget.item.price}',
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12),
-                              ),
-                            ),
-                    ),
-                  ],
+              const SizedBox(height: 10),
+              Text(
+                widget.item.name,
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.item.description,
+                style: TextStyle(color: nb.mutedInk, fontSize: 10.5),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: _StoreActionButton(
+                  item: widget.item,
+                  isPurchased: widget.isPurchased,
+                  isActive: isActive,
+                  isBuying: _isBuying,
+                  onEquip: widget.onEquip,
+                  onBuy: _buy,
+                  equipColor: AppColors.accentMint,
+                  compact: true,
                 ),
               ),
-              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -3441,10 +2996,11 @@ class _FrameCardState extends State<_FrameCard>
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final authProvider = context.watch<AuthProvider>();
     final isActive = authProvider.currentUser?.activeFrameId == widget.item.id;
-
-    final colorPair = CosmeticsConfig.getFrameColors(widget.item.id) ?? [Colors.grey, Colors.grey];
+    final colorPair =
+        CosmeticsConfig.getFrameColors(widget.item.id) ?? [nb.ink, nb.border];
 
     return GestureDetector(
       onTapDown: (_) => _anim.forward(),
@@ -3452,136 +3008,87 @@ class _FrameCardState extends State<_FrameCard>
       onTapCancel: () => _anim.reverse(),
       child: ScaleTransition(
         scale: _scale,
-        child: Container(
-          decoration: BoxDecoration(
-            color: _StoreColors.card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isActive ? colorPair[0] : _StoreColors.cardBorder,
-              width: isActive ? 2 : 1,
-            ),
-            boxShadow: isActive
-                ? [BoxShadow(color: colorPair[0].withValues(alpha: 0.4), blurRadius: 16, spreadRadius: 2)]
-                : [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 4))],
-          ),
+        child: NeoCard(
+          padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+          backgroundColor: nb.surface,
+          borderColor: isActive ? AppColors.accentCoral : nb.border,
+          borderWidth: isActive ? 2.5 : 2,
+          shadowColor: isActive ? AppColors.accentCoral : null,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(height: 16),
-              // Frame preview — círculo com moldura colorida
               Stack(
                 alignment: Alignment.topRight,
                 children: [
                   Container(
-                    width: 80,
-                    height: 80,
+                    width: 78,
+                    height: 78,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: colorPair[0].withValues(alpha: 0.5),
-                          blurRadius: 12,
-                          spreadRadius: 1,
-                        )
-                      ],
+                      border: Border.all(
+                        color: isActive ? colorPair[0] : nb.border,
+                        width: 2,
+                      ),
                     ),
                     child: CosmeticAvatar(
-                      radius: 40,
+                      radius: 38,
                       avatarUrl: authProvider.currentUser?.avatar,
                       username: authProvider.currentUser?.username ?? '?',
                       activeFrameId: widget.item.id,
-                      isVip: authProvider.currentUser?.isVip ?? false,
+                      isVip: false, // Preview limpo da moldura
                     ),
                   ),
                   if (isActive)
                     Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: _StoreColors.success,
+                      decoration: BoxDecoration(
+                        color: AppColors.accentMint,
                         shape: BoxShape.circle,
+                        border: Border.all(color: nb.border, width: 1.5),
                       ),
-                      child: const Icon(Icons.check, color: Colors.white, size: 12),
+                      child: const Icon(
+                        Icons.check_rounded,
+                        color: AppColors.onBrightInk,
+                        size: 12,
+                      ),
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Column(
-                  children: [
-                    Text(
-                      widget.item.name,
-                      style: const TextStyle(
-                        color: _StoreColors.textPrimary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.item.description,
-                      style: const TextStyle(
-                          color: _StoreColors.textSecondary, fontSize: 10),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: widget.isPurchased
-                          ? ElevatedButton(
-                              onPressed: isActive ? null : widget.onEquip,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isActive
-                                    ? Colors.grey.shade800
-                                    : colorPair[0],
-                                disabledBackgroundColor: Colors.grey.shade800,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                elevation: 0,
-                              ),
-                              child: Text(
-                                isActive ? 'Equipada' : 'Equipar',
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12),
-                              ),
-                            )
-                          : ElevatedButton.icon(
-                              onPressed: _isBuying ? null : _buy,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                elevation: 0,
-                              ),
-                              icon: _isBuying
-                                  ? const SizedBox(
-                                      width: 14, height: 14,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white))
-                                  : Icon(widget.item.currencyType == 'CRYSTALS' ? Icons.diamond_rounded : Icons.monetization_on_rounded, color: Colors.white, size: 14),
-                              label: Text(
-                                _isBuying ? '' : '${widget.item.price}',
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12),
-                              ),
-                            ),
-                    ),
-                  ],
+              const SizedBox(height: 10),
+              Text(
+                widget.item.name,
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.item.description,
+                style: TextStyle(color: nb.mutedInk, fontSize: 10.5),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: _StoreActionButton(
+                  item: widget.item,
+                  isPurchased: widget.isPurchased,
+                  isActive: isActive,
+                  isBuying: _isBuying,
+                  onEquip: widget.onEquip,
+                  onBuy: _buy,
+                  equipColor: AppColors.accentCoral,
+                  equippedLabel: 'Equipada',
+                  compact: true,
                 ),
               ),
-              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -3642,11 +3149,12 @@ class _ExtraCardState extends State<_ExtraCard>
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final isEnergyRefill = widget.item.type == 'ENERGY_REFILL';
-    final iconData = isEnergyRefill ? Icons.bolt_rounded : Icons.auto_awesome_rounded;
-    final gradientColors = isEnergyRefill
-        ? [const Color(0xFF10B981), const Color(0xFF0EA5E9)]
-        : [const Color(0xFFEAB308), const Color(0xFFF97316)];
+    final iconData =
+        isEnergyRefill ? Icons.bolt_rounded : Icons.auto_awesome_rounded;
+    final accent =
+        isEnergyRefill ? AppColors.accentMint : AppColors.accentGold;
     final label = isEnergyRefill ? 'Recarga de Energia' : 'XP Boost';
     final description = isEnergyRefill
         ? 'Restaura sua energia para 100 instantaneamente.'
@@ -3658,89 +3166,51 @@ class _ExtraCardState extends State<_ExtraCard>
       onTapCancel: () => _anim.reverse(),
       child: ScaleTransition(
         scale: _scale,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: _StoreColors.card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: widget.isPurchased
-                  ? gradientColors[0].withValues(alpha: 0.6)
-                  : _StoreColors.cardBorder,
-              width: widget.isPurchased ? 1.5 : 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: widget.isPurchased
-                    ? gradientColors[0].withValues(alpha: 0.2)
-                    : Colors.black.withValues(alpha: 0.2),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              )
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: NeoCard(
+            padding: const EdgeInsets.all(14),
+            backgroundColor: nb.surface,
+            borderColor: widget.isPurchased ? accent : nb.border,
+            borderWidth: widget.isPurchased ? 2.5 : 2,
+            shadowColor: widget.isPurchased ? accent : null,
             child: Row(
               children: [
-                // Ícone do consumível
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: gradientColors,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: gradientColors[0].withValues(alpha: 0.4),
-                        blurRadius: 12,
-                      ),
-                    ],
-                  ),
-                  child: Icon(iconData, color: Colors.white, size: 32),
+                NeoIconTile(
+                  icon: iconData,
+                  backgroundColor: accent,
+                  iconColor: AppColors.onBrightInk,
+                  size: 58,
+                  iconSize: 28,
                 ),
-                const SizedBox(width: 16),
-                // Info
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Text(
-                            widget.item.name.isNotEmpty
-                                ? widget.item.name
-                                : label,
-                            style: const TextStyle(
-                              color: _StoreColors.textPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                          Flexible(
+                            child: Text(
+                              widget.item.name.isNotEmpty
+                                  ? widget.item.name
+                                  : label,
+                              style: TextStyle(
+                                color: nb.ink,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                              ),
                             ),
                           ),
                           if (widget.isPurchased) ...[
                             const SizedBox(width: 8),
-                            Container(
+                            NeoPill(
+                              label: 'NO INVENTÁRIO',
+                              backgroundColor: accent,
+                              textColor: AppColors.onBrightInk,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: gradientColors[0].withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                    color: gradientColors[0].withValues(alpha: 0.4)),
-                              ),
-                              child: Text(
-                                'NO INVENTÁRIO',
-                                style: TextStyle(
-                                  color: gradientColors[0],
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
+                                  horizontal: 7, vertical: 2),
+                              fontSize: 9,
                             ),
                           ],
                         ],
@@ -3750,65 +3220,25 @@ class _ExtraCardState extends State<_ExtraCard>
                         widget.item.description.isNotEmpty
                             ? widget.item.description
                             : description,
-                        style: const TextStyle(
-                            color: _StoreColors.textSecondary, fontSize: 12),
+                        style: TextStyle(color: nb.mutedInk, fontSize: 12),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 10),
-                      // Botões
-                      Row(
-                        children: [
-                          if (!widget.isPurchased)
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: _isBuying ? null : _buy,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: widget.item.currencyType == 'CRYSTALS' ? const Color(0xFFA855F7) : _StoreColors.gold,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  elevation: 0,
-                                ),
-                                icon: _isBuying
-                                    ? const SizedBox(
-                                        width: 14, height: 14,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white))
-                                    : Icon(widget.item.currencyType == 'CRYSTALS' ? Icons.diamond_rounded : Icons.monetization_on_rounded, color: Colors.white, size: 14),
-                                label: Text(
-                                  _isBuying ? '' : "${widget.item.price} ${widget.item.currencyType == 'CRYSTALS' ? 'cristais' : 'moedas'}",
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12),
-                                ),
-                              ),
-                            )
-                          else
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: widget.onConsume,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: gradientColors[0],
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  elevation: 0,
-                                ),
-                                icon: Icon(iconData,
-                                    color: Colors.white, size: 16),
-                                label: Text(
-                                  isEnergyRefill ? 'Usar Agora ⚡' : 'Ativar Boost ⭐',
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12),
-                                ),
-                              ),
-                            ),
-                        ],
+                      SizedBox(
+                        width: double.infinity,
+                        child: _StoreActionButton(
+                          item: widget.item,
+                          isPurchased: widget.isPurchased,
+                          isBuying: _isBuying,
+                          onBuy: _buy,
+                          onConsume: widget.onConsume,
+                          consumeColor: accent,
+                          consumeIcon: iconData,
+                          consumeLabel:
+                              isEnergyRefill ? 'Usar Agora' : 'Ativar Boost',
+                          showCurrencyWord: true,
+                        ),
                       ),
                     ],
                   ),

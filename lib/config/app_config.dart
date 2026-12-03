@@ -8,8 +8,8 @@ class AppConfig {
     if (_envApiUrl.isNotEmpty) {
       return _envApiUrl;
     }
-    // Fallback para Azure Cloud (Produção/Teste)
-    return 'https://quizmasterpro-fxc2bweqa3eehkhr.austriaeast-01.azurewebsites.net';
+    // Fallback para Heroku Cloud (Produção/Teste)
+    return 'https://linkhub-66e9e4c02e5b.herokuapp.com';
   }
 
   static String get wsUrl {

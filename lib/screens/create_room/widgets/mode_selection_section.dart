@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../widgets/neo/neo_card.dart';
+import '../../../widgets/neo/neo_icon_tile.dart';
+import '../../../widgets/neo/neo_pill.dart';
 
 class ModeSelectionSection extends StatelessWidget {
   final String selectedMode;
@@ -12,33 +17,29 @@ class ModeSelectionSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-    
-    // Mapear o modo para suas informações de exibição
-    Map<String, Map<String, dynamic>> modeInfo = {
-      'team': {
-        'icon': Icons.group,
-        'title': 'Modo Equipe',
-        'description': 'Duelos paralelos por disciplina entre equipes',
-        'color': const Color(0xFF6366F1),
-      },
-      'duel': {
-        'icon': Icons.flash_on,
-        'title': 'Duelo 1v1',
-        'description': 'Confronto direto entre 2 jogadores',
-        'color': const Color(0xFFEF4444),
-      },
-      'kahoot': {
-        'icon': Icons.emoji_emotions,
-        'title': 'Estilo Kahoot',
-        'description': 'Todos respondem simultaneamente',
-        'color': const Color(0xFF10B981),
-      },
+    final nb = context.nb;
+    final (IconData icon, String title, String desc, Color color) =
+        switch (selectedMode) {
+      'duel' => (
+          Icons.flash_on_rounded,
+          'Duelo 1v1',
+          'Confronto direto entre 2 jogadores',
+          AppColors.accentPink,
+        ),
+      'kahoot' => (
+          Icons.emoji_emotions_rounded,
+          'Arena (Kahoot)',
+          'Todos respondem simultaneamente',
+          AppColors.accentGold,
+        ),
+      _ => (
+          Icons.group_rounded,
+          'Modo Equipa',
+          'Duelos paralelos por disciplina entre equipas',
+          AppColors.accentSky,
+        ),
     };
 
-    final currentMode = modeInfo[selectedMode] ?? modeInfo['team']!;
-    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -46,126 +47,80 @@ class ModeSelectionSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Modo de Jogo Selecionado',
+              'Modo Selecionado',
               style: TextStyle(
-                fontSize: isSmallScreen ? 18 : 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: nb.ink,
               ),
             ),
-            TextButton(
-              onPressed: onEditMode,
-              child: Text(
-                'Alterar',
-                style: TextStyle(
-                  color: const Color(0xFF6366F1),
-                  fontSize: isSmallScreen ? 12 : 14,
-                ),
-              ),
-            ),
+            NeoPill(label: 'Alterar', onTap: onEditMode),
           ],
         ),
-        SizedBox(height: isSmallScreen ? 12 : 16),
-        Container(
-          padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-          decoration: BoxDecoration(
-            color: currentMode['color'].withOpacity(0.1),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: currentMode['color'],
-              width: 2,
-            ),
-          ),
+        const SizedBox(height: 10),
+        NeoCard(
+          backgroundColor: nb.heroBg,
+          padding: const EdgeInsets.all(14),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-                    decoration: BoxDecoration(
-                      color: currentMode['color'],
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      currentMode['icon'],
-                      color: Colors.white,
-                      size: isSmallScreen ? 24 : 32,
-                    ),
+                  NeoIconTile(
+                    icon: icon,
+                    backgroundColor: color,
+                    size: 46,
+                    iconSize: 24,
                   ),
-                  SizedBox(width: isSmallScreen ? 12 : 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          currentMode['title'],
+                          title,
                           style: TextStyle(
-                            fontSize: isSmallScreen ? 16 : 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: nb.ink,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
-                          currentMode['description'],
+                          desc,
                           style: TextStyle(
-                            fontSize: isSmallScreen ? 12 : 14,
-                            color: Colors.grey,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: nb.mutedInk,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Icon(
-                    Icons.check_circle,
-                    color: currentMode['color'],
-                    size: isSmallScreen ? 20 : 24,
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColors.accentMint,
                   ),
                 ],
               ),
               if (selectedMode == 'team') ...[
-                SizedBox(height: isSmallScreen ? 12 : 16),
+                const SizedBox(height: 12),
                 Container(
-                  padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF334155)),
+                    color: nb.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: nb.border, width: 1.4),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: currentMode['color'],
-                            size: isSmallScreen ? 16 : 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Como funciona:',
-                            style: TextStyle(
-                              fontSize: isSmallScreen ? 12 : 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '• Cada jogador de uma equipe enfrenta um jogador da equipe adversária\n'
-                        '• Cada duelo acontece em uma disciplina específica\n'
-                        '• Todos os duelos ocorrem simultaneamente\n'
-                        '• A equipe com mais vitórias individuais vence',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 10 : 12,
-                          color: Colors.grey[300],
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    '• Cada jogador enfrenta um adversário na sua disciplina.\n'
+                    '• A equipa com mais vitórias individuais vence.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: nb.mutedInk,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               ],

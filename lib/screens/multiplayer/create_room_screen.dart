@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../widgets/core/custom_button_responsive.dart';
-import '../../providers/core/auth_provider.dart';
-import '../../providers/game/room_provider.dart';
-import '../../providers/game/category_provider.dart';
 import '../../models/room_model.dart';
+import '../../providers/core/auth_provider.dart';
+import '../../providers/game/category_provider.dart';
+import '../../providers/game/room_provider.dart';
+import '../../theme/neo_brutal_theme.dart';
 import '../../utils/snackbar_utils.dart';
-import '../create_room/widgets/basic_info_section.dart';
-import '../create_room/widgets/mode_selection_section.dart';
-import '../create_room/widgets/game_config_section.dart';
-import '../create_room/widgets/advanced_settings_section.dart';
 import '../../widgets/core/app_logo_text.dart';
+import '../../widgets/neo/neo_widgets.dart';
+import '../create_room/widgets/advanced_settings_section.dart';
+import '../create_room/widgets/basic_info_section.dart';
+import '../create_room/widgets/game_config_section.dart';
+import '../create_room/widgets/mode_selection_section.dart';
 
 class CreateRoomScreen extends StatefulWidget {
   final String? initialMode;
@@ -26,7 +27,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   final _formKey = GlobalKey<FormState>();
   final _roomNameController = TextEditingController();
   final _passwordController = TextEditingController();
-  
+
   late String _selectedMode;
   String _selectedCategory = '';
   String _selectedDifficulty = 'medium';
@@ -38,14 +39,13 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   bool _enableChat = true;
   bool _showRealTimeRanking = true;
   bool _allowReconnection = true;
-  int _entryFee = 0; // Taxa de aposta (0 = grátis)
+  int _entryFee = 0;
   bool _showAdvanced = false;
   bool _isCreatingRoom = false;
 
-  // Para modo equipe - seleção múltipla de disciplinas
   List<String> _selectedTeamCategories = [];
-  String _teamAssignmentType = 'CHOOSE'; // CHOOSE = jogador escolhe, RANDOM = distribuição automática
-  String _categoryAssignmentMode = 'MANUAL'; // MANUAL = jogador escolhe disciplina, AUTO = automático
+  String _teamAssignmentType = 'CHOOSE';
+  String _categoryAssignmentMode = 'MANUAL';
 
   @override
   void initState() {
@@ -54,10 +54,8 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     if (widget.initialMode == 'duel') {
       _maxPlayers = 2;
     }
-    // Valor padrão para facilitar os testes
-    _roomNameController.text = "Quiz em Equipe - Teste";
-    
-    // Carregar categorias ao inicializar
+    _roomNameController.text = 'Quiz em Equipe - Teste';
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<CategoryProvider>(context, listen: false).loadCategories();
     });
@@ -70,82 +68,71 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     if (!catProvider.isLoading && catProvider.categories.isNotEmpty) {
       if (_selectedCategory.isEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _selectedCategory = catProvider.categories.first.name.toLowerCase());
+          if (mounted) {
+            setState(() => _selectedCategory =
+                catProvider.categories.first.name.toLowerCase());
+          }
         });
       }
-      if (_selectedTeamCategories.isEmpty && catProvider.categories.length >= 2) {
+      if (_selectedTeamCategories.isEmpty &&
+          catProvider.categories.length >= 2) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             setState(() {
-            _selectedTeamCategories = [
-              catProvider.categories[0].name.toLowerCase(),
-              catProvider.categories[1].name.toLowerCase()
-            ];
-          });
+              _selectedTeamCategories = [
+                catProvider.categories[0].name.toLowerCase(),
+                catProvider.categories[1].name.toLowerCase(),
+              ];
+            });
           }
         });
       }
     }
-    // Recebe o modo de jogo selecionado no menu
-    final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    final args =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
     if (args != null && args['gameMode'] != null) {
       _selectedMode = args['gameMode'];
     }
   }
 
   Future<void> _createRoom() async {
-    debugPrint('🔴 DEBUG CreateRoomScreen: ===== INÍCIO CRIAÇÃO DE SALA =====');
-    
-    if (!_formKey.currentState!.validate()) {
-      debugPrint('🔴 DEBUG CreateRoomScreen: FALHA - Validação do formulário');
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
     final authProvider = context.read<AuthProvider>();
     final roomProvider = context.read<RoomProvider>();
 
     if (authProvider.currentUser == null) {
-      debugPrint('🔴 DEBUG CreateRoomScreen: FALHA - Usuário não logado');
-      AppSnackBar.showError(context, 'Você precisa estar logado para criar uma sala');
+      AppSnackBar.showError(
+          context, 'Você precisa estar logado para criar uma sala');
       return;
     }
 
     setState(() => _isCreatingRoom = true);
 
     try {
-      debugPrint('🔴 DEBUG CreateRoomScreen: Preparando dados da sala...');
-      
-      // MUDANÇA: Converter categorias locais para IDs usando CategoryProvider
-      final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
-      List<int> categoryIds = [];
-      
+      final categoryProvider =
+          Provider.of<CategoryProvider>(context, listen: false);
+      final List<int> categoryIds = [];
+
       if (_selectedMode == 'team') {
         for (final catName in _selectedTeamCategories) {
           final category = categoryProvider.getCategoryByName(catName) ??
-                           categoryProvider.getCategoryByDisplayName(catName);
-          if (category != null) {
-            categoryIds.add(category.id);
-          }
+              categoryProvider.getCategoryByDisplayName(catName);
+          if (category != null) categoryIds.add(category.id);
+        }
+      } else if (_selectedCategory.toLowerCase() == 'mixed') {
+        final mixedCat = categoryProvider.getCategoryByName('MIXED');
+        if (mixedCat != null) {
+          categoryIds.add(mixedCat.id);
+        } else if (categoryProvider.categories.isNotEmpty) {
+          categoryIds.addAll(categoryProvider.categories.map((c) => c.id));
         }
       } else {
-        if (_selectedCategory.toLowerCase() == 'mixed') {
-          // Se for misto, adiciona todas as categorias ativas disponíveis ou a categoria MIXED
-          final mixedCat = categoryProvider.getCategoryByName('MIXED');
-          if (mixedCat != null) {
-            categoryIds.add(mixedCat.id);
-          } else if (categoryProvider.categories.isNotEmpty) {
-            categoryIds.addAll(categoryProvider.categories.map((c) => c.id));
-          }
-        } else {
-          final category = categoryProvider.getCategoryByName(_selectedCategory) ??
-                           categoryProvider.getCategoryByDisplayName(_selectedCategory);
-          if (category != null) {
-            categoryIds.add(category.id);
-          }
-        }
+        final category = categoryProvider.getCategoryByName(_selectedCategory) ??
+            categoryProvider.getCategoryByDisplayName(_selectedCategory);
+        if (category != null) categoryIds.add(category.id);
       }
 
-      // Se ainda não encontrou nenhuma, usa a primeira disponível como fallback seguro
       if (categoryIds.isEmpty && categoryProvider.categories.isNotEmpty) {
         categoryIds.add(categoryProvider.categories.first.id);
       }
@@ -153,31 +140,34 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
       if (categoryIds.isEmpty) {
         if (mounted) {
           setState(() => _isCreatingRoom = false);
-          AppSnackBar.showError(context, 'Erro: Nenhuma categoria carregada do servidor.');
+          AppSnackBar.showError(
+              context, 'Nenhuma categoria carregada do servidor.');
         }
         return;
       }
 
       final roomName = _roomNameController.text.trim();
       final hostId = int.parse(authProvider.currentUser!.id.toString());
-      
-      debugPrint('🔴 DEBUG CreateRoomScreen: roomName: "$roomName"');
-      debugPrint('🔴 DEBUG CreateRoomScreen: hostId: $hostId');
-      debugPrint('🔴 DEBUG CreateRoomScreen: selectedMode: $_selectedMode');
-      debugPrint('🔴 DEBUG CreateRoomScreen: categoryIds: $categoryIds'); // MUDANÇA
-      debugPrint('🔴 DEBUG CreateRoomScreen: assignmentType: ${_teamAssignmentType.toUpperCase()}');
-      
+
       final success = await roomProvider.createRoom(
         roomName: roomName,
-        password: _passwordController.text.trim().isEmpty ? null : _passwordController.text.trim(),
-        gameMode: _selectedMode == 'team' ? GameMode.TEAM : (_selectedMode == 'duel' ? GameMode.DUEL : (_selectedMode == 'kahoot' ? GameMode.KAHOOT : GameMode.CLASSIC)),
+        password: _passwordController.text.trim().isEmpty
+            ? null
+            : _passwordController.text.trim(),
+        gameMode: _selectedMode == 'team'
+            ? GameMode.TEAM
+            : (_selectedMode == 'duel'
+                ? GameMode.DUEL
+                : (_selectedMode == 'kahoot'
+                    ? GameMode.KAHOOT
+                    : GameMode.CLASSIC)),
         difficulty: _mapDifficultyToApi(_selectedDifficulty),
         maxPlayers: _selectedMode == 'duel' ? 2 : _maxPlayers,
         questionTime: _questionTime,
         questionCount: _questionCount,
-        categoryIds: categoryIds, // MUDANÇA: usar categoryIds
-        assignmentType: _teamAssignmentType, // Já está correto (CHOOSE ou RANDOM)
-        categoryAssignmentMode: _categoryAssignmentMode, // Nova propriedade
+        categoryIds: categoryIds,
+        assignmentType: _teamAssignmentType,
+        categoryAssignmentMode: _categoryAssignmentMode,
         allowSpectators: _allowSpectators,
         enableChat: _enableChat,
         showRealTimeRanking: _showRealTimeRanking,
@@ -186,119 +176,84 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
         hostId: hostId,
       );
 
-      debugPrint('🔴 DEBUG CreateRoomScreen: Resultado: success = $success');
-      debugPrint('🔴 DEBUG CreateRoomScreen: RoomProvider currentRoom: ${roomProvider.currentRoom}');
-
-      if (mounted) {
-        if (success && roomProvider.currentRoom != null) {
-          debugPrint('🔴 DEBUG CreateRoomScreen: SUCESSO - Sala criada! Navegando...');
-          
-          AppSnackBar.showSuccess(context, 'Sala criada com sucesso!');
-          
-          if (_selectedMode == 'team') {
-            debugPrint('🔴 DEBUG CreateRoomScreen: Navegando para team-lobby...');
-            Navigator.pushReplacementNamed(context, '/team-lobby');
-          } else if (_selectedMode == 'duel') {
-            debugPrint('🔴 DEBUG CreateRoomScreen: Navegando para duel-lobby...');
-            Navigator.pushReplacementNamed(context, '/duel-lobby');
-          } else if (_selectedMode == 'kahoot') {
-            debugPrint('🔴 DEBUG CreateRoomScreen: Navegando para kahoot-lobby...');
-            Navigator.pushReplacementNamed(context, '/kahoot-lobby');
-          } else {
-            debugPrint('🔴 DEBUG CreateRoomScreen: Navegando para team-lobby...');
-            Navigator.pushReplacementNamed(context, '/team-lobby');
-          }
-        } else {
-          debugPrint('🔴 DEBUG CreateRoomScreen: FALHA - Erro ao criar sala: ${roomProvider.error}');
-          AppSnackBar.showError(context, roomProvider.error ?? 'Erro ao criar sala');
-        }
+      if (!mounted) return;
+      if (success && roomProvider.currentRoom != null) {
+        AppSnackBar.showSuccess(context, 'Sala criada com sucesso!');
+        final lobbyRoute = switch (_selectedMode) {
+          'duel' => '/duel-lobby',
+          'kahoot' => '/kahoot-lobby',
+          _ => '/team-lobby',
+        };
+        Navigator.pushReplacementNamed(context, lobbyRoute);
+      } else {
+        AppSnackBar.showError(
+            context, roomProvider.error ?? 'Erro ao criar sala');
       }
-    } catch (e, stackTrace) {
-      debugPrint('🔴 DEBUG CreateRoomScreen: EXCEÇÃO CAPTURADA: $e');
-      debugPrint('🔴 DEBUG CreateRoomScreen: Stack trace: $stackTrace');
-      if (mounted) {
-        AppSnackBar.showError(context, e.toString());
-      }
+    } catch (e) {
+      if (mounted) AppSnackBar.showError(context, e.toString());
     } finally {
-      if (mounted) {
-        setState(() => _isCreatingRoom = false);
-      }
-      debugPrint('🔴 DEBUG CreateRoomScreen: ===== FIM CRIAÇÃO DE SALA =====');
+      if (mounted) setState(() => _isCreatingRoom = false);
     }
   }
-
-
 
   Difficulty _mapDifficultyToApi(String localDifficulty) {
     switch (localDifficulty) {
       case 'easy':
         return Difficulty.EASY;
-      case 'medium':
-        return Difficulty.MEDIUM;
       case 'hard':
         return Difficulty.HARD;
+      case 'medium':
       default:
         return Difficulty.MEDIUM;
     }
   }
 
   @override
+  void dispose() {
+    _roomNameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-    
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
-        elevation: 0,
-        title: AppLogoText(fontSize: isSmallScreen ? 18 : 20),
+    final nb = context.nb;
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        titleWidget: const AppLogoText(fontSize: 18),
         actions: [
-          if (!isSmallScreen)
-            TextButton(
-              onPressed: () => Navigator.pushNamed(context, '/menu'),
-              child: const Text(
-                'Voltar ao Menu',
-                style: TextStyle(color: Color(0xFF6366F1)),
-              ),
-            )
-          else
-            IconButton(
-              onPressed: () => Navigator.pushNamed(context, '/menu'),
-              icon: const Icon(
-                Icons.home,
-                color: Color(0xFF6366F1),
-              ),
-            ),
-          SizedBox(width: isSmallScreen ? 8 : 16),
+          NeoPill(
+            label: 'Menu',
+            icon: Icons.home_rounded,
+            onTap: () => Navigator.pushNamed(context, '/menu'),
+          ),
         ],
       ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
+        padding: const EdgeInsets.all(18),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Page Header
               Text(
                 'Criar Nova Sala',
                 style: TextStyle(
-                  fontSize: isSmallScreen ? 24 : 28,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  color: nb.ink,
                 ),
               ),
-              SizedBox(height: isSmallScreen ? 6 : 8),
+              const SizedBox(height: 4),
               Text(
-                'Configure sua sala e convide seus amigos para jogar',
+                'Configure sua sala e convide amigos para jogar',
                 style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  color: Colors.grey,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: nb.mutedInk,
                 ),
               ),
-              SizedBox(height: isSmallScreen ? 24 : 32),
-
-              // Room Basic Info
+              const SizedBox(height: 18),
               BasicInfoSection(
                 roomNameController: _roomNameController,
                 passwordController: _passwordController,
@@ -308,16 +263,12 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                   if (val != null) setState(() => _maxPlayers = val);
                 },
               ),
-              SizedBox(height: isSmallScreen ? 24 : 32),
-
-              // Selected Game Mode Display
+              const SizedBox(height: 18),
               ModeSelectionSection(
                 selectedMode: _selectedMode,
                 onEditMode: () => Navigator.pop(context),
               ),
-              SizedBox(height: isSmallScreen ? 24 : 32),
-
-              // Game Configuration
+              const SizedBox(height: 18),
               GameConfigSection(
                 selectedMode: _selectedMode,
                 selectedTeamCategories: _selectedTeamCategories,
@@ -330,128 +281,87 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                 questionCount: _questionCount,
                 selectedConnection: _selectedConnection,
                 entryFee: _entryFee,
-                onEntryFeeChanged: (val) => setState(() => _entryFee = val ?? 0),
+                onEntryFeeChanged: (val) =>
+                    setState(() => _entryFee = val ?? 0),
                 onTeamCategoryToggled: (cat) {
                   setState(() {
                     if (_selectedTeamCategories.contains(cat)) {
-                      if (_selectedTeamCategories.length > 2) _selectedTeamCategories.remove(cat);
+                      if (_selectedTeamCategories.length > 2) {
+                        _selectedTeamCategories.remove(cat);
+                      }
                     } else {
-                      if (_selectedTeamCategories.length < 4) _selectedTeamCategories.add(cat);
+                      if (_selectedTeamCategories.length < 4) {
+                        _selectedTeamCategories.add(cat);
+                      }
                     }
                   });
                 },
-                onCategoryChanged: (cat) => setState(() => _selectedCategory = cat),
-                onTeamAssignmentTypeChanged: (type) => setState(() => _teamAssignmentType = type),
-                onCategoryAssignmentModeChanged: (mode) => setState(() => _categoryAssignmentMode = mode),
+                onCategoryChanged: (cat) =>
+                    setState(() => _selectedCategory = cat),
+                onTeamAssignmentTypeChanged: (type) =>
+                    setState(() => _teamAssignmentType = type),
+                onCategoryAssignmentModeChanged: (mode) =>
+                    setState(() => _categoryAssignmentMode = mode),
                 onMaxPlayersChanged: (val) {
                   if (val != null) setState(() => _maxPlayers = val);
                 },
-                onDifficultyChanged: (diff) => setState(() => _selectedDifficulty = diff),
+                onDifficultyChanged: (diff) =>
+                    setState(() => _selectedDifficulty = diff),
                 onQuestionTimeChanged: (val) {
                   if (val != null) setState(() => _questionTime = val);
                 },
                 onQuestionCountChanged: (val) {
                   if (val != null) setState(() => _questionCount = val);
                 },
-                onConnectionChanged: (conn) => setState(() => _selectedConnection = conn),
+                onConnectionChanged: (conn) =>
+                    setState(() => _selectedConnection = conn),
               ),
-              SizedBox(height: isSmallScreen ? 24 : 32),
-
-              // Advanced Settings
+              const SizedBox(height: 18),
               AdvancedSettingsSection(
                 showAdvanced: _showAdvanced,
                 allowSpectators: _allowSpectators,
                 enableChat: _enableChat,
                 showRealTimeRanking: _showRealTimeRanking,
                 allowReconnection: _allowReconnection,
-                onToggleShowAdvanced: () => setState(() => _showAdvanced = !_showAdvanced),
-                onAllowSpectatorsChanged: (val) => setState(() => _allowSpectators = val),
+                onToggleShowAdvanced: () =>
+                    setState(() => _showAdvanced = !_showAdvanced),
+                onAllowSpectatorsChanged: (val) =>
+                    setState(() => _allowSpectators = val),
                 onEnableChatChanged: (val) => setState(() => _enableChat = val),
-                onShowRealTimeRankingChanged: (val) => setState(() => _showRealTimeRanking = val),
-                onAllowReconnectionChanged: (val) => setState(() => _allowReconnection = val),
+                onShowRealTimeRankingChanged: (val) =>
+                    setState(() => _showRealTimeRanking = val),
+                onAllowReconnectionChanged: (val) =>
+                    setState(() => _allowReconnection = val),
               ),
-              SizedBox(height: isSmallScreen ? 24 : 32),
-
-              // Form Actions
-              _buildFormActions(),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: NeoButton(
+                      label: 'Cancelar',
+                      variant: NeoButtonVariant.surface,
+                      height: 50,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: NeoButton(
+                      label: 'CRIAR SALA →',
+                      variant: NeoButtonVariant.gold,
+                      height: 50,
+                      isLoading: _isCreatingRoom,
+                      onPressed: _isCreatingRoom ? null : _createRoom,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
             ],
           ),
         ),
       ),
     );
   }
-
-  Widget _buildFormActions() {
-    return Builder(
-      builder: (context) {
-        final screenWidth = MediaQuery.of(context).size.width;
-        final isSmallScreen = screenWidth < 600;
-        
-        if (isSmallScreen) {
-          // Em telas pequenas, empilha verticalmente
-          return Column(
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: CustomButton(
-                  text: _isCreatingRoom ? 'Criando...' : 'Criar Sala',
-                  onPressed: _isCreatingRoom ? () {} : () => _createRoom(),
-                  isPrimary: true,
-                  isLarge: true,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: CustomButton(
-                  text: 'Cancelar',
-                  onPressed: () => Navigator.pop(context),
-                  isPrimary: false,
-                  isLarge: true,
-                ),
-              ),
-            ],
-          );
-        } else {
-          // Em telas maiores, mantém lado a lado
-          return Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: CustomButton(
-                      text: 'Cancelar',
-                      onPressed: () => Navigator.pop(context),
-                      isPrimary: false,
-                      isLarge: true,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: CustomButton(
-                      text: _isCreatingRoom ? 'Criando...' : 'Criar Sala',
-                      onPressed: _isCreatingRoom ? () {} : () => _createRoom(),
-                      isPrimary: true,
-                      isLarge: true,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-          );
-        }
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _roomNameController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
 }
-
-

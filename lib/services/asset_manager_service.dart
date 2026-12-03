@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:path_provider/path_provider.dart';
+import 'api_service.dart';
 
 class AssetManagerService extends ChangeNotifier {
   double progress = 0.0;
@@ -63,6 +64,9 @@ class AssetManagerService extends ChangeNotifier {
         filename: fileName,
         directory: 'assets',
         group: 'assets',
+        headers: ApiService.token != null
+            ? {'Authorization': 'Bearer ${ApiService.token}'}
+            : const {},
         updates: Updates.statusAndProgress,
         retries: 3,
         allowPause: true,

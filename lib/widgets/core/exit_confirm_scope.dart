@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../neo/neo_button.dart';
+import '../neo/neo_card.dart';
+import '../neo/neo_icon_tile.dart';
 
-/// Mostra o diálogo "Queres sair?" no estilo visual do app.
-/// Devolve `true` se o jogador confirmar a saída, `false` caso contrário.
+/// Mostra o diálogo "Queres sair?" no padrão Neo-Brutalista Claro/Noturno.
 Future<bool> showExitConfirmDialog(
   BuildContext context, {
   String title = 'Sair do jogo?',
@@ -12,7 +14,7 @@ Future<bool> showExitConfirmDialog(
   String confirmLabel = 'Sair',
   String cancelLabel = 'Continuar',
   IconData icon = Icons.exit_to_app_rounded,
-  Color accentColor = AppColors.error,
+  Color accentColor = AppColors.accentCoral,
 }) async {
   HapticFeedback.lightImpact();
   final result = await showDialog<bool>(
@@ -20,9 +22,10 @@ Future<bool> showExitConfirmDialog(
     barrierDismissible: true,
     barrierColor: Colors.black.withValues(alpha: 0.65),
     builder: (ctx) {
+      final nb = ctx.nb;
       return TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.85, end: 1.0),
-        duration: const Duration(milliseconds: 220),
+        tween: Tween(begin: 0.88, end: 1.0),
+        duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutBack,
         builder: (context, scale, child) => Transform.scale(
           scale: scale,
@@ -30,103 +33,57 @@ Future<bool> showExitConfirmDialog(
         ),
         child: Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: accentColor.withValues(alpha: 0.35)),
-              boxShadow: [
-                BoxShadow(
-                  color: accentColor.withValues(alpha: 0.25),
-                  blurRadius: 30,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: NeoCard(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+            borderRadius: 22,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        accentColor.withValues(alpha: 0.9),
-                        AppColors.secondary,
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: accentColor.withValues(alpha: 0.4),
-                        blurRadius: 18,
-                      ),
-                    ],
-                  ),
-                  child: Icon(icon, color: Colors.white, size: 36),
+                NeoIconTile(
+                  icon: icon,
+                  backgroundColor: accentColor,
+                  size: 56,
+                  iconSize: 28,
+                  borderRadius: 16,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white70,
+                  style: TextStyle(
+                    color: nb.mutedInk,
                     fontSize: 14,
+                    fontWeight: FontWeight.w600,
                     height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: NeoButton(
+                        label: cancelLabel,
+                        variant: NeoButtonVariant.surface,
                         onPressed: () => Navigator.of(ctx).pop(false),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: AppColors.border),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: Text(
-                          cancelLabel,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: ElevatedButton(
+                      child: NeoButton(
+                        label: confirmLabel,
+                        variant: NeoButtonVariant.danger,
                         onPressed: () => Navigator.of(ctx).pop(true),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: accentColor,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: Text(
-                          confirmLabel,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
                       ),
                     ),
                   ],
@@ -141,11 +98,7 @@ Future<bool> showExitConfirmDialog(
   return result ?? false;
 }
 
-/// Envolve um ecrã e intercepta o botão voltar do Android (e o gesto de voltar),
-/// perguntando ao jogador se quer mesmo sair.
-///
-/// - [onConfirm]: ação ao confirmar. Por omissão faz `Navigator.pop`.
-/// - [enabled]: desativa a confirmação (o voltar comporta-se normalmente).
+/// Intercepta o botão voltar do sistema e solicita confirmação ao jogador.
 class ExitConfirmScope extends StatelessWidget {
   final Widget child;
   final String title;
@@ -165,7 +118,7 @@ class ExitConfirmScope extends StatelessWidget {
     this.confirmLabel = 'Sair',
     this.cancelLabel = 'Continuar',
     this.icon = Icons.exit_to_app_rounded,
-    this.accentColor = AppColors.error,
+    this.accentColor = AppColors.accentCoral,
     this.onConfirm,
     this.enabled = true,
   });

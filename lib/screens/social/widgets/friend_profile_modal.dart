@@ -1,16 +1,20 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import '../../../config/api_config.dart';
 import '../../../models/friend_model.dart';
 import '../../../models/user_model.dart';
-import '../../../theme/app_colors.dart';
-import '../../../widgets/profile/cosmetic_avatar.dart';
-import '../../../widgets/economy/vip_badge_widget.dart';
-import '../../../widgets/core/loading_logo.dart';
-import '../../../services/api_service.dart';
-import '../../../config/api_config.dart';
 import '../../../providers/economy/store_provider.dart';
+import '../../../services/api_service.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../utils/format_utils.dart';
+import '../../../widgets/core/loading_logo.dart';
+import '../../../widgets/economy/vip_badge_widget.dart';
+import '../../../widgets/neo/neo_widgets.dart';
+import '../../../widgets/profile/cosmetic_avatar.dart';
 import '../../multiplayer/create_room_screen.dart';
+
 class FriendProfileModal extends StatefulWidget {
   final FriendModel friend;
   final VoidCallback onRemove;
@@ -40,14 +44,17 @@ class _FriendProfileModalState extends State<FriendProfileModal> {
   Future<void> _loadProfile() async {
     try {
       final data = await ApiService().get('/api/users/${widget.friend.id}');
-      final itemsData = await ApiService().getList('/api/store/items/purchased/${widget.friend.id}');
-      
+      final itemsData = await ApiService()
+          .getList('/api/store/items/purchased/${widget.friend.id}');
+
+      if (!mounted) return;
       setState(() {
         _fullProfile = UserModel.fromJson(data);
         _purchasedItems = itemsData;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -57,12 +64,15 @@ class _FriendProfileModalState extends State<FriendProfileModal> {
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
+
     if (_isLoading) {
       return Container(
         height: 300,
-        decoration: const BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: nb.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: nb.border, width: 2),
         ),
         child: const Center(child: LoadingLogo(size: 60)),
       );
@@ -71,15 +81,17 @@ class _FriendProfileModalState extends State<FriendProfileModal> {
     if (_error != null || _fullProfile == null) {
       return Container(
         height: 300,
-        decoration: const BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: nb.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: nb.border, width: 2),
         ),
         child: Center(
           child: Text(
             'Erro ao carregar perfil.\n${_error ?? ""}',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70),
+            style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w700),
           ),
         ),
       );
@@ -89,8 +101,8 @@ class _FriendProfileModalState extends State<FriendProfileModal> {
     final storeProvider = context.read<StoreProvider>();
     final bannerUrl = storeProvider.getBannerUrl(user.activeBannerId);
     final resolvedBanner = ApiConfig.resolveAssetUrl(bannerUrl);
-    
-    // Resolve active title
+    final displayName = FormatUtils.formatPublicUsername(user.username);
+
     String activeTitleLabel = 'Novato';
     if (user.activeTitleId != null) {
       try {
@@ -102,287 +114,352 @@ class _FriendProfileModalState extends State<FriendProfileModal> {
     }
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: nb.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: nb.border, width: 2.2),
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-        children: [
-          // Banner & Avatar Section
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.topCenter,
-            children: [
-              // Banner background
-              Container(
-                height: 120,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  image: resolvedBanner != null
-                      ? DecorationImage(
-                          image: CachedNetworkImageProvider(
-                            resolvedBanner,
-                            headers: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
-                          ),
-                          fit: BoxFit.cover,
-                          colorFilter: ColorFilter.mode(
-                            Colors.black.withValues(alpha: 0.35),
-                            BlendMode.darken,
-                          ),
-                        )
-                      : null,
-                ),
-              ),
-              // Indicator line
-              Positioned(
-                top: 12,
-                child: Container(
-                  width: 40,
-                  height: 4,
+          children: [
+            // Banner & Avatar Section
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.topCenter,
+              children: [
+                Container(
+                  height: 124,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
+                    color: nb.heroBg,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(21)),
+                    border: Border(
+                      bottom: BorderSide(color: nb.border, width: 2),
+                    ),
+                    image: resolvedBanner != null
+                        ? DecorationImage(
+                            image: CachedNetworkImageProvider(
+                              resolvedBanner,
+                              headers: ApiService.token != null
+                                  ? {
+                                      'Authorization':
+                                          'Bearer ${ApiService.token}'
+                                    }
+                                  : null,
+                            ),
+                            fit: BoxFit.cover,
+                            colorFilter: ColorFilter.mode(
+                              Colors.black.withValues(alpha: 0.45),
+                              BlendMode.darken,
+                            ),
+                          )
+                        : null,
                   ),
                 ),
-              ),
-              // Avatar
-              Positioned(
-                top: 70, // Overlap banner
-                child: Stack(
-                  children: [
-                    CosmeticAvatar(
-                      radius: 46,
-                      avatarUrl: user.avatar,
-                      username: user.username,
-                      activeAvatarId: user.activeAvatarId,
-                      activeFrameId: user.activeFrameId,
-                      isVip: user.isVip,
+                Positioned(
+                  top: 10,
+                  child: Container(
+                    width: 42,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                    Positioned(
-                      bottom: 0,
-                      right: 4,
-                      child: Container(
-                        width: 20,
-                        height: 20,
+                  ),
+                ),
+                Positioned(
+                  top: 74,
+                  child: Stack(
+                    children: [
+                      Container(
                         decoration: BoxDecoration(
-                          color: widget.friend.isOnline ? Colors.greenAccent : Colors.grey,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.background, width: 3),
+                          border: Border.all(color: nb.border, width: 2.5),
+                        ),
+                        child: CosmeticAvatar(
+                          radius: 44,
+                          avatarUrl: user.avatar,
+                          username: displayName,
+                          activeAvatarId: user.activeAvatarId,
+                          activeFrameId: user.activeFrameId,
+                          isVip: false,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          
-          const SizedBox(height: 55), // Space for avatar overlap
-          
-          // Username and VIP
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              children: [
-                VipUsernameText(
-                  username: user.username,
-                  isVip: user.isVip,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
+                      Positioned(
+                        bottom: 2,
+                        right: 2,
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: widget.friend.isOnline
+                                ? AppColors.accentMint
+                                : nb.mutedInk,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: nb.surface, width: 3),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                // Title Badge
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
-                  ),
-                  child: Text(
-                    activeTitleLabel,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                
-                // Level and League
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white10),
-                  ),
-                  child: Text(
-                    'Nível ${user.level} • ${user.currentLeague}',
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                
-                // Stats Grid
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _buildStatCol('Vitórias', user.gamesWon.toString(), Colors.amber),
-                    _buildStatCol('Derrotas', (user.gamesPlayed - user.gamesWon).toString(), Colors.redAccent),
-                    _buildStatCol('Partidas', user.gamesPlayed.toString(), Colors.blue),
-                    _buildStatCol('Precisão', '${user.accuracy.toStringAsFixed(1)}%', Colors.green),
-                  ],
-                ),
-                const SizedBox(height: 32),
-                
-                if (_purchasedItems.isNotEmpty) ...[
-                  _buildPurchasedItems(),
-                  const SizedBox(height: 32),
-                ],
+              ],
+            ),
 
-                // Actions
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
+            const SizedBox(height: 54),
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: VipUsernameText(
+                          username: displayName,
+                          isVip: user.isVip,
+                          style: TextStyle(
+                            color: nb.ink,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                          ),
+                          showBadge: false,
+                        ),
+                      ),
+                      if (user.isVip) ...[
+                        const SizedBox(width: 8),
+                        const NeoPill(
+                          label: 'VIP',
+                          icon: Icons.workspace_premium_rounded,
+                          backgroundColor: AppColors.accentGold,
+                          textColor: AppColors.onBrightInk,
+                          padding:
+                              EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          fontSize: 10,
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      NeoPill(
+                        label: activeTitleLabel,
+                        backgroundColor: AppColors.accentPink,
+                        textColor: Colors.white,
+                      ),
+                      NeoPill(
+                        label: 'Nível ${user.level} • ${user.currentLeague}',
+                        backgroundColor: nb.surfaceAlt,
+                        textColor: nb.ink,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+
+                  NeoStatRow(
+                    backgroundColor: nb.surfaceAlt,
+                    items: [
+                      NeoStatItem(
+                        label: 'Vitórias',
+                        value: '${user.gamesWon}',
+                        valueColor: AppColors.accentGold,
+                      ),
+                      NeoStatItem(
+                        label: 'Derrotas',
+                        value: '${user.gamesPlayed - user.gamesWon}',
+                        valueColor: AppColors.error,
+                      ),
+                      NeoStatItem(
+                        label: 'Partidas',
+                        value: '${user.gamesPlayed}',
+                        valueColor: AppColors.accentSky,
+                      ),
+                      NeoStatItem(
+                        label: 'Precisão',
+                        value: '${user.accuracy.toStringAsFixed(1)}%',
+                        valueColor: AppColors.accentMint,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  if (_purchasedItems.isNotEmpty) ...[
+                    _buildPurchasedItems(context),
+                    const SizedBox(height: 24),
+                  ],
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: NeoButton(
+                          label: 'Desafiar',
+                          icon: Icons.sports_esports_rounded,
+                          variant: NeoButtonVariant.primary,
+                          fullWidth: true,
+                          onPressed: () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => CreateRoomScreen(
+                                  initialMode: 'duel',
+                                  invitedFriendId: widget.friend.id.toString(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      NeoButton(
+                        label: 'Remover',
+                        icon: Icons.person_remove_rounded,
+                        variant: NeoButtonVariant.danger,
                         onPressed: () {
                           Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CreateRoomScreen(
-                                initialMode: 'duel',
-                                invitedFriendId: widget.friend.id.toString(),
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              backgroundColor: nb.surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                                side: BorderSide(color: nb.border, width: 2.2),
                               ),
+                              title: Text(
+                                'Remover Amigo',
+                                style: TextStyle(
+                                  color: nb.ink,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              content: Text(
+                                'Tens a certeza que queres remover $displayName da tua lista?',
+                                style: TextStyle(
+                                  color: nb.mutedInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: Text(
+                                    'Cancelar',
+                                    style: TextStyle(
+                                      color: nb.mutedInk,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                NeoButton(
+                                  label: 'Remover',
+                                  variant: NeoButtonVariant.danger,
+                                  height: 38,
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    widget.onRemove();
+                                  },
+                                ),
+                              ],
                             ),
                           );
                         },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        icon: const Icon(Icons.sports_esports, color: Colors.white),
-                        label: const Text(
-                          'Desafiar',
-                          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    OutlinedButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            backgroundColor: AppColors.surface,
-                            title: const Text('Remover Amigo', style: TextStyle(color: Colors.white)),
-                            content: Text('Tens a certeza que queres remover ${user.username} da tua lista?', style: const TextStyle(color: Colors.white70)),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar', style: TextStyle(color: Colors.grey))),
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.pop(ctx);
-                                  widget.onRemove();
-                                },
-                                child: const Text('Remover', style: TextStyle(color: Colors.redAccent)),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.redAccent),
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Icon(Icons.person_remove, color: Colors.redAccent),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPurchasedItems(BuildContext context) {
+    final nb = context.nb;
+    final titles =
+        _purchasedItems.where((i) => i['storeItem']?['type'] == 'TITLE').toList();
+    final banners = _purchasedItems
+        .where((i) => i['storeItem']?['type'] == 'BANNER')
+        .toList();
+    final avatars = _purchasedItems
+        .where((i) => i['storeItem']?['type'] == 'AVATAR')
+        .toList();
+    final phrases = _purchasedItems
+        .where((i) => i['storeItem']?['type'] == 'TEXT_PHRASE')
+        .toList();
+    final emotes = _purchasedItems
+        .where((i) =>
+            i['storeItem']?['type'] == 'EMOTE' ||
+            i['storeItem']?['type'] == 'EMOJI')
+        .toList();
+
+    return NeoCard(
+      padding: const EdgeInsets.all(14),
+      backgroundColor: nb.surfaceAlt,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Coleção',
+            style: TextStyle(
+              color: nb.ink,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
             ),
           ),
+          const SizedBox(height: 12),
+          if (titles.isNotEmpty)
+            _buildItemsRow(context, 'Títulos', titles, Icons.label_rounded),
+          if (banners.isNotEmpty)
+            _buildItemsRow(context, 'Banners', banners, Icons.image_rounded),
+          if (avatars.isNotEmpty)
+            _buildItemsRow(context, 'Avatares', avatars, Icons.person_rounded),
+          if (phrases.isNotEmpty)
+            _buildItemsRow(
+                context, 'Frases', phrases, Icons.chat_bubble_rounded),
+          if (emotes.isNotEmpty)
+            _buildItemsRow(context, 'Emojis & Reações', emotes,
+                Icons.sentiment_satisfied_alt_rounded),
         ],
       ),
-    ));
-  }
-
-  Widget _buildStatCol(String label, String value, Color color) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            color: color,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
-          ),
-        ),
-      ],
     );
   }
 
-  Widget _buildPurchasedItems() {
-    final titles = _purchasedItems.where((i) => i['storeItem']?['type'] == 'TITLE').toList();
-    final banners = _purchasedItems.where((i) => i['storeItem']?['type'] == 'BANNER').toList();
-    final avatars = _purchasedItems.where((i) => i['storeItem']?['type'] == 'AVATAR').toList();
-    final phrases = _purchasedItems.where((i) => i['storeItem']?['type'] == 'TEXT_PHRASE').toList();
-    final emotes = _purchasedItems.where((i) => i['storeItem']?['type'] == 'EMOTE' || i['storeItem']?['type'] == 'EMOJI').toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Coleção', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        if (titles.isNotEmpty) _buildItemsRow('Títulos', titles, Icons.label),
-        if (banners.isNotEmpty) _buildItemsRow('Banners', banners, Icons.image),
-        if (avatars.isNotEmpty) _buildItemsRow('Avatares', avatars, Icons.person),
-        if (phrases.isNotEmpty) _buildItemsRow('Frases', phrases, Icons.chat_bubble),
-        if (emotes.isNotEmpty) _buildItemsRow('Emojis & Reações', emotes, Icons.sentiment_satisfied_alt),
-      ],
-    );
-  }
-
-  Widget _buildItemsRow(String title, List<dynamic> items, IconData icon) {
+  Widget _buildItemsRow(
+    BuildContext context,
+    String title,
+    List<dynamic> items,
+    IconData icon,
+  ) {
+    final nb = context.nb;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: Colors.amber, size: 16),
-              const SizedBox(width: 8),
-              Text(title, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+              Icon(icon, color: AppColors.accentGold, size: 15),
+              const SizedBox(width: 6),
+              Text(
+                title,
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Wrap(
@@ -392,23 +469,16 @@ class _FriendProfileModalState extends State<FriendProfileModal> {
                 final storeItem = item['storeItem'] ?? {};
                 final name = storeItem['name'] ?? 'Item';
                 final isEquipped = item['isEquipped'] == true;
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isEquipped ? AppColors.primary.withValues(alpha: 0.2) : Colors.white10,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isEquipped ? AppColors.primary : Colors.transparent),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(name, style: TextStyle(color: isEquipped ? AppColors.primary : Colors.white60, fontSize: 12)),
-                      if (isEquipped) ...[
-                        const SizedBox(width: 4),
-                        const Icon(Icons.check_circle, color: AppColors.primary, size: 12),
-                      ]
-                    ],
-                  ),
+                return NeoPill(
+                  label: '$name',
+                  icon: isEquipped ? Icons.check_circle_rounded : null,
+                  backgroundColor:
+                      isEquipped ? AppColors.accentGold : nb.surface,
+                  textColor: isEquipped ? AppColors.onBrightInk : nb.ink,
+                  iconColor: isEquipped ? AppColors.onBrightInk : nb.mutedInk,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  fontSize: 11.5,
                 );
               }).toList(),
             ),

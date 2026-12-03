@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_colors.dart';
-import '../../utils/responsive_utils.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../widgets/neo/neo_scaffold.dart';
 import '../menu/widgets/game_mode_card.dart';
 
 class SoloModesScreen extends StatelessWidget {
@@ -8,92 +8,75 @@ class SoloModesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    int crossAxisCount = context.screenWidth > 600 ? 2 : 1;
-    double aspectRatio = context.isVerySmallScreen 
-        ? 1.3 
-        : (context.isSmallScreen ? 1.2 : 1.0);
+    final nb = context.nb;
+    final width = MediaQuery.of(context).size.width;
+    final crossAxisCount = width > 600 ? 2 : 1;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        title: const Text(
-          'Modos Solo',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
+    return NeoScaffold(
+      appBar: const NeoAppBar(title: 'Modos Solo'),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.isVerySmallScreen ? 16 : 20,
-            vertical: 20,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Aventura a Solo',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Aventura a Solo',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: nb.ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Jogue no seu ritmo, derrote bosses e avance no passe da temporada.',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: nb.mutedInk,
+              ),
+            ),
+            const SizedBox(height: 18),
+            GridView.count(
+              crossAxisCount: crossAxisCount,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              childAspectRatio: width > 600 ? 1.08 : 1.38,
+              children: const [
+                GameModeCard(
+                  icon: Icons.map_rounded,
+                  title: 'Aventura Solo',
+                  description: 'Enfrente bosses e passe níveis no mapa',
+                  players: 'Solo',
+                  duration: 'Sem limite',
+                  categories: 'Todas',
+                  badge: 'Novo',
+                  gameMode: 'solo',
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Jogue sozinho, passe níveis e conquiste o passe de temporada.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.white.withValues(alpha: 0.7),
+                GameModeCard(
+                  icon: Icons.workspace_premium_rounded,
+                  title: 'Passe da Temporada',
+                  description: 'Desbloqueie recompensas exclusivas',
+                  players: 'Solo',
+                  duration: 'Temporada',
+                  categories: 'Temática',
+                  badge: 'Evento',
+                  gameMode: 'season',
                 ),
-              ),
-              const SizedBox(height: 24),
-              GridView.count(
-                crossAxisCount: crossAxisCount,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: context.screenWidth * 0.04,
-                mainAxisSpacing: context.screenHeight * 0.015,
-                childAspectRatio: aspectRatio,
-                children: const [
-                  GameModeCard(
-                    icon: Icons.map,
-                    title: 'Aventura Solo',
-                    description: 'Enfrente bosses e passe níveis no mapa',
-                    players: 'Solo',
-                    duration: 'Sem limite',
-                    categories: 'Todas',
-                    badge: 'Novo',
-                    gameMode: 'solo',
-                  ),
-                  GameModeCard(
-                    icon: Icons.workspace_premium_rounded,
-                    title: 'Passe VIP',
-                    description: 'Jogue e desbloqueie prêmios incríveis',
-                    players: 'Solo',
-                    duration: 'Temporada',
-                    categories: 'Temática',
-                    badge: 'Evento',
-                    gameMode: 'season',
-                  ),
-                  GameModeCard(
-                    icon: Icons.quiz,
-                    title: 'Modo Livre',
-                    description: 'Responda sem pressão no treino infinito',
-                    players: 'Solo',
-                    duration: 'Infinito',
-                    categories: 'Livre',
-                    gameMode: 'free',
-                  ),
-                ],
-              ),
-            ],
-          ),
+                GameModeCard(
+                  icon: Icons.quiz_rounded,
+                  title: 'Modo Livre',
+                  description: 'Treino infinito, sobrevivência e tempo',
+                  players: 'Solo',
+                  duration: 'Infinito',
+                  categories: 'Livre',
+                  gameMode: 'free',
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

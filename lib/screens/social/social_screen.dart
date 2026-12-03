@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../providers/core/auth_provider.dart';
-import '../../providers/social/friendship_provider.dart';
-import '../../theme/app_colors.dart';
+import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import '../../../providers/core/auth_provider.dart';
+import '../../../providers/social/friendship_provider.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../utils/format_utils.dart';
+import '../../../utils/snackbar_utils.dart';
+import '../../../widgets/neo/neo_widgets.dart';
+import '../../../widgets/profile/cosmetic_avatar.dart';
 import './widgets/friend_card.dart';
 import './widgets/friend_request_card.dart';
-import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
-import '../../widgets/profile/cosmetic_avatar.dart';
 
 class SocialScreen extends StatefulWidget {
   final int initialTabIndex;
@@ -16,7 +20,8 @@ class SocialScreen extends StatefulWidget {
   State<SocialScreen> createState() => _SocialScreenState();
 }
 
-class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderStateMixin {
+class _SocialScreenState extends State<SocialScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
 
@@ -53,45 +58,61 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
     super.dispose();
   }
 
-  void _addFriend() async {
-    final username = _searchController.text.trim();
-    if (username.isEmpty) return;
-    
-    final userId = context.read<AuthProvider>().currentUser?.id;
-    if (userId == null) return;
-
-    try {
-      await context.read<FriendshipProvider>().sendFriendRequest(int.parse(userId), username);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pedido enviado com sucesso!'), backgroundColor: Colors.green),
-        );
-        _searchController.clear();
-      }
-    } catch (e) {
-      if (mounted) {
-        String errorMsg = e.toString().replaceAll('Exception: ', '');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
-        );
-      }
-    }
+  Widget _buildEmptyState(
+    BuildContext context, {
+    required IconData icon,
+    required String message,
+  }) {
+    final nb = context.nb;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: NeoCard(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+          backgroundColor: nb.surface,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              NeoIconTile(
+                icon: icon,
+                backgroundColor: nb.surfaceAlt,
+                iconColor: nb.mutedInk,
+                size: 54,
+                iconSize: 26,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: nb.mutedInk,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        title: const Text('Social', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        centerTitle: true,
+    final nb = context.nb;
+
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        title: 'Social',
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppColors.primary,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: Colors.white54,
+          indicatorColor: AppColors.accentPink,
+          indicatorWeight: 3,
+          labelColor: nb.ink,
+          unselectedLabelColor: nb.mutedInk,
+          labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+          unselectedLabelStyle:
+              const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
           tabs: const [
             Tab(text: 'Amigos'),
             Tab(text: 'Pedidos'),
@@ -101,7 +122,7 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
         ),
       ),
       body: Consumer<FriendshipProvider>(
-        builder: (context, provider, child) {
+        builder: (innerCtx, provider, child) {
           final userIdStr = context.read<AuthProvider>().currentUser?.id ?? '0';
           final userId = int.tryParse(userIdStr) ?? 0;
 
@@ -112,7 +133,12 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
               provider.isLoadingFriends
                   ? const Center(child: LoadingLogo(size: 60))
                   : provider.friends.isEmpty
-                      ? const Center(child: Text('Ainda não tens amigos. Vai à aba "Adicionar"!', style: TextStyle(color: Colors.white70)))
+                      ? _buildEmptyState(
+                          context,
+                          icon: Icons.group_outlined,
+                          message:
+                              'Ainda não tens amigos. Vai à aba "Adicionar"!',
+                        )
                       : ListView.builder(
                           padding: const EdgeInsets.all(16),
                           itemCount: provider.friends.length,
@@ -120,11 +146,12 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
                             final friend = provider.friends[index];
                             return FriendCard(
                               friend: friend,
-                              onRemove: () => provider.removeFriend(userId, friend.id),
+                              onRemove: () =>
+                                  provider.removeFriend(userId, friend.id),
                             );
                           },
                         ),
-              
+
               // Tab 2: Pedidos
               provider.isLoadingRequests
                   ? const Center(child: LoadingLogo(size: 60))
@@ -132,62 +159,119 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
                       length: 2,
                       child: Column(
                         children: [
-                          const TabBar(
-                            indicatorColor: AppColors.primary,
-                            labelColor: AppColors.primary,
-                            unselectedLabelColor: Colors.white54,
-                            tabs: [
-                              Tab(text: 'Recebidos'),
-                              Tab(text: 'Enviados'),
-                            ],
+                          Container(
+                            decoration: BoxDecoration(
+                              color: nb.surface,
+                              border: Border(
+                                bottom: BorderSide(color: nb.border, width: 1.5),
+                              ),
+                            ),
+                            child: TabBar(
+                              indicatorColor: AppColors.accentGold,
+                              indicatorWeight: 3,
+                              labelColor: nb.ink,
+                              unselectedLabelColor: nb.mutedInk,
+                              labelStyle: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                              ),
+                              tabs: const [
+                                Tab(text: 'Recebidos'),
+                                Tab(text: 'Enviados'),
+                              ],
+                            ),
                           ),
                           Expanded(
                             child: TabBarView(
                               children: [
                                 // Recebidos
                                 provider.pendingRequests.isEmpty
-                                    ? const Center(child: Text('Não tens pedidos pendentes.', style: TextStyle(color: Colors.white70)))
+                                    ? _buildEmptyState(
+                                        context,
+                                        icon: Icons.mark_email_read_outlined,
+                                        message: 'Não tens pedidos pendentes.',
+                                      )
                                     : ListView.builder(
                                         padding: const EdgeInsets.all(16),
-                                        itemCount: provider.pendingRequests.length,
+                                        itemCount:
+                                            provider.pendingRequests.length,
                                         itemBuilder: (context, index) {
-                                          final request = provider.pendingRequests[index];
+                                          final request =
+                                              provider.pendingRequests[index];
                                           return FriendRequestCard(
                                             request: request,
-                                            onAccept: () => provider.acceptRequest(userId, request.friendshipId!),
-                                            onReject: () => provider.rejectRequest(userId, request.friendshipId!),
+                                            onAccept: () =>
+                                                provider.acceptRequest(
+                                                    userId,
+                                                    request.friendshipId!),
+                                            onReject: () =>
+                                                provider.rejectRequest(
+                                                    userId,
+                                                    request.friendshipId!),
                                           );
                                         },
                                       ),
                                 // Enviados
                                 provider.sentRequests.isEmpty
-                                    ? const Center(child: Text('Não tens pedidos enviados.', style: TextStyle(color: Colors.white70)))
+                                    ? _buildEmptyState(
+                                        context,
+                                        icon: Icons.outbox_outlined,
+                                        message: 'Não tens pedidos enviados.',
+                                      )
                                     : ListView.builder(
                                         padding: const EdgeInsets.all(16),
-                                        itemCount: provider.sentRequests.length,
+                                        itemCount:
+                                            provider.sentRequests.length,
                                         itemBuilder: (context, index) {
-                                          final request = provider.sentRequests[index];
-                                          return Container(
-                                            margin: const EdgeInsets.only(bottom: 12),
-                                            padding: const EdgeInsets.all(12),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.surface,
-                                              borderRadius: BorderRadius.circular(16),
-                                              border: Border.all(color: AppColors.border),
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                Expanded(
-                                                  child: Text(
-                                                    request.username,
-                                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                                          final request =
+                                              provider.sentRequests[index];
+                                          final publicName =
+                                              FormatUtils.formatPublicUsername(
+                                                  request.username);
+                                          return Padding(
+                                            padding: const EdgeInsets.only(
+                                                bottom: 12),
+                                            child: NeoCard(
+                                              padding: const EdgeInsets.all(12),
+                                              backgroundColor: nb.surface,
+                                              child: Row(
+                                                children: [
+                                                  CosmeticAvatar(
+                                                    radius: 20,
+                                                    avatarUrl: request.avatar,
+                                                    username: publicName,
+                                                    isVip: false,
                                                   ),
-                                                ),
-                                                TextButton(
-                                                  onPressed: () => provider.cancelSentRequest(userId, request.friendshipId!),
-                                                  child: const Text('Cancelar', style: TextStyle(color: Colors.redAccent)),
-                                                ),
-                                              ],
+                                                  const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Text(
+                                                      publicName,
+                                                      style: TextStyle(
+                                                        color: nb.ink,
+                                                        fontWeight:
+                                                            FontWeight.w900,
+                                                        fontSize: 15,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                  NeoButton(
+                                                    label: 'Cancelar',
+                                                    variant: NeoButtonVariant
+                                                        .danger,
+                                                    height: 36,
+                                                    fontSize: 12,
+                                                    onPressed: () =>
+                                                        provider
+                                                            .cancelSentRequest(
+                                                                userId,
+                                                                request
+                                                                    .friendshipId!),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           );
                                         },
@@ -198,10 +282,12 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
                         ],
                       ),
                     ),
-              
+
               // Tab 3: Notificações
-              const Center(
-                child: Text('Nenhuma notificação.', style: TextStyle(color: Colors.white70)),
+              _buildEmptyState(
+                context,
+                icon: Icons.notifications_none_rounded,
+                message: 'Nenhuma notificação.',
               ),
 
               // Tab 4: Adicionar
@@ -209,99 +295,125 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   children: [
-                    TextField(
-                      controller: _searchController,
-                      style: const TextStyle(color: Colors.white),
-                      onSubmitted: (value) => context.read<FriendshipProvider>().searchUsers(value),
-                      decoration: InputDecoration(
-                        hintText: 'Pesquisar utilizador...',
-                        hintStyle: const TextStyle(color: Colors.white38),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: NeoInputField(
+                            controller: _searchController,
+                            hintText: 'Pesquisar utilizador...',
+                            prefixIcon: Icons.search_rounded,
+                            onSubmitted: (value) => context
+                                .read<FriendshipProvider>()
+                                .searchUsers(value),
+                          ),
                         ),
-                        prefixIcon: const Icon(Icons.search, color: Colors.white54),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.arrow_forward, color: AppColors.primary),
-                          onPressed: () => context.read<FriendshipProvider>().searchUsers(_searchController.text),
+                        const SizedBox(width: 10),
+                        NeoIconTile(
+                          icon: Icons.arrow_forward_rounded,
+                          backgroundColor: AppColors.accentPink,
+                          iconColor: Colors.white,
+                          size: 48,
+                          iconSize: 22,
+                          onTap: () => context
+                              .read<FriendshipProvider>()
+                              .searchUsers(_searchController.text),
                         ),
-                      ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     Expanded(
                       child: provider.isLoadingSearch
                           ? const Center(child: LoadingLogo(size: 60))
                           : provider.searchResults.isEmpty
-                              ? const Center(
-                                  child: Text(
-                                    'Usa a barra de pesquisa para encontrar amigos.',
-                                    style: TextStyle(color: Colors.white70),
-                                  ),
+                              ? _buildEmptyState(
+                                  context,
+                                  icon: Icons.person_search_rounded,
+                                  message:
+                                      'Usa a barra de pesquisa para encontrar amigos.',
                                 )
                               : ListView.builder(
                                   itemCount: provider.searchResults.length,
                                   itemBuilder: (context, index) {
                                     final user = provider.searchResults[index];
-                                    return Container(
-                                      margin: const EdgeInsets.only(bottom: 12),
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.surface,
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(color: AppColors.border),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          CosmeticAvatar(
-                                            radius: 24,
-                                            avatarUrl: user.avatar,
-                                            username: user.username,
-                                            isVip: false,
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  user.username,
-                                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  'Nível ${user.level} • ${user.currentLeague}',
-                                                  style: const TextStyle(color: Colors.white54, fontSize: 12),
-                                                ),
-                                              ],
+                                    final publicName =
+                                        FormatUtils.formatPublicUsername(
+                                            user.username);
+                                    return Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: NeoCard(
+                                        padding: const EdgeInsets.all(12),
+                                        backgroundColor: nb.surface,
+                                        child: Row(
+                                          children: [
+                                            CosmeticAvatar(
+                                              radius: 24,
+                                              avatarUrl: user.avatar,
+                                              username: publicName,
+                                              isVip: false,
                                             ),
-                                          ),
-                                          ElevatedButton(
-                                            onPressed: () async {
-                                              try {
-                                                await provider.sendFriendRequest(userId, user.username);
-                                                if (mounted) {
-                                                  ScaffoldMessenger.of(context).showSnackBar(
-                                                    const SnackBar(content: Text('Pedido enviado com sucesso!'), backgroundColor: Colors.green),
+                                            const SizedBox(width: 14),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    publicName,
+                                                    style: TextStyle(
+                                                      color: nb.ink,
+                                                      fontWeight:
+                                                          FontWeight.w900,
+                                                      fontSize: 15,
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  Text(
+                                                    'Nível ${user.level} • ${user.currentLeague}',
+                                                    style: TextStyle(
+                                                      color: nb.mutedInk,
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            NeoButton(
+                                              label: 'Adicionar',
+                                              variant: NeoButtonVariant.primary,
+                                              height: 38,
+                                              fontSize: 12.5,
+                                              onPressed: () async {
+                                                try {
+                                                  await provider
+                                                      .sendFriendRequest(
+                                                          userId,
+                                                          user.username);
+                                                  if (!mounted) return;
+                                                  AppSnackBar.showSuccess(
+                                                    this.context,
+                                                    'Pedido enviado com sucesso!',
+                                                  );
+                                                } catch (e) {
+                                                  if (!mounted) return;
+                                                  final errorMsg = e
+                                                      .toString()
+                                                      .replaceAll(
+                                                          'Exception: ', '');
+                                                  AppSnackBar.showError(
+                                                    this.context,
+                                                    errorMsg,
                                                   );
                                                 }
-                                              } catch (e) {
-                                                if (mounted) {
-                                                  String errorMsg = e.toString().replaceAll('Exception: ', '');
-                                                  ScaffoldMessenger.of(context).showSnackBar(
-                                                    SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
-                                                  );
-                                                }
-                                              }
-                                            },
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: AppColors.primary,
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              },
                                             ),
-                                            child: const Text('Adicionar', style: TextStyle(color: Colors.white)),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     );
                                   },

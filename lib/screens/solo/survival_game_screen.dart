@@ -7,6 +7,10 @@ import '../../providers/core/auth_provider.dart';
 import '../../services/solo_service.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 import '../../services/app_audio_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../widgets/neo/neo_widgets.dart';
 
 class SurvivalGameScreen extends StatefulWidget {
   const SurvivalGameScreen({super.key});
@@ -224,76 +228,70 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
   }
 
   Widget _buildHeader(bool isSmallScreen, String category) {
+    final nb = context.nb;
+    final timerColor = _questionTimeLeft <= 5
+        ? AppColors.accentCoral
+        : _questionTimeLeft <= 8
+            ? AppColors.accentGold
+            : AppColors.accentMint;
+
     return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E293B),
-        border: Border(
-          bottom: BorderSide(color: Color(0xFF334155), width: 1),
-        ),
+      padding: EdgeInsets.fromLTRB(
+        isSmallScreen ? 16 : 20,
+        isSmallScreen ? 12 : 16,
+        isSmallScreen ? 16 : 20,
+        isSmallScreen ? 12 : 16,
+      ),
+      decoration: BoxDecoration(
+        color: nb.surface,
+        border: Border(bottom: BorderSide(color: nb.border, width: 2)),
       ),
       child: Column(
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Sobrevivência',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+              const NeoPill(
+                label: 'SOBREVIVÊNCIA',
+                icon: Icons.favorite_rounded,
+                backgroundColor: AppColors.accentCoral,
+                textColor: AppColors.onBrightInk,
+                iconColor: AppColors.onBrightInk,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: NeoPill(
+                  label: FormatUtils.formatCategory(category),
+                  backgroundColor: nb.background,
+                  textColor: nb.ink,
                 ),
               ),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isSmallScreen ? 8 : 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  category.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 10 : 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
+              const Spacer(),
+              NeoPill(
+                label: '${_questionTimeLeft}s',
+                icon: Icons.timer_rounded,
+                backgroundColor: timerColor,
+                textColor: AppColors.onBrightInk,
+                iconColor: AppColors.onBrightInk,
+                tabularNumbers: true,
               ),
             ],
           ),
-          SizedBox(height: isSmallScreen ? 12 : 16),
-          Row(
-            children: [
-              Icon(
-                Icons.timer,
-                color: _questionTimeLeft <= 5 ? Colors.red : const Color(0xFF6366F1),
-                size: isSmallScreen ? 20 : 24,
+          SizedBox(height: isSmallScreen ? 10 : 12),
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: nb.background,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: nb.border, width: 1.5),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: (_questionTimeLeft / 15).clamp(0.0, 1.0),
+                child: Container(color: timerColor),
               ),
-              const SizedBox(width: 8),
-              Text(
-                '${_questionTimeLeft}s',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 16 : 18,
-                  fontWeight: FontWeight.bold,
-                  color: _questionTimeLeft <= 5 ? Colors.red : Colors.white,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: LinearProgressIndicator(
-                  value: _questionTimeLeft / 15,
-                  backgroundColor: const Color(0xFF334155),
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    _questionTimeLeft <= 5 ? Colors.red : const Color(0xFF6366F1),
-                  ),
-                  minHeight: isSmallScreen ? 6 : 8,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -301,176 +299,129 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
   }
 
   Widget _buildQuestionCard(String questionText, bool isSmallScreen) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF334155)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
-        ],
+    final nb = context.nb;
+    return NeoCard(
+      backgroundColor: nb.heroBg,
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmallScreen ? 18 : 26,
+        vertical: isSmallScreen ? 20 : 28,
       ),
-      child: Text(
-        questionText,
-        style: TextStyle(
-          fontSize: isSmallScreen ? 18 : 24,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-          height: 1.4,
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          questionText,
+          style: TextStyle(
+            fontSize: isSmallScreen ? 19 : 23,
+            fontWeight: FontWeight.w800,
+            color: nb.ink,
+            height: 1.32,
+          ),
+          textAlign: TextAlign.center,
         ),
-        textAlign: TextAlign.center,
       ),
     );
   }
 
-  Widget _buildAnswerOption(String option, String letter, Map<String, dynamic> question, bool isSmallScreen) {
+  Widget _buildAnswerOption(
+    String option,
+    String letter,
+    Map<String, dynamic> question,
+    String resolvedCorrect,
+    bool isSmallScreen,
+  ) {
     final isSelected = _selectedOption == option;
-    String? correctAnswer = question['correctAnswer'] as String?;
-    final isCorrect = option == correctAnswer;
+    final isCorrect = option == resolvedCorrect;
     final showResult = _isAnswered;
 
-    Color backgroundColor;
-    Color borderColor;
-    Color textColor = Colors.white;
-
+    NeoAnswerState answerState;
     if (showResult) {
       if (isCorrect) {
-        backgroundColor = const Color(0xFF10B981).withValues(alpha: 0.2);
-        borderColor = const Color(0xFF10B981);
-      } else if (isSelected && !isCorrect) {
-        backgroundColor = const Color(0xFFEF4444).withValues(alpha: 0.2);
-        borderColor = const Color(0xFFEF4444);
+        answerState = NeoAnswerState.correct;
+      } else if (isSelected) {
+        answerState = NeoAnswerState.wrong;
       } else {
-        backgroundColor = const Color(0xFF1E293B);
-        borderColor = const Color(0xFF334155);
-        textColor = Colors.grey[400]!;
+        answerState = NeoAnswerState.dimmed;
       }
     } else {
-      if (isSelected) {
-        backgroundColor = const Color(0xFF6366F1).withValues(alpha: 0.2);
-        borderColor = const Color(0xFF6366F1);
-      } else {
-        backgroundColor = const Color(0xFF1E293B);
-        borderColor = const Color(0xFF334155);
-      }
+      answerState = isSelected ? NeoAnswerState.selected : NeoAnswerState.idle;
     }
 
-    return GestureDetector(
+    return NeoAnswerOption(
+      letter: letter,
+      text: option,
+      state: answerState,
       onTap: () {
         if (!_isAnswered) _answerQuestion(option, question);
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        width: double.infinity,
-        padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor, width: 2),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: isSmallScreen ? 32 : 40,
-              height: isSmallScreen ? 32 : 40,
-              decoration: BoxDecoration(
-                color: borderColor,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Text(
-                  letter,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 14 : 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(width: isSmallScreen ? 12 : 16),
-            Expanded(
-              child: Text(
-                option,
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.w500,
-                  color: textColor,
-                ),
-              ),
-            ),
-            if (showResult && isCorrect)
-              Icon(
-                Icons.check_circle,
-                color: const Color(0xFF10B981),
-                size: isSmallScreen ? 20 : 24,
-              )
-            else if (showResult && isSelected && !isCorrect)
-              Icon(
-                Icons.cancel,
-                color: const Color(0xFFEF4444),
-                size: isSmallScreen ? 20 : 24,
-              ),
-          ],
-        ),
-      ),
     );
   }
 
   Widget _buildFooter(bool isSmallScreen) {
+    final nb = context.nb;
     return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E293B),
-        border: Border(top: BorderSide(color: Color(0xFF334155), width: 1)),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmallScreen ? 16 : 24,
+        vertical: isSmallScreen ? 12 : 14,
+      ),
+      decoration: BoxDecoration(
+        color: nb.surface,
+        border: Border(top: BorderSide(color: nb.border, width: 2)),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.stars, color: Color(0xFF6366F1), size: 24),
-              const SizedBox(width: 8),
-              Text('$_score', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-            ],
+          NeoPill(
+            label: '$_score pts',
+            icon: Icons.stars_rounded,
+            backgroundColor: AppColors.accentGold,
+            textColor: AppColors.onBrightInk,
+            iconColor: AppColors.onBrightInk,
+            tabularNumbers: true,
           ),
-          Row(
-            children: [
-              const Icon(Icons.local_fire_department, color: Colors.orangeAccent, size: 24),
-              const SizedBox(width: 8),
-              Text('$_streak', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-            ],
+          const SizedBox(width: 8),
+          NeoPill(
+            label: '$_streak',
+            icon: Icons.local_fire_department_rounded,
+            backgroundColor: AppColors.accentSky,
+            textColor: AppColors.onBrightInk,
+            iconColor: AppColors.onBrightInk,
+            tabularNumbers: true,
           ),
+          const Spacer(),
           Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
               Row(
                 children: List.generate(3, (index) {
-                  return Icon(
-                    index < _lives ? Icons.favorite : Icons.favorite_border,
-                    color: Colors.redAccent,
-                    size: 24,
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Icon(
+                      index < _lives ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: index < _lives ? AppColors.accentCoral : nb.mutedInk,
+                      size: 24,
+                    ),
                   );
                 }),
               ),
               Positioned(
-                top: -24,
+                top: -28,
                 child: AnimatedOpacity(
                   opacity: _livesFeedbackColor == Colors.transparent ? 0.0 : 1.0,
                   duration: const Duration(milliseconds: 200),
-                  child: Text(
-                    _livesFeedbackText,
-                    style: TextStyle(
-                      color: _livesFeedbackColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: nb.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: nb.border, width: 1.5),
+                    ),
+                    child: Text(
+                      _livesFeedbackText,
+                      style: TextStyle(
+                        color: _livesFeedbackColor,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -492,21 +443,42 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
   }
 
   Widget _buildScreen(BuildContext context) {
+    final nb = context.nb;
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+    return NeoScaffold(
       body: Consumer<FreeModeProvider>(
         builder: (context, provider, child) {
           if (provider.isLoading && provider.currentQuestions.isEmpty) {
-            return const Center(child: LoadingLogo(size: 60));
+            return const Center(child: LoadingLogo(size: 56));
           }
           if (provider.error != null) {
-            return Center(child: Text('Erro: ${provider.error}', style: const TextStyle(color: Colors.white)));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: NeoCard(
+                  backgroundColor: nb.surface,
+                  borderColor: AppColors.accentCoral,
+                  child: Text(
+                    'Erro: ${provider.error}',
+                    style: TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            );
           }
           if (provider.currentQuestions.isEmpty) {
-            return const Center(child: Text('Sem perguntas disponíveis.', style: TextStyle(color: Colors.white)));
+            return Center(
+              child: NeoCard(
+                backgroundColor: nb.surface,
+                child: Text(
+                  'Sem perguntas disponíveis.',
+                  style: TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+                ),
+              ),
+            );
           }
 
           final question = provider.currentQuestions.first;
@@ -514,13 +486,15 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
           final List<dynamic> options = question['options'] ?? [];
           final dynamic correctVal = question['correctAnswer'];
           final dynamic categoryObj = question['category'];
-          final String category = categoryObj is Map ? (categoryObj['displayName'] ?? categoryObj['name'] ?? 'Geral') : (categoryObj?.toString() ?? 'Geral');
-          
-          String correct = '';
+          final String category = categoryObj is Map
+              ? (categoryObj['displayName'] ?? categoryObj['name'] ?? 'Geral')
+              : (categoryObj?.toString() ?? 'Geral');
+
+          final String resolvedCorrect;
           if (correctVal is int && correctVal >= 0 && correctVal < options.length) {
-            correct = options[correctVal].toString();
+            resolvedCorrect = options[correctVal].toString();
           } else {
-            correct = correctVal?.toString() ?? '';
+            resolvedCorrect = correctVal?.toString() ?? '';
           }
 
           return SafeArea(
@@ -536,16 +510,17 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
                           position: _slideAnimation,
                           child: _buildQuestionCard(questionText, isSmallScreen),
                         ),
-                        SizedBox(height: isSmallScreen ? 24 : 32),
+                        SizedBox(height: isSmallScreen ? 20 : 26),
                         ...options.asMap().entries.map((entry) {
                           final index = entry.key;
-                          final String optionText = entry.value.toString();
+                          final optionText = entry.value.toString();
                           return Padding(
-                            padding: EdgeInsets.only(bottom: isSmallScreen ? 12 : 16),
+                            padding: EdgeInsets.only(bottom: isSmallScreen ? 12 : 14),
                             child: _buildAnswerOption(
                               optionText,
                               String.fromCharCode(65 + index),
                               question,
+                              resolvedCorrect,
                               isSmallScreen,
                             ),
                           );

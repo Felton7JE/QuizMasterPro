@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../widgets/core/custom_button.dart';
-import '../../../theme/app_colors.dart';
-import '../../../utils/responsive_utils.dart';
-import '../../../utils/loading_helper.dart';
 import '../../../providers/core/auth_provider.dart';
-import '../../../providers/solo/solo_provider.dart';
 import '../../../providers/economy/season_provider.dart';
+import '../../../providers/solo/solo_provider.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../utils/loading_helper.dart';
+import '../../../widgets/neo/neo_button.dart';
+import '../../../widgets/neo/neo_card.dart';
+import '../../../widgets/neo/neo_icon_tile.dart';
+import '../../../widgets/neo/neo_pill.dart';
 
+/// Card reutilizável de modo de jogo com badge, atributos e ação tátil.
 class GameModeCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -30,241 +34,206 @@ class GameModeCard extends StatelessWidget {
     this.badge,
   });
 
+  Color _accentForMode() {
+    switch (gameMode) {
+      case 'solo':
+        return AppColors.accentGold;
+      case 'season':
+        return AppColors.accentPink;
+      case 'study':
+        return AppColors.accentMint;
+      case 'free':
+        return AppColors.accentSky;
+      case 'team':
+        return AppColors.accentSky;
+      case 'duel':
+        return AppColors.accentPink;
+      case 'kahoot':
+        return AppColors.accentGold;
+      default:
+        return AppColors.accentPink;
+    }
+  }
+
+  (String label, NeoButtonVariant variant, VoidCallback Function(BuildContext))
+      _resolveAction() {
+    switch (gameMode) {
+      case 'solo':
+        return (
+          'Jogar Solo',
+          NeoButtonVariant.gold,
+          (ctx) => () {
+                LoadingHelper.navigateWithPreload(
+                  context: ctx,
+                  routeName: '/solo-map',
+                  fetchData: () async {
+                    final prov = ctx.read<SoloProvider>();
+                    if (prov.mapData == null) {
+                      await prov.fetchMapProgress();
+                    }
+                  },
+                  extractImageUrls: () {
+                    final data = ctx.read<SoloProvider>().mapData;
+                    if (data == null) return [];
+                    return data.levels.map((l) => l.bossAvatar).toList();
+                  },
+                );
+              },
+        );
+      case 'season':
+        return (
+          'Ver Passe',
+          NeoButtonVariant.primary,
+          (ctx) => () {
+                LoadingHelper.navigateWithPreload(
+                  context: ctx,
+                  routeName: '/season-pass',
+                  fetchData: () async {
+                    final prov = ctx.read<SeasonProvider>();
+                    final userId = ctx.read<AuthProvider>().currentUser?.id;
+                    if (userId != null && prov.seasonData == null) {
+                      await prov.fetchSeasonProgress(userId);
+                    }
+                  },
+                  extractImageUrls: () {
+                    final data = ctx.read<SeasonProvider>().seasonData;
+                    if (data == null) return [];
+                    return [
+                      data.bannerUrl,
+                      data.mapBackgroundUrl,
+                      data.lockedNodeIconUrl,
+                      data.currentNodeIconUrl,
+                      data.completedNodeIconUrl,
+                      for (final reward in data.rewards) ...[
+                        reward.freeRewardImageUrl,
+                        reward.premiumRewardImageUrl,
+                        reward.bossImageUrl,
+                      ],
+                    ];
+                  },
+                );
+              },
+        );
+      case 'study':
+        return (
+          'Estudar com IA',
+          NeoButtonVariant.mint,
+          (ctx) => () => Navigator.pushNamed(ctx, '/study-mode'),
+        );
+      case 'free':
+        return (
+          'Jogar Agora',
+          NeoButtonVariant.sky,
+          (ctx) => () => Navigator.pushNamed(ctx, '/free-mode'),
+        );
+      default:
+        return (
+          'Criar Sala',
+          NeoButtonVariant.primary,
+          (ctx) => () => Navigator.pushNamed(
+                ctx,
+                '/create-room',
+                arguments: {'gameMode': gameMode},
+              ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    double iconSize = context.isVerySmallScreen ? 20 : 24;
-    double titleFontSize = context.isVerySmallScreen ? 14 : 16;
-    double descriptionFontSize = context.isVerySmallScreen ? 10 : 12;
-    double badgeFontSize = context.isVerySmallScreen ? 7 : 8;
-    double cardPadding = context.isVerySmallScreen ? 8 : 12;
+    final nb = context.nb;
+    final accent = _accentForMode();
+    final (btnLabel, btnVariant, actionBuilder) = _resolveAction();
+    final onTap = actionBuilder(context);
 
-    return Container(
-      padding: EdgeInsets.all(cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
+    return NeoCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: EdgeInsets.all(context.isVerySmallScreen ? 6 : 8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppColors.primary,
-                  size: iconSize,
-                ),
+              NeoIconTile(
+                icon: icon,
+                backgroundColor: accent,
+                size: 40,
+                iconSize: 20,
               ),
               const Spacer(),
               if (badge != null)
-                Container(
-                  padding: EdgeInsets.symmetric(
-                      horizontal: context.isVerySmallScreen ? 4 : 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: badge == 'Popular'
-                        ? AppColors.warning
-                        : badge == 'Novo'
-                            ? AppColors.success
-                            : AppColors.error,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    badge!,
-                    style: TextStyle(
-                      fontSize: badgeFontSize,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                NeoPill(
+                  label: badge!,
+                  backgroundColor: badge == 'Popular' || badge == 'Quente'
+                      ? AppColors.accentGold
+                      : AppColors.accentMint,
+                  textColor: AppColors.onBrightInk,
+                  fontSize: 10,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
                   ),
                 ),
             ],
           ),
-          SizedBox(height: context.screenHeight * 0.008),
+          const SizedBox(height: 10),
           Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: titleFontSize,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              color: nb.ink,
             ),
           ),
-          SizedBox(height: context.screenHeight * 0.004),
+          const SizedBox(height: 4),
           Text(
             description,
-            style: TextStyle(
-              fontSize: descriptionFontSize,
-              color: Colors.grey,
-              height: 1.2,
-            ),
-            maxLines: context.isVerySmallScreen ? 2 : 3,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-          ),
-          SizedBox(height: context.screenHeight * 0.008),
-          _buildModeStats(context, players, duration, categories),
-          const Spacer(),
-          SizedBox(height: context.screenHeight * 0.008),
-          if (gameMode == 'solo')
-            Row(
-              children: [
-                Expanded(
-                  child: CustomButton(
-                    text: 'Jogar',
-                    onPressed: () {
-                      LoadingHelper.navigateWithPreload(
-                        context: context,
-                        routeName: '/solo-map',
-                        fetchData: () async {
-                          final prov = context.read<SoloProvider>();
-                          if (prov.mapData == null) {
-                            await prov.fetchMapProgress();
-                          }
-                        },
-                        extractImageUrls: () {
-                          final data = context.read<SoloProvider>().mapData;
-                          if (data == null) return [];
-                          return data.levels.map((l) => l.bossAvatar).toList();
-                        },
-                      );
-                    },
-                    isPrimary: true,
-                  ),
-                ),
-              ],
-            )
-          else if (gameMode == 'season')
-            Row(
-              children: [
-                Expanded(
-                  child: CustomButton(
-                    text: 'Ver Passe',
-                    onPressed: () {
-                      LoadingHelper.navigateWithPreload(
-                        context: context,
-                        routeName: '/season-pass',
-                        fetchData: () async {
-                          final prov = context.read<SeasonProvider>();
-                          final userId = context.read<AuthProvider>().currentUser?.id;
-                          if (userId != null && prov.seasonData == null) {
-                            await prov.fetchSeasonProgress(userId);
-                          }
-                        },
-                        extractImageUrls: () {
-                          final data = context.read<SeasonProvider>().seasonData;
-                          if (data == null) return [];
-                          final urls = [
-                            data.bannerUrl,
-                            data.mapBackgroundUrl,
-                            data.lockedNodeIconUrl,
-                            data.currentNodeIconUrl,
-                            data.completedNodeIconUrl,
-                          ];
-                          for (var reward in data.rewards) {
-                            urls.add(reward.freeRewardImageUrl);
-                            urls.add(reward.premiumRewardImageUrl);
-                            urls.add(reward.bossImageUrl);
-                          }
-                          return urls;
-                        },
-                      );
-                    },
-                    isPrimary: true,
-                  ),
-                ),
-              ],
-            )
-          else if (gameMode == 'study')
-            Row(
-              children: [
-                Expanded(
-                  child: CustomButton(
-                    text: 'Estudar com IA',
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/study-mode');
-                    },
-                    isPrimary: true,
-                  ),
-                ),
-              ],
-            )
-          else if (gameMode == 'free')
-            Row(
-              children: [
-                Expanded(
-                  child: CustomButton(
-                    text: 'Jogar Agora',
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/free-mode');
-                    },
-                    isPrimary: true,
-                  ),
-                ),
-              ],
-            )
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: CustomButton(
-                    text: 'Criar Sala',
-                    onPressed: () {
-                      Navigator.pushNamed(
-                        context,
-                        '/create-room',
-                        arguments: {'gameMode': gameMode},
-                      );
-                    },
-                    isPrimary: true,
-                  ),
-                ),
-              ],
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: nb.mutedInk,
+              height: 1.3,
             ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              NeoPill(
+                label: players,
+                icon: Icons.group_rounded,
+                backgroundColor: nb.surfaceAlt,
+                fontSize: 10.5,
+              ),
+              NeoPill(
+                label: duration,
+                icon: Icons.timer_outlined,
+                backgroundColor: nb.surfaceAlt,
+                fontSize: 10.5,
+              ),
+              NeoPill(
+                label: categories,
+                icon: Icons.category_rounded,
+                backgroundColor: nb.surfaceAlt,
+                fontSize: 10.5,
+              ),
+            ],
+          ),
+          const Spacer(),
+          const SizedBox(height: 10),
+          NeoButton(
+            fullWidth: true,
+            height: 42,
+            variant: btnVariant,
+            label: btnLabel,
+            onPressed: onTap,
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildModeStats(
-      BuildContext context, String players, String duration, String categories) {
-    double spacing = context.isVerySmallScreen ? 0.5 : 1;
-
-    return Column(
-      children: [
-        _buildStatRow(context, Icons.group, players),
-        SizedBox(height: spacing),
-        _buildStatRow(context, Icons.timer, duration),
-        SizedBox(height: spacing),
-        _buildStatRow(context, Icons.category, categories),
-      ],
-    );
-  }
-
-  Widget _buildStatRow(BuildContext context, IconData icon, String text) {
-    double iconSize = context.isVerySmallScreen ? 12 : 14;
-    double textSize = context.isVerySmallScreen ? 8 : 10;
-    double spacing = context.isVerySmallScreen ? 6 : 8;
-
-    return Row(
-      children: [
-        Icon(icon, size: iconSize, color: Colors.grey[400]),
-        SizedBox(width: spacing),
-        Flexible(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: textSize,
-              color: Colors.grey,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
     );
   }
 }

@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../widgets/core/exit_confirm_scope.dart';
 import 'package:provider/provider.dart';
 import '../../models/study_quiz_model.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../providers/study/study_quiz_provider.dart';
+import '../../services/ad_service.dart';
 import '../../services/study_quiz_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/exit_confirm_scope.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import './study_flashcards_screen.dart';
 
 class StudyQuizGameScreen extends StatefulWidget {
@@ -17,17 +22,15 @@ class StudyQuizGameScreen extends StatefulWidget {
   State<StudyQuizGameScreen> createState() => _StudyQuizGameScreenState();
 }
 
-class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTickerProviderStateMixin {
-  static const Color _emerald = Color(0xFF10B981);
-  static const Color _emeraldAccent = Color(0xFF34D399);
-
+class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _progressAnimController;
 
   int _currentIndex = 0;
   int? _selectedOption;
   bool _isAnswered = false;
   bool _showHint = false;
-  bool _isUntimedMode = false; // Alternar entre Modo Exame (20s) e Modo Focado (sem tempo)
+  bool _isUntimedMode = false;
   int _score = 0;
   int _correctCount = 0;
   int _timeLeft = 20;
@@ -35,7 +38,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
   bool _isCompleted = false;
 
   final List<Map<String, dynamic>> _userReviewList = [];
-  final Set<int> _savedDoubts = {}; // Controla quais foram guardadas
+  final Set<int> _savedDoubts = {};
 
   @override
   void initState() {
@@ -76,9 +79,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
           t.cancel();
           _handleTimeOut();
         } else {
-          setState(() {
-            _timeLeft--;
-          });
+          setState(() => _timeLeft--);
         }
       });
     }
@@ -89,7 +90,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
     final currentQ = widget.quiz.questions[_currentIndex];
     setState(() {
       _isAnswered = true;
-      _selectedOption = -1; // Time out
+      _selectedOption = -1;
     });
 
     _userReviewList.add({
@@ -129,9 +130,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
 
   void _nextQuestion() {
     if (_currentIndex + 1 < widget.quiz.questions.length) {
-      setState(() {
-        _currentIndex++;
-      });
+      setState(() => _currentIndex++);
       _startQuestionTurn();
     } else {
       _finishQuiz();
@@ -140,9 +139,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
 
   void _finishQuiz() {
     _timer?.cancel();
-    setState(() {
-      _isCompleted = true;
-    });
+    setState(() => _isCompleted = true);
 
     final study = context.read<StudyQuizProvider>();
     final auth = context.read<AuthProvider>();
@@ -153,6 +150,9 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
       correctCount: _correctCount,
       userId: auth.currentUser?.id,
     );
+
+    final isVip = auth.currentUser?.isVip ?? false;
+    context.read<AdService>().showInterstitialAfterMatch(isVip: isVip);
   }
 
   @override
@@ -166,53 +166,40 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
 
   Widget _buildScreen(BuildContext context) {
     if (_isCompleted) {
-      return _buildResultsView();
+      return _buildResultsView(context);
     }
 
+    final nb = context.nb;
     final currentQ = widget.quiz.questions[_currentIndex];
     final totalQ = widget.quiz.questions.length;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded, color: Colors.white),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        title: Text(
-          widget.quiz.title,
-          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-        ),
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        title: widget.quiz.title,
+        onBack: () => Navigator.of(context).maybePop(),
         actions: [
-          IconButton(
-            tooltip: _isUntimedMode ? 'Mudar para Modo Exame (Com Tempo)' : 'Mudar para Modo Estudo Focado (Sem Tempo)',
-            icon: Icon(
-              _isUntimedMode ? Icons.hourglass_disabled_rounded : Icons.timer_rounded,
-              color: _isUntimedMode ? _emeraldAccent : Colors.indigoAccent,
-            ),
-            onPressed: () {
+          NeoIconTile(
+            icon: _isUntimedMode
+                ? Icons.hourglass_disabled_rounded
+                : Icons.timer_rounded,
+            backgroundColor:
+                _isUntimedMode ? AppColors.accentMint : nb.surface,
+            iconColor: _isUntimedMode ? AppColors.onBrightInk : nb.ink,
+            size: 36,
+            iconSize: 18,
+            onTap: () {
               setState(() {
                 _isUntimedMode = !_isUntimedMode;
                 _startQuestionTurn();
               });
             },
           ),
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(right: 16),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
-              ),
-              child: Text(
-                '$_score pts',
-                style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-            ),
+          const SizedBox(width: 8),
+          NeoPill(
+            label: '$_score pts',
+            backgroundColor: AppColors.accentGold,
+            textColor: AppColors.onBrightInk,
+            tabularNumbers: true,
           ),
         ],
       ),
@@ -221,8 +208,13 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
           children: [
             // Header com progresso e timer
             Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-              color: const Color(0xFF1E293B),
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+              decoration: BoxDecoration(
+                color: nb.surface,
+                border: Border(
+                  bottom: BorderSide(color: nb.border, width: 2),
+                ),
+              ),
               child: Column(
                 children: [
                   Row(
@@ -230,48 +222,53 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
                     children: [
                       Text(
                         'Pergunta ${_currentIndex + 1} de $totalQ',
-                        style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                       if (!_isUntimedMode)
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.timer_outlined,
-                              size: 16,
-                              color: _timeLeft <= 5 ? Colors.redAccent : Colors.indigoAccent,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${_timeLeft}s',
-                              style: TextStyle(
-                                color: _timeLeft <= 5 ? Colors.redAccent : Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
+                        NeoPill(
+                          label: '${_timeLeft}s',
+                          icon: Icons.timer_outlined,
+                          backgroundColor: _timeLeft <= 5
+                              ? AppColors.error
+                              : nb.surfaceAlt,
+                          textColor: _timeLeft <= 5 ? Colors.white : nb.ink,
+                          iconColor: _timeLeft <= 5
+                              ? Colors.white
+                              : AppColors.accentPink,
+                          tabularNumbers: true,
                         )
                       else
-                        const Row(
-                          children: [
-                            Icon(Icons.self_improvement_rounded, size: 16, color: _emeraldAccent),
-                            SizedBox(width: 4),
-                            Text(
-                              'Modo Focado (Sem Pressa)',
-                              style: TextStyle(color: _emeraldAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                            ),
-                          ],
+                        const NeoPill(
+                          label: 'Modo Focado',
+                          icon: Icons.self_improvement_rounded,
+                          backgroundColor: AppColors.accentMint,
+                          textColor: AppColors.onBrightInk,
+                          iconColor: AppColors.onBrightInk,
                         ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: (_currentIndex + 1) / totalQ,
-                      backgroundColor: const Color(0xFF0F172A),
-                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.indigoAccent),
-                      minHeight: 6,
+                  const SizedBox(height: 10),
+                  Container(
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: nb.surfaceAlt,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: nb.border, width: 1.4),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: (_currentIndex + 1) / totalQ,
+                        backgroundColor: Colors.transparent,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          AppColors.accentPink,
+                        ),
+                        minHeight: 10,
+                      ),
                     ),
                   ),
                 ],
@@ -281,120 +278,102 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
             // Área de Conteúdo da Questão
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Badge de Categoria e Dificuldade
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.indigo.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            currentQ.topic.toUpperCase(),
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.indigoAccent.shade100),
-                          ),
+                        NeoPill(
+                          label: currentQ.topic.toUpperCase(),
+                          backgroundColor: nb.pillBlue,
+                          textColor: nb.ink,
                         ),
                         if (!_isAnswered)
-                          TextButton.icon(
-                            onPressed: () => setState(() => _showHint = !_showHint),
-                            icon: const Icon(Icons.lightbulb_outline_rounded, size: 16, color: Colors.amberAccent),
-                            label: Text(
-                              _showHint ? 'Ocultar Dica' : 'Dica do Tutor',
-                              style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
-                            ),
+                          NeoPill(
+                            label:
+                                _showHint ? 'Ocultar Dica' : 'Dica do Tutor',
+                            icon: Icons.lightbulb_outline_rounded,
+                            backgroundColor: nb.pillGold,
+                            textColor: nb.ink,
+                            iconColor: AppColors.accentGold,
+                            onTap: () =>
+                                setState(() => _showHint = !_showHint),
                           ),
                       ],
                     ),
-
-                    if (_showHint && !_isAnswered)
-                      Container(
-                        margin: const EdgeInsets.only(top: 10),
+                    if (_showHint && !_isAnswered) ...[
+                      const SizedBox(height: 12),
+                      NeoCard(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
-                        ),
+                        backgroundColor: nb.pillGold,
                         child: Row(
                           children: [
-                            const Icon(Icons.lightbulb_rounded, color: Colors.amberAccent, size: 20),
+                            const Icon(
+                              Icons.lightbulb_rounded,
+                              color: AppColors.accentGold,
+                              size: 20,
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 currentQ.hint,
-                                style: const TextStyle(color: Color(0xFFFEF3C7), fontSize: 13),
+                                style: TextStyle(
+                                  color: nb.ink,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-
-                    const SizedBox(height: 16),
-
-                    // Card da Pergunta
-                    Container(
+                    ],
+                    const SizedBox(height: 14),
+                    NeoCard(
                       padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E293B),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.indigo.withValues(alpha: 0.3)),
-                      ),
+                      backgroundColor: nb.surface,
                       child: Text(
                         currentQ.questionText,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: nb.ink,
                           fontSize: 17,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w800,
                           height: 1.45,
                         ),
                       ),
                     ),
-
-                    const SizedBox(height: 20),
-
-                    // Opções de Resposta
+                    const SizedBox(height: 18),
                     ...List.generate(currentQ.options.length, (index) {
                       return _buildOptionButton(index, currentQ);
                     }),
-
-                    // Card do Tutor IA com Explicação Pedagógica
                     if (_isAnswered) ...[
-                      const SizedBox(height: 20),
-                      _buildTutorExplanationCard(currentQ),
+                      const SizedBox(height: 16),
+                      _buildTutorExplanationCard(context, currentQ),
                     ],
                   ],
                 ),
               ),
             ),
 
-            // Botão Avançar / Concluir
             if (_isAnswered)
               Container(
-                padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1E293B),
-                  border: Border(top: BorderSide(color: Color(0xFF334155))),
-                ),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _nextQuestion,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                    child: Text(
-                      _currentIndex + 1 < totalQ ? 'Próxima Questão' : 'Ver Resultado Final',
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: nb.surface,
+                  border: Border(
+                    top: BorderSide(color: nb.border, width: 2),
                   ),
+                ),
+                child: NeoButton(
+                  label: _currentIndex + 1 < totalQ
+                      ? 'Próxima Questão'
+                      : 'Ver Resultado Final',
+                  variant: NeoButtonVariant.primary,
+                  fullWidth: true,
+                  height: 52,
+                  onPressed: _nextQuestion,
                 ),
               ),
           ],
@@ -408,308 +387,335 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
     final isCorrect = index == question.correctAnswer;
     final isSelected = _selectedOption == index;
 
-    Color bgColor = const Color(0xFF1E293B);
-    Color borderColor = Colors.grey.withValues(alpha: 0.2);
-    Color textColor = Colors.white;
-    IconData? trailingIcon;
-
+    NeoAnswerState state = NeoAnswerState.idle;
     if (_isAnswered) {
       if (isCorrect) {
-        bgColor = _emerald.withValues(alpha: 0.2);
-        borderColor = _emeraldAccent;
-        textColor = _emeraldAccent;
-        trailingIcon = Icons.check_circle_rounded;
+        state = NeoAnswerState.correct;
       } else if (isSelected) {
-        bgColor = Colors.red.withValues(alpha: 0.2);
-        borderColor = Colors.redAccent;
-        textColor = Colors.redAccent;
-        trailingIcon = Icons.cancel_rounded;
+        state = NeoAnswerState.wrong;
+      } else {
+        state = NeoAnswerState.dimmed;
       }
     }
 
-    final optionLabels = ['A', 'B', 'C', 'D'];
-
+    const optionLabels = ['A', 'B', 'C', 'D'];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _isAnswered ? null : () => _handleAnswer(index),
-          borderRadius: BorderRadius.circular(16),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor, width: 1.5),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: borderColor.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    optionLabels[index % 4],
-                    style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    optionText,
-                    style: TextStyle(color: textColor, fontSize: 14, height: 1.35),
-                  ),
-                ),
-                if (trailingIcon != null) ...[
-                  const SizedBox(width: 8),
-                  Icon(trailingIcon, color: borderColor, size: 20),
-                ],
-              ],
-            ),
-          ),
-        ),
+      child: NeoAnswerOption(
+        letter: optionLabels[index % 4],
+        text: optionText,
+        state: state,
+        onTap: _isAnswered ? null : () => _handleAnswer(index),
       ),
     );
   }
 
-  Widget _buildTutorExplanationCard(CustomStudyQuestion question) {
+  Widget _buildTutorExplanationCard(
+    BuildContext context,
+    CustomStudyQuestion question,
+  ) {
+    final nb = context.nb;
     final isCorrect = _selectedOption == question.correctAnswer;
     final isSaved = _savedDoubts.contains(_currentIndex);
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isCorrect ? _emerald.withValues(alpha: 0.1) : Colors.indigo.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isCorrect ? _emerald.withValues(alpha: 0.4) : Colors.indigoAccent.withValues(alpha: 0.4),
-        ),
-      ),
+    return NeoCard(
+      padding: const EdgeInsets.all(16),
+      backgroundColor: isCorrect ? nb.pillGreen : nb.pillBlue,
+      borderColor: isCorrect ? AppColors.accentMint : AppColors.accentSky,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.psychology_rounded,
-                color: isCorrect ? _emeraldAccent : Colors.indigoAccent,
-                size: 24,
+              NeoIconTile(
+                icon: Icons.psychology_rounded,
+                backgroundColor:
+                    isCorrect ? AppColors.accentMint : AppColors.accentSky,
+                iconColor: AppColors.onBrightInk,
+                size: 36,
+                iconSize: 20,
               ),
               const SizedBox(width: 10),
-              Text(
-                'Explicação do Tutor IA',
-                style: TextStyle(
-                  color: isCorrect ? _emeraldAccent : Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
+              Expanded(
+                child: Text(
+                  'Explicação do Tutor IA',
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
                 ),
               ),
-              const Spacer(),
-              IconButton(
-                icon: Icon(
-                  isSaved ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined,
-                  color: isSaved ? Colors.orange : Colors.orangeAccent,
-                ),
-                tooltip: 'Guardar no Caderno de Dúvidas',
-                onPressed: isSaved ? null : () => _saveToDoubts(question, _currentIndex),
+              NeoIconTile(
+                icon: isSaved
+                    ? Icons.bookmark_added_rounded
+                    : Icons.bookmark_add_outlined,
+                backgroundColor:
+                    isSaved ? AppColors.accentGold : nb.surface,
+                iconColor:
+                    isSaved ? AppColors.onBrightInk : AppColors.accentCoral,
+                size: 36,
+                iconSize: 18,
+                onTap: isSaved
+                    ? null
+                    : () => _saveToDoubts(question, _currentIndex),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
             question.explanation,
-            style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 14, height: 1.45),
+            style: TextStyle(
+              color: nb.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildResultsView() {
+  Widget _buildResultsView(BuildContext context) {
+    final nb = context.nb;
     final total = widget.quiz.questions.length;
-    final percentage = ((_correctCount / total) * 100).round();
+    final percentage = total > 0 ? ((_correctCount / total) * 100).round() : 0;
+    final isGood = percentage >= 70;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        title: const Text('Resultado do Estudo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      ),
+    return NeoScaffold(
+      appBar: const NeoAppBar(title: 'Resultado do Estudo'),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              // Card de Resumo
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1E1B4B), Color(0xFF312E81)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.indigo.withValues(alpha: 0.5)),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      percentage >= 70 ? '🎉 Excelente Desempenho!' : '📚 Bom Treino de Estudo!',
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      '$percentage%',
-                      style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: Colors.amberAccent),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Acertaste $_correctCount de $total questões',
-                      style: const TextStyle(color: Color(0xFFC7D2FE), fontSize: 14),
-                    ),
-                    const SizedBox(height: 20),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _buildResultStat('Pontuação', '$_score pts', Icons.military_tech_rounded, Colors.amberAccent),
-                          _buildResultStat('XP Ganho', '+${(_score / 5).round()}', Icons.bolt_rounded, Colors.indigoAccent),
-                          _buildResultStat('Moedas', '+${_correctCount * 2}', Icons.monetization_on_rounded, Colors.amber),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Botões de Ação
-              Row(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
                 children: [
-                  if (widget.quiz.flashcards.isNotEmpty) ...[
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => StudyFlashcardsScreen(quiz: widget.quiz),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.style_rounded, color: Colors.indigoAccent),
-                        label: const Text('Revisar Flashcards', style: TextStyle(color: Colors.indigoAccent)),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.indigoAccent),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  NeoCard(
+                    padding: const EdgeInsets.all(22),
+                    backgroundColor: nb.surface,
+                    borderColor:
+                        isGood ? AppColors.accentMint : AppColors.accentGold,
+                    borderWidth: 2.5,
+                    shadowColor:
+                        isGood ? AppColors.accentMint : AppColors.accentGold,
+                    child: Column(
+                      children: [
+                        NeoPill(
+                          label: isGood
+                              ? 'Excelente Desempenho!'
+                              : 'Bom Treino de Estudo!',
+                          icon: isGood
+                              ? Icons.emoji_events_rounded
+                              : Icons.menu_book_rounded,
+                          backgroundColor: isGood
+                              ? AppColors.accentMint
+                              : AppColors.accentGold,
+                          textColor: AppColors.onBrightInk,
+                          iconColor: AppColors.onBrightInk,
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.check_rounded, color: Colors.white),
-                      label: const Text('Concluir', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 30),
-
-              // Revisão detalhada de cada pergunta
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Gabarito & Justificativas do Tutor IA',
-                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              ..._userReviewList.map((review) {
-                final isCorr = review['isCorrect'] as bool;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isCorr ? _emerald.withValues(alpha: 0.3) : Colors.red.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            isCorr ? Icons.check_circle_rounded : Icons.cancel_rounded,
-                            color: isCorr ? _emeraldAccent : Colors.redAccent,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              review['question'] as String,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Sua resposta: ${review['selected']}',
-                        style: TextStyle(color: isCorr ? _emeraldAccent : Colors.redAccent, fontSize: 13),
-                      ),
-                      if (!isCorr)
+                        const SizedBox(height: 14),
                         Text(
-                          'Resposta certa: ${review['correct']}',
-                          style: const TextStyle(color: _emeraldAccent, fontSize: 13),
+                          '$percentage%',
+                          style: TextStyle(
+                            fontSize: 48,
+                            fontWeight: FontWeight.w900,
+                            color: nb.ink,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '💡 Explicação: ${review['explanation']}',
-                        style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12, height: 1.35),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Acertaste $_correctCount de $total questões',
+                          style: TextStyle(
+                            color: nb.mutedInk,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        NeoStatRow(
+                          backgroundColor: nb.surfaceAlt,
+                          items: [
+                            NeoStatItem(
+                              label: 'Pontuação',
+                              value: '$_score pts',
+                              valueColor: AppColors.accentGold,
+                            ),
+                            NeoStatItem(
+                              label: 'XP Ganho',
+                              value: '+${(_score / 5).round()}',
+                              valueColor: AppColors.accentPink,
+                            ),
+                            NeoStatItem(
+                              label: 'Moedas',
+                              value: '+${_correctCount * 2}',
+                              valueColor: AppColors.accentMint,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  Row(
+                    children: [
+                      if (widget.quiz.flashcards.isNotEmpty) ...[
+                        Expanded(
+                          child: NeoButton(
+                            label: 'Flashcards',
+                            icon: Icons.style_rounded,
+                            variant: NeoButtonVariant.surface,
+                            fullWidth: true,
+                            onPressed: () {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      StudyFlashcardsScreen(quiz: widget.quiz),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: NeoButton(
+                          label: 'Concluir',
+                          icon: Icons.check_rounded,
+                          variant: NeoButtonVariant.primary,
+                          fullWidth: true,
+                          onPressed: () => Navigator.pop(context),
+                        ),
                       ),
                     ],
                   ),
-                );
-              }),
-            ],
+
+                  const SizedBox(height: 26),
+
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Gabarito & Justificativas do Tutor IA',
+                      style: TextStyle(
+                        color: nb.ink,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  ..._userReviewList.map((review) {
+                    final isCorr = review['isCorrect'] as bool;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: NeoCard(
+                        padding: const EdgeInsets.all(16),
+                        backgroundColor: nb.surface,
+                        borderColor:
+                            isCorr ? AppColors.accentMint : AppColors.error,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                NeoIconTile(
+                                  icon: isCorr
+                                      ? Icons.check_circle_rounded
+                                      : Icons.cancel_rounded,
+                                  backgroundColor: isCorr
+                                      ? AppColors.accentMint
+                                      : AppColors.error,
+                                  iconColor: isCorr
+                                      ? AppColors.onBrightInk
+                                      : Colors.white,
+                                  size: 30,
+                                  iconSize: 17,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    review['question'] as String,
+                                    style: TextStyle(
+                                      color: nb.ink,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Sua resposta: ${review['selected']}',
+                              style: TextStyle(
+                                color:
+                                    isCorr ? AppColors.success : AppColors.error,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                            if (!isCorr)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: Text(
+                                  'Resposta certa: ${review['correct']}',
+                                  style: const TextStyle(
+                                    color: AppColors.success,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: nb.surfaceAlt,
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: nb.divider, width: 1.2),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.lightbulb_rounded,
+                                    color: AppColors.accentGold,
+                                    size: 16,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Explicação: ${review['explanation']}',
+                                      style: TextStyle(
+                                        color: nb.mutedInk,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildResultStat(String label, String value, IconData icon, Color color) {
-    return Column(
-      children: [
-        Icon(icon, color: color, size: 24),
-        const SizedBox(height: 4),
-        Text(value, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 15)),
-        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11)),
-      ],
     );
   }
 
@@ -729,18 +735,15 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen> with SingleTi
         difficulty: question.difficulty,
       );
       if (mounted) {
-        setState(() {
-          _savedDoubts.add(index);
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Guardado no Caderno de Dúvidas 🔖'), backgroundColor: Colors.orange),
+        setState(() => _savedDoubts.add(index));
+        AppSnackBar.showSuccess(
+          context,
+          'Guardado no Caderno de Dúvidas!',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro: $e'), backgroundColor: Colors.red),
-        );
+        AppSnackBar.showError(context, 'Erro: $e');
       }
     }
   }

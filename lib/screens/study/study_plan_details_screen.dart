@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/study_plan_model.dart';
 import '../../services/study_quiz_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/loading_logo.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import './study_quiz_game_screen.dart';
 
 class StudyPlanDetailsScreen extends StatefulWidget {
@@ -51,17 +56,34 @@ class _StudyPlanDetailsScreenState extends State<StudyPlanDetailsScreen> {
 
   Future<void> _startQuizForDay(StudyPlanDay day) async {
     if (day.isCompleted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Já completaste este dia! ✅'), backgroundColor: Colors.green),
-      );
-      // We can still allow them to practice or prevent it. For now, we allow them to practice anyway.
+      AppSnackBar.showInfo(context, 'Já completaste este dia! Praticando novamente.');
     }
 
-    // Gerar um quiz rápido no momento baseado no tópico do dia
+    final nb = context.nb;
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator(color: Colors.indigoAccent)),
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: NeoCard(
+          padding: const EdgeInsets.all(24),
+          backgroundColor: nb.surface,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LoadingLogo(size: 52),
+              const SizedBox(height: 14),
+              Text(
+                'A preparar quiz do dia...',
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
 
     try {
@@ -75,33 +97,31 @@ class _StudyPlanDetailsScreenState extends State<StudyPlanDetailsScreen> {
       );
 
       if (mounted) {
-        Navigator.pop(context); // Fechar loading
-        
+        Navigator.pop(context);
+
         final result = await Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => StudyQuizGameScreen(quiz: quiz)),
+          MaterialPageRoute(
+              builder: (context) => StudyQuizGameScreen(quiz: quiz)),
         );
-        
-        // Se voltarem de um jogo, vamos assumir que o dia está concluído (lógica simplificada, poderia ser verificada a pontuação)
+
         if (result != null || !day.isCompleted) {
           _markDayCompleted(day);
         }
       }
     } catch (e) {
       if (mounted) {
-        Navigator.pop(context); // Fechar loading
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao gerar quiz: $e'), backgroundColor: Colors.red),
-        );
+        Navigator.pop(context);
+        AppSnackBar.showError(context, 'Erro ao gerar quiz: $e');
       }
     }
   }
-  
+
   Future<void> _markDayCompleted(StudyPlanDay day) async {
     try {
       final service = context.read<StudyQuizService>();
       await service.markDayAsCompleted(int.parse(day.id));
-      _loadPlan(); // Recarrega para atualizar a UI
+      _loadPlan();
     } catch (e) {
       debugPrint('Erro ao marcar concluído: $e');
     }
@@ -109,51 +129,75 @@ class _StudyPlanDetailsScreenState extends State<StudyPlanDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF1E1E2C),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('Roteiro do Plano'),
-      ),
-      body: _buildBody(),
+    return NeoScaffold(
+      appBar: const NeoAppBar(title: 'Roteiro do Plano'),
+      body: _buildBody(context),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(BuildContext context) {
+    final nb = context.nb;
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: Colors.indigoAccent));
+      return const Center(child: LoadingLogo(size: 56));
     }
 
     if (_error != null || _plan == null) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, color: Colors.red, size: 48),
-            const SizedBox(height: 16),
-            Text(_error ?? 'Erro ao carregar', style: const TextStyle(color: Colors.white, fontSize: 18)),
-            const SizedBox(height: 8),
-            ElevatedButton(
-              onPressed: _loadPlan,
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.indigoAccent),
-              child: const Text('Tentar Novamente'),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: NeoCard(
+            padding: const EdgeInsets.all(24),
+            backgroundColor: nb.surface,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const NeoIconTile(
+                  icon: Icons.error_outline_rounded,
+                  backgroundColor: AppColors.error,
+                  iconColor: Colors.white,
+                  size: 54,
+                  iconSize: 28,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  _error ?? 'Erro ao carregar',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                NeoButton(
+                  label: 'Tentar Novamente',
+                  variant: NeoButtonVariant.primary,
+                  onPressed: _loadPlan,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
 
     return Column(
       children: [
-        _buildHeader(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: _buildHeader(context),
+        ),
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
             itemCount: _plan!.days.length,
             itemBuilder: (context, index) {
               final day = _plan!.days[index];
-              return _buildTimelineItem(day, isLast: index == _plan!.days.length - 1);
+              return _buildTimelineItem(
+                context,
+                day,
+                isLast: index == _plan!.days.length - 1,
+              );
             },
           ),
         ),
@@ -161,95 +205,119 @@ class _StudyPlanDetailsScreenState extends State<StudyPlanDetailsScreen> {
     );
   }
 
-  Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFF2A2A3D),
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(32),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
+  Widget _buildHeader(BuildContext context) {
+    final nb = context.nb;
+    return NeoCard(
+      padding: const EdgeInsets.all(20),
+      backgroundColor: nb.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _plan!.topic,
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: LinearProgressIndicator(
-                    value: _plan!.progressPercentage / 100,
-                    backgroundColor: Colors.black26,
-                    color: Colors.indigoAccent,
-                    minHeight: 12,
+                child: Text(
+                  _plan!.topic,
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
-              Text(
-                '${_plan!.progressPercentage}%',
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              const SizedBox(width: 8),
+              NeoPill(
+                label: '${_plan!.durationDays} dias',
+                backgroundColor: AppColors.accentGold,
+                textColor: AppColors.onBrightInk,
+                tabularNumbers: true,
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            '${_plan!.durationDays} dias no total',
-            style: const TextStyle(color: Colors.white54, fontSize: 14),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: nb.surfaceAlt,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: nb.border, width: 1.6),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: _plan!.progressPercentage / 100,
+                      backgroundColor: Colors.transparent,
+                      color: _plan!.progressPercentage == 100
+                          ? AppColors.accentMint
+                          : AppColors.accentPink,
+                      minHeight: 14,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Text(
+                '${_plan!.progressPercentage}%',
+                style: TextStyle(
+                  color: nb.ink,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildTimelineItem(StudyPlanDay day, {required bool isLast}) {
+  Widget _buildTimelineItem(
+    BuildContext context,
+    StudyPlanDay day, {
+    required bool isLast,
+  }) {
+    final nb = context.nb;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 50,
+            width: 46,
             child: Column(
               children: [
                 Container(
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: day.isCompleted ? Colors.greenAccent : const Color(0xFF2A2A3D),
+                    color: day.isCompleted
+                        ? AppColors.accentMint
+                        : AppColors.accentPink,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: day.isCompleted ? Colors.green : Colors.indigoAccent,
-                      width: 2,
-                    ),
+                    border: Border.all(color: nb.border, width: 2),
+                    boxShadow: nb.pillShadow(),
                   ),
                   child: Center(
                     child: day.isCompleted
-                        ? const Icon(Icons.check, color: Colors.black, size: 20)
+                        ? const Icon(Icons.check_rounded,
+                            color: AppColors.onBrightInk, size: 20)
                         : Text(
                             '${day.dayNumber}',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                   ),
                 ),
                 if (!isLast)
                   Expanded(
                     child: Container(
-                      width: 2,
-                      color: day.isCompleted ? Colors.greenAccent : Colors.white12,
+                      width: 2.5,
+                      color: day.isCompleted ? AppColors.accentMint : nb.border,
                     ),
                   ),
               ],
@@ -257,56 +325,54 @@ class _StudyPlanDetailsScreenState extends State<StudyPlanDetailsScreen> {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 24.0, left: 8.0),
-              child: Card(
-                color: day.isCompleted ? const Color(0xFF2A3D36) : const Color(0xFF2A2A3D),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: day.isCompleted ? Colors.green.withOpacity(0.3) : Colors.transparent),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        day.title,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          decoration: day.isCompleted ? TextDecoration.lineThrough : null,
-                        ),
+              padding: const EdgeInsets.only(bottom: 20.0, left: 8.0),
+              child: NeoCard(
+                padding: const EdgeInsets.all(16.0),
+                backgroundColor:
+                    day.isCompleted ? nb.pillGreen : nb.surface,
+                borderColor:
+                    day.isCompleted ? AppColors.accentMint : nb.border,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      day.title,
+                      style: TextStyle(
+                        color: nb.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        decoration:
+                            day.isCompleted ? TextDecoration.lineThrough : null,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        day.description,
-                        style: const TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      day.description,
+                      style: TextStyle(
+                        color: nb.mutedInk,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(height: 16),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: ElevatedButton.icon(
-                          onPressed: () => _startQuizForDay(day),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: day.isCompleted ? Colors.transparent : Colors.indigoAccent,
-                            elevation: day.isCompleted ? 0 : 2,
-                            side: day.isCompleted ? const BorderSide(color: Colors.greenAccent) : null,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          ),
-                          icon: Icon(
-                            day.isCompleted ? Icons.refresh : Icons.play_arrow,
-                            color: day.isCompleted ? Colors.greenAccent : Colors.white,
-                            size: 18,
-                          ),
-                          label: Text(
-                            day.isCompleted ? 'Praticar Novamente' : 'Iniciar Estudo',
-                            style: TextStyle(color: day.isCompleted ? Colors.greenAccent : Colors.white),
-                          ),
-                        ),
+                    ),
+                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: NeoButton(
+                        label: day.isCompleted
+                            ? 'Praticar Novamente'
+                            : 'Iniciar Estudo',
+                        icon: day.isCompleted
+                            ? Icons.refresh_rounded
+                            : Icons.play_arrow_rounded,
+                        variant: day.isCompleted
+                            ? NeoButtonVariant.mint
+                            : NeoButtonVariant.primary,
+                        height: 40,
+                        fontSize: 12.5,
+                        onPressed: () => _startQuizForDay(day),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

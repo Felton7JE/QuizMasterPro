@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../widgets/neo/neo_card.dart';
+import '../../../widgets/neo/neo_input_field.dart';
 
 class BasicInfoSection extends StatelessWidget {
   final TextEditingController roomNameController;
@@ -18,78 +21,54 @@ class BasicInfoSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextFormField(
-          controller: roomNameController,
-          style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(
-            labelText: 'Nome da Sala',
-            labelStyle: TextStyle(color: Colors.grey),
-            hintText: 'Ex: Sala dos Amigos',
-            hintStyle: TextStyle(color: Colors.grey),
-            helperText: 'Escolha um nome único e fácil de lembrar',
-            helperStyle: TextStyle(color: Colors.grey),
-            border: OutlineInputBorder(),
-            enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFF334155)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFF6366F1)),
+    final nb = context.nb;
+    return NeoCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'INFORMAÇÕES DA SALA',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.7,
+              color: nb.mutedInk,
             ),
           ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Por favor, digite um nome para a sala';
-            }
-            if (value.length < 3) {
-              return 'O nome deve ter pelo menos 3 caracteres';
-            }
-            return null;
-          },
-        ),
-        SizedBox(height: isSmallScreen ? 12 : 16),
-        if (isSmallScreen) ...[
-          // Em telas pequenas, empilha verticalmente
-          TextFormField(
+          const SizedBox(height: 12),
+          NeoInputField(
+            controller: roomNameController,
+            labelText: 'Nome da Sala',
+            hintText: 'Ex: Sala dos Amigos',
+            prefixIcon: Icons.edit_rounded,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Digite um nome para a sala';
+              }
+              if (value.length < 3) {
+                return 'O nome deve ter pelo menos 3 caracteres';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          NeoInputField(
             controller: passwordController,
             obscureText: true,
-            style: const TextStyle(color: Colors.white),
-            decoration: const InputDecoration(
-              labelText: 'Senha (Opcional)',
-              labelStyle: TextStyle(color: Colors.grey),
-              hintText: 'Deixe vazio para sala pública',
-              hintStyle: TextStyle(color: Colors.grey),
-              border: OutlineInputBorder(),
-              enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF334155)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF6366F1)),
-              ),
-            ),
+            labelText: 'Senha (Opcional)',
+            hintText: 'Deixe vazio para sala pública',
+            prefixIcon: Icons.lock_outline_rounded,
           ),
-          const SizedBox(height: 16),
-          if (selectedMode != 'duel')
+          if (selectedMode != 'duel') ...[
+            const SizedBox(height: 12),
             DropdownButtonFormField<int>(
               initialValue: maxPlayers,
-              style: const TextStyle(color: Colors.white),
+              dropdownColor: nb.surface,
+              style: TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
               decoration: const InputDecoration(
                 labelText: 'Máximo de Jogadores',
-                labelStyle: TextStyle(color: Colors.grey),
-                border: OutlineInputBorder(),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFF334155)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFF6366F1)),
-                ),
               ),
-              dropdownColor: const Color(0xFF1E293B),
               items: [2, 4, 6, 8, 12, 20].map((int value) {
                 return DropdownMenuItem<int>(
                   value: value,
@@ -98,62 +77,9 @@ class BasicInfoSection extends StatelessWidget {
               }).toList(),
               onChanged: onMaxPlayersChanged,
             ),
-        ] else ...[
-          // Em telas maiores, mantém lado a lado
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: passwordController,
-                  obscureText: true,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                    labelText: 'Senha (Opcional)',
-                    labelStyle: TextStyle(color: Colors.grey),
-                    hintText: 'Deixe vazio para sala pública',
-                    hintStyle: TextStyle(color: Colors.grey),
-                    border: OutlineInputBorder(),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Color(0xFF334155)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Color(0xFF6366F1)),
-                    ),
-                  ),
-                ),
-              ),
-              if (selectedMode != 'duel') ...[
-                const SizedBox(width: 16),
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    initialValue: maxPlayers,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      labelText: 'Máximo de Jogadores',
-                      labelStyle: TextStyle(color: Colors.grey),
-                      border: OutlineInputBorder(),
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Color(0xFF334155)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Color(0xFF6366F1)),
-                      ),
-                    ),
-                    dropdownColor: const Color(0xFF1E293B),
-                    items: [2, 4, 6, 8, 12, 20].map((int value) {
-                      return DropdownMenuItem<int>(
-                        value: value,
-                        child: Text('$value jogadores'),
-                      );
-                    }).toList(),
-                    onChanged: onMaxPlayersChanged,
-                  ),
-                ),
-              ],
-            ],
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

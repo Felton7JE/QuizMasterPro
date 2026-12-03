@@ -122,9 +122,11 @@ class StudyQuizProvider with ChangeNotifier {
       return null;
     }
 
-    // 3. Verificação de Cristais (Free: 5 cristais / VIP: Grátis 0 cristais)
-    if (!isVip && user.crystals < generationCostCrystals) {
-      _error = 'Contas gratuitas necessitam de $generationCostCrystals Cristais 🔮 por quiz gerado. Adquire cristais ou assina o Passe VIP!';
+    // 3. Verificação de Ticket de Anúncio ou Cristais (Free: ticket grátis ou 5 cristais / VIP: Grátis 0 cristais)
+    final hasFreeTicket = user.freeAiQuizTickets > 0 &&
+        user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
+    if (!isVip && !hasFreeTicket && user.crystals < generationCostCrystals) {
+      _error = 'Contas gratuitas necessitam de $generationCostCrystals Cristais 🔮 (ou 2 anúncios premiados) por quiz gerado.';
       notifyListeners();
       return null;
     }
@@ -191,9 +193,11 @@ class StudyQuizProvider with ChangeNotifier {
       return null;
     }
 
-    // 3. Verificação de Cristais (Free: 5 cristais / VIP: Grátis 0 cristais)
-    if (!isVip && user.crystals < generationCostCrystals) {
-      _error = 'Contas gratuitas necessitam de $generationCostCrystals Cristais 🔮 por quiz gerado. Adquire cristais ou assina o Passe VIP!';
+    // 3. Verificação de Ticket de Anúncio ou Cristais (Free: ticket grátis ou 5 cristais / VIP: Grátis 0 cristais)
+    final hasFreeTicket = user.freeAiQuizTickets > 0 &&
+        user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
+    if (!isVip && !hasFreeTicket && user.crystals < generationCostCrystals) {
+      _error = 'Contas gratuitas necessitam de $generationCostCrystals Cristais 🔮 (ou 2 anúncios premiados) por quiz gerado.';
       notifyListeners();
       return null;
     }

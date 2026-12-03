@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../services/study_quiz_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/loading_logo.dart';
+import '../../widgets/neo/neo_widgets.dart';
 
 class CreateStudyPlanScreen extends StatefulWidget {
   const CreateStudyPlanScreen({super.key});
@@ -18,9 +23,7 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
 
   Future<void> _generatePlan() async {
     if (_topicController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, insere o tema do plano.'), backgroundColor: Colors.orange),
-      );
+      AppSnackBar.showWarning(context, 'Por favor, insere o tema do plano.');
       return;
     }
 
@@ -38,16 +41,12 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Plano gerado com sucesso! 🎉'), backgroundColor: Colors.green),
-        );
+        AppSnackBar.showSuccess(context, 'Plano gerado com sucesso!');
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro: $e'), backgroundColor: Colors.red),
-        );
+        AppSnackBar.showError(context, 'Erro: $e');
         setState(() => _isGenerating = false);
       }
     }
@@ -62,121 +61,166 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF1E1E2C),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('Novo Plano de Estudo'),
-      ),
+    final nb = context.nb;
+    return NeoScaffold(
+      appBar: const NeoAppBar(title: 'Novo Plano de Estudo'),
       body: _isGenerating
-          ? _buildLoading()
+          ? _buildLoading(context)
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.indigo.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.indigo.withOpacity(0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.auto_awesome, color: Colors.indigoAccent, size: 32),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: const Text(
-                            'A nossa IA vai gerar um roteiro de estudo diário para ti.',
-                            style: TextStyle(color: Colors.white70, fontSize: 14),
-                          ),
+              padding: const EdgeInsets.all(20.0),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      NeoCard(
+                        padding: const EdgeInsets.all(14),
+                        backgroundColor: nb.pillBlue,
+                        child: Row(
+                          children: [
+                            const NeoIconTile(
+                              icon: Icons.auto_awesome_rounded,
+                              backgroundColor: AppColors.accentSky,
+                              iconColor: AppColors.onBrightInk,
+                              size: 44,
+                              iconSize: 22,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                'A nossa IA vai gerar um roteiro de estudo diário personalizado para ti.',
+                                style: TextStyle(
+                                  color: nb.ink,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text('Qual é o tema que queres estudar?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _topicController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: 'Ex: Biologia Celular, História de Portugal...',
-                      hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
-                      filled: true,
-                      fillColor: const Color(0xFF2A2A3D),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text('Quantos dias queres estudar?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Slider(
-                    value: _days.toDouble(),
-                    min: 1,
-                    max: 14,
-                    divisions: 13,
-                    activeColor: Colors.indigoAccent,
-                    inactiveColor: Colors.white12,
-                    label: '$_days dias',
-                    onChanged: (val) => setState(() => _days = val.toInt()),
-                  ),
-                  Center(
-                    child: Text('$_days dias', style: const TextStyle(color: Colors.indigoAccent, fontSize: 24, fontWeight: FontWeight.bold)),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text('Objetivo (Opcional)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _objectiveController,
-                    style: const TextStyle(color: Colors.white),
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      hintText: 'Ex: Preparar para o exame final, focar na parte teórica...',
-                      hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
-                      filled: true,
-                      fillColor: const Color(0xFF2A2A3D),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: _generatePlan,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.indigoAccent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
-                      child: const Text('✨ Gerar Plano com IA', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-                    ),
+                      const SizedBox(height: 22),
+                      Text(
+                        'Qual é o tema que queres estudar?',
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      NeoInputField(
+                        controller: _topicController,
+                        hintText:
+                            'Ex: Biologia Celular, História de Portugal...',
+                        prefixIcon: Icons.menu_book_rounded,
+                      ),
+                      const SizedBox(height: 22),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Quantos dias queres estudar?',
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          NeoPill(
+                            label: '$_days dias',
+                            backgroundColor: AppColors.accentGold,
+                            textColor: AppColors.onBrightInk,
+                            tabularNumbers: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      NeoCard(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        backgroundColor: nb.surface,
+                        child: Slider(
+                          value: _days.toDouble(),
+                          min: 1,
+                          max: 14,
+                          divisions: 13,
+                          activeColor: AppColors.accentPink,
+                          inactiveColor: nb.divider,
+                          label: '$_days dias',
+                          onChanged: (val) =>
+                              setState(() => _days = val.toInt()),
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      Text(
+                        'Objetivo (Opcional)',
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      NeoInputField(
+                        controller: _objectiveController,
+                        maxLines: 3,
+                        hintText:
+                            'Ex: Preparar para o exame final, focar na parte teórica...',
+                      ),
+                      const SizedBox(height: 28),
+                      NeoButton(
+                        label: 'Gerar Plano com IA',
+                        icon: Icons.auto_awesome_rounded,
+                        variant: NeoButtonVariant.primary,
+                        fullWidth: true,
+                        height: 54,
+                        onPressed: _generatePlan,
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
     );
   }
 
-  Widget _buildLoading() {
+  Widget _buildLoading(BuildContext context) {
+    final nb = context.nb;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const CircularProgressIndicator(color: Colors.indigoAccent),
-          const SizedBox(height: 24),
-          const Text(
-            'A IA está a criar o teu plano perfeito...',
-            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: NeoCard(
+          padding: const EdgeInsets.all(28),
+          backgroundColor: nb.surface,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LoadingLogo(size: 64),
+              const SizedBox(height: 20),
+              Text(
+                'A IA está a criar o teu plano perfeito...',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: nb.ink,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Isto pode demorar alguns segundos.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: nb.mutedInk,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Isto pode demorar alguns segundos.',
-            style: TextStyle(color: Colors.white70, fontSize: 14),
-          ),
-        ],
+        ),
       ),
     );
   }

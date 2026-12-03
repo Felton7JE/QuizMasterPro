@@ -1,22 +1,24 @@
-import 'package:flutter/material.dart';
-import '../../widgets/core/exit_confirm_scope.dart';
-import 'package:provider/provider.dart';
 import 'dart:async';
-import '../../providers/game/room_provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../config/api_config.dart';
+import '../../models/room_model.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../providers/core/websocket_provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-
-import '../../models/room_model.dart';
-import '../../widgets/core/custom_button.dart';
-import '../../widgets/profile/cosmetic_avatar.dart';
-import '../../widgets/economy/vip_badge_widget.dart';
-import '../../utils/snackbar_utils.dart';
-import '../../utils/format_utils.dart';
 import '../../providers/economy/store_provider.dart';
-import '../../config/api_config.dart';
+import '../../providers/game/room_provider.dart';
 import '../../services/api_service.dart';
-import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/exit_confirm_scope.dart';
+import '../../widgets/core/loading_logo.dart';
+import '../../widgets/economy/vip_badge_widget.dart';
+import '../../widgets/neo/neo_widgets.dart';
+import '../../widgets/profile/cosmetic_avatar.dart';
 
 class DuelLobbyScreen extends StatefulWidget {
   const DuelLobbyScreen({super.key});
@@ -25,49 +27,27 @@ class DuelLobbyScreen extends StatefulWidget {
   State<DuelLobbyScreen> createState() => _DuelLobbyScreenState();
 }
 
-class _DuelLobbyScreenState extends State<DuelLobbyScreen>
-    with TickerProviderStateMixin {
+class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
   RoomModel? _currentRoom;
   bool _isLoading = true;
   String? _error;
   Timer? _refreshTimer;
   bool _isStartingGame = false;
 
-  late AnimationController _pulseController;
-  late AnimationController _slideController;
-
   @override
   void initState() {
     super.initState();
-
-    _pulseController = AnimationController(
-      duration: const Duration(seconds: 2),
-      vsync: this,
-    )..repeat(reverse: true);
-
-    _slideController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-
     _loadRoomData();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _connectWebSocket();
-    });
-
-    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _refreshRoomData();
-    });
-
-    _slideController.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _connectWebSocket());
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _refreshRoomData(),
+    );
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
-    _pulseController.dispose();
-    _slideController.dispose();
     super.dispose();
   }
 
@@ -136,130 +116,112 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen>
   }
 
   Future<void> _refreshRoomData() async {
-    if (_currentRoom != null) {
-      try {
-        final roomProvider = Provider.of<RoomProvider>(context, listen: false);
-        await roomProvider.refreshRoomDetails();
-        if (mounted) {
-          final updatedRoom = roomProvider.currentRoom;
-          setState(() {
-            _currentRoom = updatedRoom;
-          });
-        }
-      } catch (e) {
-        // Ignora erros de polling
+    if (_currentRoom == null) return;
+    try {
+      final roomProvider = Provider.of<RoomProvider>(context, listen: false);
+      await roomProvider.refreshRoomDetails();
+      if (mounted) {
+        setState(() => _currentRoom = roomProvider.currentRoom);
       }
-    }
+    } catch (_) {}
   }
 
   Future<void> _startGame() async {
-    setState(() {
-      _isStartingGame = true;
-    });
+    setState(() => _isStartingGame = true);
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final currentUser = authProvider.currentUser;
 
       if (currentUser == null) {
-        if (mounted) {
-          AppSnackBar.showError(context, 'Usuário não autenticado');
-        }
-        setState(() {
-          _isStartingGame = false;
-        });
+        if (mounted) AppSnackBar.showError(context, 'Usuário não autenticado');
+        setState(() => _isStartingGame = false);
         return;
       }
 
       final roomProvider = Provider.of<RoomProvider>(context, listen: false);
-
-      // O backend exige que todos estejam 'prontos' para iniciar.
-      // Como o modo Duelo não tem botão de 'Pronto', forçamos o estado de todos para true antes de iniciar.
       if (_currentRoom != null) {
-        for (var player in _currentRoom!.players) {
+        for (final player in _currentRoom!.players) {
           if (!player.isReady) {
             await roomProvider.setPlayerReady(player.userId);
           }
         }
-        // Atualiza a sala localmente para garantir que não haja erros de estado no backend
         await roomProvider.refreshRoomDetails();
       }
 
       final success = await roomProvider.startGame(currentUser.id);
-
       if (!success && mounted) {
-        setState(() {
-          _isStartingGame = false;
-        });
+        setState(() => _isStartingGame = false);
       }
     } catch (e) {
-      if (mounted) {
-        AppSnackBar.showError(context, e.toString());
-      }
-      setState(() {
-        _isStartingGame = false;
-      });
+      if (mounted) AppSnackBar.showError(context, e.toString());
+      setState(() => _isStartingGame = false);
     }
+  }
+
+  void _copyCode(String code) {
+    Clipboard.setData(ClipboardData(text: code));
+    AppSnackBar.showSuccess(context, 'Código $code copiado!');
   }
 
   @override
   Widget build(BuildContext context) {
     return ExitConfirmScope(
-          title: 'Sair da sala?',
-          message: 'Se saíres agora, deixas a sala e os outros jogadores seguem sem ti.',
-          confirmLabel: 'Sair da sala',
-          icon: Icons.meeting_room_rounded,
-          onConfirm: () {
-            final auth = Provider.of<AuthProvider>(context, listen: false);
-            Provider.of<WebSocketProvider>(context, listen: false).disconnect();
-            Provider.of<RoomProvider>(context, listen: false)
-                .leaveRoom(auth.currentUser?.id ?? '');
-            Navigator.of(context).pushNamedAndRemoveUntil('/menu', (route) => false);
-          },
+      title: 'Sair da sala?',
+      message: 'Se saíres agora, deixas a sala e os outros jogadores seguem sem ti.',
+      confirmLabel: 'Sair da sala',
+      icon: Icons.meeting_room_rounded,
+      onConfirm: () {
+        final auth = Provider.of<AuthProvider>(context, listen: false);
+        Provider.of<WebSocketProvider>(context, listen: false).disconnect();
+        Provider.of<RoomProvider>(context, listen: false)
+            .leaveRoom(auth.currentUser?.id ?? '');
+        Navigator.of(context).pushNamedAndRemoveUntil('/menu', (route) => false);
+      },
       child: _buildScreen(context),
     );
   }
 
   Widget _buildScreen(BuildContext context) {
+    final nb = context.nb;
+
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0F172A),
-        body:
-            Center(child: LoadingLogo(size: 60)),
+      return const NeoScaffold(
+        body: Center(child: LoadingLogo(size: 60)),
       );
     }
 
     if (_error != null || _currentRoom == null) {
-      return Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
+      return NeoScaffold(
         body: Center(
-          child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-              const Icon(Icons.error_outline, color: Colors.red, size: 48),
-              const SizedBox(height: 16),
-              Text(
-                _error ?? 'Erro desconhecido',
-                style: const TextStyle(color: Colors.white, fontSize: 16),
-              ),
-              const SizedBox(height: 24),
-              CustomButton(
-                text: 'Voltar ao Menu',
-                onPressed: () =>
-                    Navigator.pushReplacementNamed(context, '/menu'),
-                isPrimary: true,
-              ),
-            ],
+                const Icon(Icons.error_outline_rounded,
+                    color: AppColors.accentCoral, size: 48),
+                const SizedBox(height: 14),
+                Text(
+                  _error ?? 'Erro desconhecido',
+                  style: TextStyle(
+                      color: nb.ink, fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 20),
+                NeoButton(
+                  label: 'Voltar ao Menu',
+                  onPressed: () =>
+                      Navigator.pushReplacementNamed(context, '/menu'),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
     final authProvider = Provider.of<AuthProvider>(context);
     final currentUser = authProvider.currentUser;
 
-    // Identifica Host e Desafiante
     final hostPlayer = _currentRoom!.players.firstWhere(
       (p) => p.isHost || p.userId == _currentRoom!.hostId?.toString(),
       orElse: () => _currentRoom!.players.isNotEmpty
@@ -269,56 +231,37 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen>
               username: 'Host',
               fullName: 'Host',
               isReady: false,
-              isHost: true),
+              isHost: true,
+            ),
     );
 
     final isHost = hostPlayer.userId == currentUser?.id;
-
-    debugPrint(
-        'DEBUG LOBBY: currentUser?.id=${currentUser?.id}, hostPlayer.userId=${hostPlayer.userId}, isHost=$isHost');
-
     final challengerPlayer = _currentRoom!.players.firstWhere(
       (p) => p.userId != hostPlayer.userId,
       orElse: () => PlayerInRoom(
-          userId: '',
-          username: 'Aguardando Oponente...',
-          fullName: 'Aguardando Oponente...',
-          isReady: false,
-          isHost: false),
+        userId: '',
+        username: 'Aguardando...',
+        fullName: 'Aguardando...',
+        isReady: false,
+        isHost: false,
+      ),
     );
 
-    final bool isRoomFull = _currentRoom!.players.length >= 2;
-    final bool canStart = isHost && isRoomFull;
+    final isRoomFull = _currentRoom!.players.length >= 2;
+    final canStart = isHost && isRoomFull;
+    final categoryLabel = _currentRoom!.categories
+        .map(FormatUtils.formatCategory)
+        .join(', ');
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('Lobby de Duelo',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        title: 'Lobby Duelo',
         actions: [
-          Container(
-            margin: const EdgeInsets.all(8),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF334155)),
-            ),
-            child: Center(
-              child: SelectableText(
-                'CÓDIGO: ${_currentRoom!.roomCode}',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1),
-              ),
-            ),
+          NeoPill(
+            label: _currentRoom!.roomCode,
+            icon: Icons.copy_rounded,
+            backgroundColor: nb.pillGold,
+            onTap: () => _copyCode(_currentRoom!.roomCode),
           ),
         ],
       ),
@@ -326,321 +269,311 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen>
         child: Consumer<WebSocketProvider>(
           builder: (context, wsProvider, _) {
             return Padding(
-              padding: const EdgeInsets.all(24.0),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
               child: Column(
                 children: [
                   if (!wsProvider.isConnected)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.redAccent.withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.wifi_off, color: Colors.white, size: 20),
-                          SizedBox(width: 8),
-                          Expanded(child: Text('Conexão perdida. Tentando reconectar...', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-                        ],
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: NeoCard(
+                        backgroundColor: AppColors.accentGold,
+                        borderColor: AppColors.onBrightInk,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.wifi_off_rounded,
+                                color: AppColors.onBrightInk, size: 18),
+                            SizedBox(width: 8),
+                            Text(
+                              'Reconectando à sala...',
+                              style: TextStyle(
+                                color: AppColors.onBrightInk,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   Text(
-                _currentRoom!.roomName,
-                style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Envie o código no topo para o desafiante',
-                style: TextStyle(fontSize: 14, color: Colors.grey[400]),
-              ),
-              const SizedBox(height: 24),
-
-              // Game Details Card
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF334155)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildDetailItem(Icons.timer,
-                            '${_currentRoom!.questionTime}s', 'Por Pergunta'),
-                        _buildDetailItem(Icons.format_list_numbered,
-                            '${_currentRoom!.questionCount}', 'Questões'),
-                        _buildDetailItem(
-                            Icons.bar_chart,
-                            FormatUtils.formatDifficulty(
-                                _currentRoom!.difficulty),
-                            'Dificuldade'),
-                      ],
+                    _currentRoom!.roomName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: nb.ink,
                     ),
-                    const Divider(color: Color(0xFF334155), height: 32),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Toque no código acima para copiar e convidar',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: nb.mutedInk,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  NeoStatRow(
+                    items: [
+                      NeoStatItem(
+                          value: '${_currentRoom!.questionTime}s',
+                          label: 'Por Pergunta'),
+                      NeoStatItem(
+                          value: '${_currentRoom!.questionCount}',
+                          label: 'Questões'),
+                      NeoStatItem(
+                        value: FormatUtils.formatDifficulty(
+                            _currentRoom!.difficulty),
+                        label: 'Dificuldade',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      NeoPill(
+                        label: categoryLabel,
+                        icon: Icons.category_rounded,
+                        backgroundColor: nb.pillPink,
+                      ),
+                      if (_currentRoom!.entryFee != null &&
+                          _currentRoom!.entryFee! > 0)
+                        NeoPill(
+                          label: 'Aposta ${_currentRoom!.entryFee} 🪙',
+                          backgroundColor: AppColors.accentGold,
+                          textColor: AppColors.onBrightInk,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Expanded(
+                    child: Stack(
+                      alignment: Alignment.center,
                       children: [
-                        const Icon(Icons.category,
-                            color: Color(0xFF6366F1), size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _currentRoom!.categories.join(', '),
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 14),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildPlayerCard(
+                                context: context,
+                                nb: nb,
+                                player: hostPlayer,
+                                isHost: true,
+                                isEmpty: false,
+                                tintBg: nb.pillBlue,
+                                accent: AppColors.accentSky,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: _buildPlayerCard(
+                                context: context,
+                                nb: nb,
+                                player: challengerPlayer,
+                                isHost: false,
+                                isEmpty: !isRoomFull,
+                                tintBg: nb.pillPink,
+                                accent: AppColors.accentPink,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: AppColors.accentGold,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.onBrightInk,
+                              width: 2.2,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: AppColors.onBrightInk,
+                                offset: Offset(2, 3),
+                                blurRadius: 0,
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'VS',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.onBrightInk,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    if (_currentRoom!.entryFee != null && _currentRoom!.entryFee! > 0) ...[
-                      const Divider(color: Color(0xFF334155), height: 32),
-                      Row(
+                  ),
+                  const SizedBox(height: 18),
+                  if (isHost)
+                    NeoButton(
+                      fullWidth: true,
+                      height: 52,
+                      variant: canStart
+                          ? NeoButtonVariant.primary
+                          : NeoButtonVariant.surface,
+                      isLoading: _isStartingGame,
+                      label: canStart
+                          ? 'INICIAR DUELO →'
+                          : 'Aguardando Desafiante...',
+                      onPressed: canStart && !_isStartingGame ? _startGame : null,
+                    )
+                  else
+                    NeoCard(
+                      backgroundColor: nb.heroBg,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.monetization_on,
-                              color: Colors.amber, size: 20),
-                          const SizedBox(width: 8),
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: AppColors.accentPink,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                           Text(
-                            'Aposta: ${_currentRoom!.entryFee} Moedas',
-                            style: const TextStyle(
-                                color: Colors.amber, 
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold),
+                            'Aguardando o anfitrião iniciar...',
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
                           ),
                         ],
                       ),
-                    ],
-                  ],
-                ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 32),
-
-              // VS Section
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    // Host
-                    Expanded(
-                      child: _buildPlayerCard(
-                        context: context,
-                        player: hostPlayer,
-                        isHost: true,
-                        isEmpty: false,
-                        color: const Color(0xFF6366F1),
-                      ),
-                    ),
-
-                    // VS Badge
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFF59E0B).withValues(alpha: 0.5),
-                              blurRadius: 12,
-                              spreadRadius: 2,
-                            )
-                          ],
-                        ),
-                        child: const Text(
-                          'VS',
-                          style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white),
-                        ),
-                      ),
-                    ),
-
-                    // Challenger
-                    Expanded(
-                      child: _buildPlayerCard(
-                        context: context,
-                        player: challengerPlayer,
-                        isHost: false,
-                        isEmpty: !isRoomFull,
-                        color: const Color(0xFFEF4444),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // Actions
-              if (isHost) ...[
-                if (_isStartingGame)
-                  const LoadingLogo(size: 60)
-                else
-                  SizedBox(
-                    width: double.infinity,
-                    child: CustomButton(
-                      text: canStart
-                          ? 'Iniciar Duelo'
-                          : 'Aguardando Desafiante...',
-                      onPressed: canStart ? () => _startGame() : null,
-                      isPrimary: canStart,
-                      isLarge: true,
-                    ),
-                  ),
-              ] else ...[
-                const Text(
-                  'Aguardando o anfitrião iniciar a partida...',
-                  style: TextStyle(color: Colors.white70, fontSize: 16),
-                ),
-                const SizedBox(height: 16),
-                const LoadingLogo(size: 60),
-              ],
-            ],
-          ),
-        );
-      },
-    ),
-  ),
-);
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Widget _buildPlayerCard({
     required BuildContext context,
+    required NeoBrutalTheme nb,
     required PlayerInRoom player,
     required bool isHost,
     required bool isEmpty,
-    required Color color,
+    required Color tintBg,
+    required Color accent,
   }) {
     final storeProvider = context.read<StoreProvider>();
-    final bannerUrl = isEmpty ? null : storeProvider.getBannerUrl(player.activeBannerId);
+    final bannerUrl =
+        isEmpty ? null : storeProvider.getBannerUrl(player.activeBannerId);
     final resolvedBanner = ApiConfig.resolveAssetUrl(bannerUrl);
+    final displayName =
+        FormatUtils.formatPublicUsername(player.username, fallback: 'Jogador');
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: isEmpty ? const Color(0xFF334155) : color, width: 2),
-        boxShadow: isEmpty
-            ? []
-            : [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.2),
-                  blurRadius: 16,
-                  spreadRadius: 1,
-                )
-              ],
-      ),
+    return NeoCard(
+      backgroundColor: isEmpty ? nb.surfaceAlt : tintBg,
+      borderColor: isEmpty ? nb.divider : nb.border,
+      padding: EdgeInsets.zero,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: Stack(
+          alignment: Alignment.center,
           children: [
             if (resolvedBanner != null)
               Positioned.fill(
                 child: CachedNetworkImage(
                   imageUrl: resolvedBanner,
-                  httpHeaders: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
+                  httpHeaders: ApiService.token != null
+                      ? {'Authorization': 'Bearer ${ApiService.token}'}
+                      : null,
                   fit: BoxFit.cover,
-                  color: Colors.black.withValues(alpha: 0.6),
+                  color: Colors.black.withValues(alpha: 0.45),
                   colorBlendMode: BlendMode.darken,
-                  placeholder: (context, url) => Container(color: const Color(0xFF1E293B)),
-                  errorWidget: (context, url, error) => const SizedBox.shrink(),
+                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  isEmpty
-                      ? const CircleAvatar(
-                          radius: 40,
-                          backgroundColor: Color(0xFF334155),
-                          child: Icon(Icons.person_outline, size: 40, color: Colors.grey),
-                        )
-                      : CosmeticAvatar(
-                          radius: 40,
-                          avatarUrl: player.avatar,
-                          username: player.username,
-                          activeAvatarId: player.activeAvatarId,
-                          activeFrameId: player.activeFrameId,
-                          isVip: player.isVip,
-                        ),
-                  const SizedBox(height: 16),
-                  isEmpty
-                      ? const Text(
-                          'Aguardando...',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey,
-                          ),
-                          textAlign: TextAlign.center,
-                        )
-                      : FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: VipUsernameText(
-                            username: player.username,
-                            isVip: player.isVip,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                  if (isHost && !isEmpty) ...[
-                    const SizedBox(height: 8),
+                  if (isEmpty)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      width: 64,
+                      height: 64,
                       decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
+                        color: nb.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: nb.border, width: 1.8),
                       ),
-                      child: Text(
-                        'Criador',
-                        style: TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.bold, color: color),
+                      child: Icon(Icons.person_add_alt_1_rounded,
+                          size: 30, color: nb.mutedInk),
+                    )
+                  else
+                    CosmeticAvatar(
+                      radius: 32,
+                      avatarUrl: player.avatar,
+                      username: displayName,
+                      activeAvatarId: player.activeAvatarId,
+                      activeFrameId: player.activeFrameId,
+                      isVip: player.isVip,
+                    ),
+                  const SizedBox(height: 12),
+                  if (isEmpty)
+                    Text(
+                      'Vaga Aberta',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: nb.mutedInk,
+                      ),
+                      textAlign: TextAlign.center,
+                    )
+                  else
+                    VipUsernameText(
+                      username: displayName,
+                      isVip: player.isVip,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: resolvedBanner != null ? Colors.white : nb.ink,
                       ),
                     ),
-                  ],
+                  const SizedBox(height: 8),
+                  if (isHost && !isEmpty)
+                    const NeoPill(
+                      label: 'Anfitrião',
+                      backgroundColor: Colors.white,
+                      textColor: AppColors.onBrightInk,
+                      fontSize: 10.5,
+                    )
+                  else if (!isEmpty)
+                    const NeoPill(
+                      label: 'Pronto',
+                      backgroundColor: AppColors.accentMint,
+                      textColor: AppColors.onBrightInk,
+                      fontSize: 10.5,
+                    ),
                 ],
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-
-
-  Widget _buildDetailItem(IconData icon, String value, String label) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 28),
-        const SizedBox(height: 8),
-        Text(value,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold)),
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-      ],
     );
   }
 }

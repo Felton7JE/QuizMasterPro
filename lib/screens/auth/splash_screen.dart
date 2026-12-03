@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/core/auth_provider.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
 import '../../widgets/core/animated_splash.dart';
+import '../../widgets/neo/neo_scaffold.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -19,21 +22,17 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _checkAuth() async {
-    // Wait for widget bindings to complete and show splash for at least 3.5 seconds
     await Future.delayed(const Duration(milliseconds: 3500));
-    
     if (!mounted) return;
-    
+
     final authProvider = context.read<AuthProvider>();
     final isLoggedIn = await authProvider.checkAndSilentLogin();
-    
     if (!mounted) return;
-    
+
     if (isLoggedIn) {
       final currentUser = authProvider.currentUser;
       final prefs = await SharedPreferences.getInstance();
       final hasSeenTutorial = prefs.getBool('has_seen_tutorial') ?? false;
-
       if (!mounted) return;
 
       if (currentUser != null && currentUser.username.contains('@')) {
@@ -50,13 +49,31 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color(0xFF0F172A),
+    final nb = context.nb;
+    return NeoScaffold(
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedSplash(size: 250),
+            const AnimatedSplash(size: 240),
+            const SizedBox(height: 18),
+            Container(
+              width: 160,
+              height: 10,
+              decoration: BoxDecoration(
+                color: nb.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: nb.border, width: 1.6),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: const LinearProgressIndicator(
+                  backgroundColor: Colors.transparent,
+                  valueColor:
+                      AlwaysStoppedAnimation<Color>(AppColors.accentMint),
+                ),
+              ),
+            ),
           ],
         ),
       ),

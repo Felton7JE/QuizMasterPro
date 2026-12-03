@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:async';
 import '../../providers/core/auth_provider.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
 import '../../utils/snackbar_utils.dart';
-import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import '../../widgets/neo/neo_widgets.dart';
 
 class NicknameScreen extends StatefulWidget {
   const NicknameScreen({super.key});
@@ -36,7 +38,7 @@ class _NicknameScreenState extends State<NicknameScreen> {
 
   void _onNicknameChanged() {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
-    
+
     final nickname = _nicknameController.text.trim();
     if (nickname.isEmpty) {
       setState(() {
@@ -70,13 +72,13 @@ class _NicknameScreenState extends State<NicknameScreen> {
     _debounce = Timer(const Duration(milliseconds: 500), () async {
       final authProvider = context.read<AuthProvider>();
       final isAvailable = await authProvider.checkUsername(nickname);
-      
+
       if (mounted) {
         setState(() {
           _isChecking = false;
           _isAvailable = isAvailable;
           if (!isAvailable) {
-            _errorMessage = 'Nome de usuário indisponível';
+            _errorMessage = 'Este apelido já está em uso';
           }
         });
       }
@@ -89,157 +91,157 @@ class _NicknameScreenState extends State<NicknameScreen> {
 
     final authProvider = context.read<AuthProvider>();
     final success = await authProvider.updateUsername(nickname);
-    
-    if (mounted) {
-      if (success) {
-        final prefs = await SharedPreferences.getInstance();
-        final hasSeenTutorial = prefs.getBool('has_seen_tutorial') ?? false;
 
-        if (!mounted) return;
+    if (!mounted) return;
+    if (success) {
+      final prefs = await SharedPreferences.getInstance();
+      final hasSeenTutorial = prefs.getBool('has_seen_tutorial') ?? false;
+      if (!mounted) return;
 
-        AppSnackBar.showSuccess(context, 'Bem-vindo, $nickname!');
-        if (!hasSeenTutorial) {
-          Navigator.pushReplacementNamed(context, '/onboarding');
-        } else {
-          Navigator.pushReplacementNamed(context, '/menu');
-        }
+      AppSnackBar.showSuccess(context, 'Bem-vindo, $nickname!');
+      if (!hasSeenTutorial) {
+        Navigator.pushReplacementNamed(context, '/onboarding');
       } else {
-        AppSnackBar.showError(context, authProvider.error ?? 'Erro ao atualizar nome');
+        Navigator.pushReplacementNamed(context, '/menu');
       }
+    } else {
+      AppSnackBar.showError(
+          context, authProvider.error ?? 'Erro ao atualizar apelido.');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final authProvider = context.watch<AuthProvider>();
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+    return NeoScaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(
-                Icons.face,
-                size: 80,
-                color: Color(0xFF6366F1),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Escolha seu Nickname',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              RichText(
-                textAlign: TextAlign.center,
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey,
-                  ),
-                  children: [
-                    TextSpan(text: 'Como você quer ser chamado no '),
-                    TextSpan(text: 'MeuQuiz', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                    TextSpan(text: '+', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
-                    TextSpan(text: '?\n(Esse nome será visível para os outros jogadores).'),
-                  ],
-                ),
-              ),
-              
-              const SizedBox(height: 48),
-              
-              TextField(
-                controller: _nicknameController,
-                style: const TextStyle(color: Colors.white, fontSize: 18),
-                decoration: InputDecoration(
-                  labelText: 'Nickname',
-                  labelStyle: const TextStyle(color: Colors.grey),
-                  filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.05),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF6366F1)),
-                  ),
-                  suffixIcon: _buildSuffixIcon(),
-                ),
-              ),
-              if (_errorMessage.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, left: 4),
-                  child: Text(
-                    _errorMessage,
-                    style: const TextStyle(color: Colors.red, fontSize: 14),
-                  ),
-                ),
-              
-              const SizedBox(height: 32),
-              
-              SizedBox(
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: (_isAvailable == true && !authProvider.isLoading) ? _handleConfirm : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey.withValues(alpha: 0.3),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Center(
+                    child: NeoIconTile(
+                      icon: Icons.face_rounded,
+                      backgroundColor: AppColors.accentGold,
+                      size: 72,
+                      iconSize: 38,
+                      borderRadius: 20,
                     ),
                   ),
-                  child: authProvider.isLoading
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: LoadingLogo(size: 60),
-                        )
-                      : const Text(
-                          'Confirmar',
+                  const SizedBox(height: 20),
+                  Text(
+                    'Escolha seu Apelido',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      color: nb.ink,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Esse será o seu nome público no ranking global e nas salas de duelo.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: nb.mutedInk,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  NeoCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'APELIDO PÚBLICO',
                           style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                            color: nb.mutedInk,
                           ),
                         ),
-                ),
+                        const SizedBox(height: 8),
+                        NeoInputField(
+                          controller: _nicknameController,
+                          hintText: 'Ex: GumballPro',
+                          prefixIcon: Icons.alternate_email_rounded,
+                          suffixIcon: _buildSuffixIcon(nb),
+                        ),
+                        if (_errorMessage.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _errorMessage,
+                            style: const TextStyle(
+                              color: AppColors.accentCoral,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ] else if (_isAvailable == true) ...[
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Apelido disponível!',
+                            style: TextStyle(
+                              color: AppColors.accentMint,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        NeoButton(
+                          fullWidth: true,
+                          height: 52,
+                          variant: NeoButtonVariant.mint,
+                          label: 'ENTRAR NA ARENA →',
+                          isLoading: authProvider.isLoading,
+                          onPressed:
+                              (_isAvailable == true && !authProvider.isLoading)
+                                  ? _handleConfirm
+                                  : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-  Widget? _buildSuffixIcon() {
+  Widget? _buildSuffixIcon(NeoBrutalTheme nb) {
     if (_isChecking) {
       return const Padding(
-        padding: EdgeInsets.all(12.0),
+        padding: EdgeInsets.all(14),
         child: SizedBox(
-          width: 20,
-          height: 20,
-          child: LoadingLogo(size: 60),
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.2,
+            color: AppColors.accentPink,
+          ),
         ),
       );
     }
-    
     if (_isAvailable == true) {
-      return const Icon(Icons.check_circle, color: Colors.green);
-    } else if (_isAvailable == false) {
-      return const Icon(Icons.cancel, color: Colors.red);
+      return const Icon(Icons.check_circle_rounded, color: AppColors.accentMint);
     }
-    
+    if (_isAvailable == false) {
+      return const Icon(Icons.cancel_rounded, color: AppColors.accentCoral);
+    }
     return null;
   }
 }

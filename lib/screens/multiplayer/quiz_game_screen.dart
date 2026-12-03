@@ -16,6 +16,11 @@ import '../../widgets/chat/in_game_chat_sheet.dart';
 import '../../widgets/chat/in_game_chat_button.dart';
 import '../../widgets/profile/cosmetic_avatar.dart';
 import '../../widgets/economy/vip_badge_widget.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../widgets/neo/neo_widgets.dart';
+import '../../widgets/core/loading_logo.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -513,64 +518,95 @@ class _QuizGameScreenState extends State<QuizGameScreen>
   }
 
   Widget _buildScreen(BuildContext context) {
-    // ignore: avoid_print
-    debugPrint('=== DEBUG build() ===');
-    // ignore: avoid_print
-    debugPrint('DEBUG: _loading = $_loading');
-    // ignore: avoid_print
-    debugPrint('DEBUG: _error = $_error');
-    // ignore: avoid_print
-    debugPrint('DEBUG: _questions.length = ${_questions.length}');
-    
+    final nb = context.nb;
     if (_loading) {
-      // ignore: avoid_print
-      debugPrint('DEBUG: Mostrando loading');
-      return const Scaffold(
-        backgroundColor: Color(0xFF0F172A),
-        body: Center(child: CircularProgressIndicator(color: Color(0xFF6366F1))),
-      );
-    }
-    if (_error != null) {
-      // ignore: avoid_print
-      debugPrint('DEBUG: Mostrando erro: $_error');
-      return Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
+      return NeoScaffold(
         body: Center(
-          child: Padding(
+          child: NeoCard(
+            backgroundColor: nb.surface,
             padding: const EdgeInsets.all(24),
-            child: Text(
-              _error!,
-              style: const TextStyle(color: Colors.white, fontSize: 16),
-              textAlign: TextAlign.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LoadingLogo(size: 56),
+                const SizedBox(height: 16),
+                Text(
+                  'Carregando partida...',
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       );
     }
-    if (_questions.isEmpty) {
-      // ignore: avoid_print
-      debugPrint('DEBUG: Mostrando "Sem perguntas"');
-      return const Scaffold(
-        backgroundColor: Color(0xFF0F172A),
-        body: Center(child: Text('Sem perguntas', style: TextStyle(color: Colors.white))),
+
+    if (_error != null) {
+      return NeoScaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: NeoCard(
+              backgroundColor: nb.surface,
+              borderColor: AppColors.accentCoral,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const NeoIconTile(
+                    icon: Icons.error_outline_rounded,
+                    backgroundColor: AppColors.accentCoral,
+                    size: 54,
+                    iconSize: 28,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
     }
 
-    // ignore: avoid_print
-    debugPrint('DEBUG: Construindo interface principal do quiz');
-    
+    if (_questions.isEmpty) {
+      return NeoScaffold(
+        body: Center(
+          child: NeoCard(
+            backgroundColor: nb.surface,
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Sem perguntas disponíveis',
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final screenWidth = MediaQuery.of(context).size.width;
     final isSmallScreen = screenWidth < 600;
     final currentQ = _questions[_currentQuestion];
-    
-    // ignore: avoid_print
-    debugPrint('DEBUG: currentQuestion = $_currentQuestion, currentQ = ${currentQ.toJson()}');
-
     final roomProv = Provider.of<RoomProvider>(context, listen: false);
     final isChatEnabled = roomProv.currentRoom?.enableChat ?? true;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+    return NeoScaffold(
       body: SafeArea(
         child: Stack(
           children: [
@@ -579,19 +615,24 @@ class _QuizGameScreenState extends State<QuizGameScreen>
                 _buildHeader(isSmallScreen, currentQ.category),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+                    padding: EdgeInsets.fromLTRB(
+                      isSmallScreen ? 16 : 24,
+                      isSmallScreen ? 16 : 20,
+                      isSmallScreen ? 16 : 24,
+                      24,
+                    ),
                     child: Column(
                       children: [
                         SlideTransition(
                           position: _slideAnimation,
                           child: _buildQuestionCard(currentQ, isSmallScreen),
                         ),
-                        SizedBox(height: isSmallScreen ? 24 : 32),
+                        SizedBox(height: isSmallScreen ? 20 : 26),
                         ...currentQ.options.asMap().entries.map((entry) {
                           final index = entry.key;
                           final option = entry.value;
                           return Padding(
-                            padding: EdgeInsets.only(bottom: isSmallScreen ? 12 : 16),
+                            padding: EdgeInsets.only(bottom: isSmallScreen ? 12 : 14),
                             child: _buildAnswerOption(
                               option,
                               String.fromCharCode(65 + index),
@@ -600,25 +641,23 @@ class _QuizGameScreenState extends State<QuizGameScreen>
                             ),
                           );
                         }),
-                        if (_showCorrectAnswer) ...[
-                          SizedBox(height: isSmallScreen ? 16 : 24),
+                        if (_showCorrectAnswer && (currentQ.explanation ?? '').isNotEmpty) ...[
+                          SizedBox(height: isSmallScreen ? 14 : 20),
                           _buildExplanation(currentQ.explanation ?? '', isSmallScreen),
                         ],
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 24),
                         _buildMiniLeaderboard(isSmallScreen),
                       ],
                     ),
                   ),
                 ),
-                _buildFooter(isSmallScreen),
+                _buildFooter(isSmallScreen, isChatEnabled: isChatEnabled),
               ],
             ),
-
-            // In-Game Chat Overlay
             Positioned(
-              bottom: 90,
-              left: 20,
-              right: 20,
+              bottom: 92,
+              left: 16,
+              right: 16,
               child: InGameChatOverlay(
                 latestMessage: _latestChatMessage,
                 onDismiss: () {
@@ -626,17 +665,6 @@ class _QuizGameScreenState extends State<QuizGameScreen>
                 },
               ),
             ),
-
-            // Botão flutuante de Chat / Reações
-            if (isChatEnabled)
-              Positioned(
-                bottom: isSmallScreen ? 16 : 24,
-                right: isSmallScreen ? 16 : 24,
-                child: InGameChatButton(
-                  cooldownSecondsRemaining: _chatCooldownSeconds,
-                  onTap: _openChatSheet,
-                ),
-              ),
           ],
         ),
       ),
@@ -644,79 +672,77 @@ class _QuizGameScreenState extends State<QuizGameScreen>
   }
 
   Widget _buildHeader(bool isSmallScreen, String category) {
+    final nb = context.nb;
+    final timerColor = _timeLeft <= 5
+        ? AppColors.accentCoral
+        : _timeLeft <= 8
+            ? AppColors.accentGold
+            : AppColors.accentMint;
+
     return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E293B),
+      padding: EdgeInsets.fromLTRB(
+        isSmallScreen ? 16 : 20,
+        isSmallScreen ? 12 : 16,
+        isSmallScreen ? 16 : 20,
+        isSmallScreen ? 12 : 16,
+      ),
+      decoration: BoxDecoration(
+        color: nb.surface,
         border: Border(
-          bottom: BorderSide(color: Color(0xFF334155), width: 1),
+          bottom: BorderSide(color: nb.border, width: 2),
         ),
       ),
       child: Column(
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Pergunta ${_currentQuestion + 1} de ${_questions.length}',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+              NeoPill(
+                label: 'Q${_currentQuestion + 1}/${_questions.length}',
+                backgroundColor: nb.background,
+                textColor: nb.ink,
+                tabularNumbers: true,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: NeoPill(
+                  label: FormatUtils.formatCategory(category),
+                  backgroundColor: AppColors.accentGold,
+                  textColor: AppColors.onBrightInk,
                 ),
               ),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isSmallScreen ? 8 : 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  category,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 10 : 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
+              const Spacer(),
+              NeoPill(
+                label: '${_timeLeft}s',
+                icon: Icons.timer_rounded,
+                backgroundColor: timerColor,
+                textColor: AppColors.onBrightInk,
+                iconColor: AppColors.onBrightInk,
+                tabularNumbers: true,
               ),
             ],
           ),
-          SizedBox(height: isSmallScreen ? 12 : 16),
-          Row(
-            children: [
-              Icon(
-                Icons.timer,
-                color: _timeLeft <= 5 ? Colors.red : const Color(0xFF6366F1),
-                size: isSmallScreen ? 20 : 24,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${_timeLeft}s',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 16 : 18,
-                  fontWeight: FontWeight.bold,
-                  color: _timeLeft <= 5 ? Colors.red : Colors.white,
+          SizedBox(height: isSmallScreen ? 10 : 12),
+          AnimatedBuilder(
+            animation: _progressAnimation,
+            builder: (context, _) {
+              final progress = _progressAnimation.value.clamp(0.0, 1.0);
+              return Container(
+                height: 10,
+                decoration: BoxDecoration(
+                  color: nb.background,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: nb.border, width: 1.5),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AnimatedBuilder(
-                  animation: _progressAnimation,
-                  builder: (context, _) => LinearProgressIndicator(
-                    value: _progressAnimation.value,
-                    backgroundColor: const Color(0xFF334155),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      _timeLeft <= 5 ? Colors.red : const Color(0xFF6366F1),
-                    ),
-                    minHeight: isSmallScreen ? 6 : 8,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: progress,
+                    child: Container(color: timerColor),
                   ),
                 ),
-              ),
-            ],
+              );
+            },
           ),
         ],
       ),
@@ -724,160 +750,98 @@ class _QuizGameScreenState extends State<QuizGameScreen>
   }
 
   Widget _buildQuestionCard(QuestionData question, bool isSmallScreen) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF334155)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
-        ],
+    final nb = context.nb;
+    return NeoCard(
+      backgroundColor: nb.heroBg,
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmallScreen ? 18 : 26,
+        vertical: isSmallScreen ? 20 : 28,
       ),
-      child: Text(
-        question.question,
-        style: TextStyle(
-          fontSize: isSmallScreen ? 18 : 24,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-          height: 1.4,
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          question.question,
+          style: TextStyle(
+            fontSize: isSmallScreen ? 19 : 23,
+            fontWeight: FontWeight.w800,
+            color: nb.ink,
+            height: 1.32,
+          ),
+          textAlign: TextAlign.center,
         ),
-        textAlign: TextAlign.center,
       ),
     );
   }
 
-  Widget _buildAnswerOption(String option, String letter, int correctIndex, bool isSmallScreen) {
+  Widget _buildAnswerOption(
+    String option,
+    String letter,
+    int correctIndex,
+    bool isSmallScreen,
+  ) {
     final isSelected = _selectedAnswer == option;
     final isCorrect = _questions[_currentQuestion].options.indexOf(option) == correctIndex;
     final showResult = _showCorrectAnswer;
 
-    Color backgroundColor;
-    Color borderColor;
-    Color textColor = Colors.white;
-
+    NeoAnswerState answerState;
     if (showResult) {
       if (isCorrect) {
-        backgroundColor = const Color(0xFF10B981).withValues(alpha: 0.2);
-        borderColor = const Color(0xFF10B981);
-      } else if (isSelected && !isCorrect) {
-        backgroundColor = const Color(0xFFEF4444).withValues(alpha: 0.2);
-        borderColor = const Color(0xFFEF4444);
+        answerState = NeoAnswerState.correct;
+      } else if (isSelected) {
+        answerState = NeoAnswerState.wrong;
       } else {
-        backgroundColor = const Color(0xFF1E293B);
-        borderColor = const Color(0xFF334155);
-        textColor = Colors.grey[400]!;
+        answerState = NeoAnswerState.dimmed;
       }
     } else {
-      if (isSelected) {
-        backgroundColor = const Color(0xFF6366F1).withValues(alpha: 0.2);
-        borderColor = const Color(0xFF6366F1);
-      } else {
-        backgroundColor = const Color(0xFF1E293B);
-        borderColor = const Color(0xFF334155);
-      }
+      answerState = isSelected ? NeoAnswerState.selected : NeoAnswerState.idle;
     }
 
-    return GestureDetector(
+    return NeoAnswerOption(
+      letter: letter,
+      text: option,
+      state: answerState,
       onTap: () => _selectAnswer(option),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        width: double.infinity,
-        padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor, width: 2),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: isSmallScreen ? 32 : 40,
-              height: isSmallScreen ? 32 : 40,
-              decoration: BoxDecoration(
-                color: borderColor,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Text(
-                  letter,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 14 : 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(width: isSmallScreen ? 12 : 16),
-            Expanded(
-              child: Text(
-                option,
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.w500,
-                  color: textColor,
-                ),
-              ),
-            ),
-            if (showResult && isCorrect)
-              Icon(
-                Icons.check_circle,
-                color: const Color(0xFF10B981),
-                size: isSmallScreen ? 20 : 24,
-              )
-            else if (showResult && isSelected && !isCorrect)
-              Icon(
-                Icons.cancel,
-                color: const Color(0xFFEF4444),
-                size: isSmallScreen ? 20 : 24,
-              ),
-          ],
-        ),
-      ),
     );
   }
 
   Widget _buildExplanation(String explanation, bool isSmallScreen) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF6366F1)),
-      ),
-      child: Column(
+    final nb = context.nb;
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: AppColors.accentSky,
+      padding: EdgeInsets.all(isSmallScreen ? 14 : 18),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.lightbulb,
-                color: Color(0xFF6366F1),
-              ),
-              SizedBox(width: 8),
-              Text(
-                'Explicação',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF6366F1),
-                ),
-              ),
-            ],
+          const NeoIconTile(
+            icon: Icons.lightbulb_rounded,
+            backgroundColor: AppColors.accentSky,
+            size: 38,
+            iconSize: 20,
           ),
-          const SizedBox(height: 8),
-          Text(
-            explanation,
-            style: TextStyle(
-              fontSize: isSmallScreen ? 13 : 15,
-              color: Colors.grey[300],
-              height: 1.4,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Explicação',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: nb.ink,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  explanation,
+                  style: TextStyle(
+                    fontSize: isSmallScreen ? 13 : 14,
+                    color: nb.mutedInk,
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -885,69 +849,60 @@ class _QuizGameScreenState extends State<QuizGameScreen>
     );
   }
 
-  Widget _buildFooter(bool isSmallScreen) {
+  Widget _buildFooter(bool isSmallScreen, {required bool isChatEnabled}) {
+    final nb = context.nb;
     return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E293B),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmallScreen ? 14 : 20,
+        vertical: isSmallScreen ? 10 : 12,
+      ),
+      decoration: BoxDecoration(
+        color: nb.surface,
         border: Border(
-          top: BorderSide(color: Color(0xFF334155), width: 1),
+          top: BorderSide(color: nb.border, width: 2),
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildStatItem(
-            Icons.check_circle,
-            'Acertos',
-            '$_correctAnswers/${_currentQuestion + (_isAnswered ? 1 : 0)}',
-            const Color(0xFF10B981),
-            isSmallScreen,
+          Expanded(
+            child: NeoStatRow(
+              backgroundColor: nb.background,
+              items: [
+                NeoStatItem(
+                  label: 'ACERTOS',
+                  value: '$_correctAnswers/${_currentQuestion + (_isAnswered ? 1 : 0)}',
+                  icon: Icons.check_circle_rounded,
+                  accentColor: AppColors.accentMint,
+                ),
+                NeoStatItem(
+                  label: 'SEQUÊNCIA',
+                  value: '$_streak',
+                  icon: Icons.local_fire_department_rounded,
+                  accentColor: AppColors.accentCoral,
+                ),
+                NeoStatItem(
+                  label: 'PONTOS',
+                  value: '$_totalPoints',
+                  icon: Icons.stars_rounded,
+                  accentColor: AppColors.accentGold,
+                ),
+              ],
+            ),
           ),
-          _buildStatItem(
-            Icons.local_fire_department,
-            'Sequência',
-            '$_streak',
-            const Color(0xFFEF4444),
-            isSmallScreen,
-          ),
-            _buildStatItem(
-            Icons.stars,
-            'Pontos',
-            '$_totalPoints',
-            const Color(0xFF6366F1),
-            isSmallScreen,
-          ),
+          if (isChatEnabled) ...[
+            const SizedBox(width: 10),
+            InGameChatButton(
+              cooldownSecondsRemaining: _chatCooldownSeconds,
+              onTap: _openChatSheet,
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildStatItem(IconData icon, String label, String value, Color color, bool isSmallScreen) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: color, size: isSmallScreen ? 20 : 24),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(fontSize: isSmallScreen ? 10 : 12, color: Colors.grey[400]),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: isSmallScreen ? 14 : 16,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // Insert mini leaderboard widget usage where appropriate
-  // (Developer note: Replace occurrence after question card)
   Widget _buildMiniLeaderboard(bool isSmallScreen) {
+    final nb = context.nb;
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final myId = auth.currentUser?.id;
     final top = _liveLeaderboard.take(3).toList();
@@ -957,114 +912,154 @@ class _QuizGameScreenState extends State<QuizGameScreen>
           ? _liveLeaderboard.firstWhere((e) => e.userId == myId)
           : null;
     }
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF334155)),
-      ),
+
+    return NeoCard(
+      backgroundColor: nb.surface,
+      padding: EdgeInsets.all(isSmallScreen ? 14 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.leaderboard, color: Color(0xFF6366F1), size: 18),
-              const SizedBox(width: 6),
-              Text('Ranking ao vivo', style: TextStyle(fontSize: isSmallScreen ? 13 : 14, fontWeight: FontWeight.w600, color: Colors.white)),
+              const NeoIconTile(
+                icon: Icons.leaderboard_rounded,
+                backgroundColor: AppColors.accentGold,
+                size: 32,
+                iconSize: 18,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Ranking ao vivo',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 14 : 15,
+                  fontWeight: FontWeight.w800,
+                  color: nb.ink,
+                ),
+              ),
               const Spacer(),
               if (_loadingLeaderboard)
-                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6366F1))),
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: nb.ink,
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 8),
-          ...top.map((e) => _buildLeaderboardRow(e, isSmallScreen, highlight: myId != null && e.userId == myId)),
+          const SizedBox(height: 10),
+          ...top.map(
+            (e) => _buildLeaderboardRow(
+              e,
+              isSmallScreen,
+              highlight: myId != null && e.userId == myId,
+            ),
+          ),
           if (me != null) ...[
-            const Divider(color: Color(0xFF334155), height: 16),
-            _buildLeaderboardRow(me, isSmallScreen, highlight: true, isPlayerRow: true),
+            Divider(color: nb.divider, height: 14),
+            _buildLeaderboardRow(
+              me,
+              isSmallScreen,
+              highlight: true,
+              isPlayerRow: true,
+            ),
           ],
         ],
       ),
     );
   }
-  Widget _buildLeaderboardRow(LeaderboardEntry e, bool isSmall, {bool highlight = false, bool isPlayerRow = false}) {
-    Widget rankWidget;
 
-    if (e.position == 1) {
-      rankWidget = const Text('🥇', style: TextStyle(fontSize: 16));
-    } else if (e.position == 2) {
-      rankWidget = const Text('🥈', style: TextStyle(fontSize: 16));
-    } else if (e.position == 3) {
-      rankWidget = const Text('🥉', style: TextStyle(fontSize: 16));
-    } else {
-      rankWidget = Text(
-        '#${e.position}',
-        style: TextStyle(
-          color: Colors.white70,
-          fontSize: isSmall ? 12 : 13,
-          fontWeight: FontWeight.bold,
-        ),
-      );
-    }
+  Widget _buildLeaderboardRow(
+    LeaderboardEntry e,
+    bool isSmall, {
+    bool highlight = false,
+    bool isPlayerRow = false,
+  }) {
+    final nb = context.nb;
+    final displayName = FormatUtils.formatPublicUsername(e.username);
+    final String rankLabel = switch (e.position) {
+      1 => '1°',
+      2 => '2°',
+      3 => '3°',
+      _ => '#${e.position}',
+    };
+    final Color rankColor = switch (e.position) {
+      1 => AppColors.accentGold,
+      2 => nb.surfaceAlt,
+      3 => AppColors.accentCoral,
+      _ => nb.surface,
+    };
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: EdgeInsets.symmetric(horizontal: isSmall ? 10 : 12, vertical: isSmall ? 6 : 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmall ? 10 : 12,
+        vertical: isSmall ? 7 : 9,
+      ),
       decoration: BoxDecoration(
-        color: highlight ? const Color(0xFF6366F1).withValues(alpha: 0.2) : const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(10),
+        color: highlight ? nb.pillPink : nb.background,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: highlight ? const Color(0xFF818CF8) : const Color(0xFF334155),
-          width: highlight ? 1.5 : 1.0,
+          color: highlight ? AppColors.accentPink : nb.border,
+          width: highlight ? 2 : 1.5,
         ),
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 28,
-            child: Center(child: rankWidget),
+          Container(
+            width: 30,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: rankColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: nb.border, width: 1.5),
+            ),
+            child: Text(
+              rankLabel,
+              style: TextStyle(
+                color: (e.position == 1 || e.position == 3)
+                    ? AppColors.onBrightInk
+                    : nb.ink,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           CosmeticAvatar(
             radius: isSmall ? 14 : 16,
             avatarUrl: e.avatar,
-            username: e.username,
+            username: displayName,
             activeAvatarId: e.activeAvatarId,
             activeFrameId: e.activeFrameId,
             isVip: e.isVip,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Row(
               children: [
                 Flexible(
                   child: VipUsernameText(
-                    username: e.username,
+                    username: displayName,
                     isVip: e.isVip,
                     style: TextStyle(
-                      color: highlight ? Colors.white : Colors.white70,
+                      color: nb.ink,
                       fontSize: isSmall ? 12 : 13,
-                      fontWeight: highlight ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
                 ),
                 if (isPlayerRow) ...[
                   const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Text(
-                      'VOCÊ',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                  const NeoPill(
+                    label: 'VOCÊ',
+                    backgroundColor: AppColors.accentPink,
+                    textColor: Colors.white,
+                    fontSize: 9,
+                    padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   ),
                 ],
               ],
@@ -1074,9 +1069,10 @@ class _QuizGameScreenState extends State<QuizGameScreen>
           Text(
             '${e.score} pts',
             style: TextStyle(
-              color: const Color(0xFF10B981),
+              color: nb.ink,
               fontSize: isSmall ? 12 : 13,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

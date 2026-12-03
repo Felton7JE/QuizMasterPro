@@ -1,10 +1,14 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:provider/provider.dart';
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import '../../services/study_quiz_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/snackbar_utils.dart';
 import '../../widgets/core/loading_logo.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import './study_quiz_game_screen.dart';
 
 class StudyPdfScreen extends StatefulWidget {
@@ -29,6 +33,13 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
   String? _selectedText;
   bool _isLoading = false;
 
+  @override
+  void dispose() {
+    _hideSelectionMenu();
+    _pdfViewerController.dispose();
+    super.dispose();
+  }
+
   void _showSelectionMenu(PdfTextSelectionChangedDetails details) {
     if (details.selectedText == null || details.selectedText!.isEmpty) {
       _hideSelectionMenu();
@@ -36,40 +47,60 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
     }
     _selectedText = details.selectedText;
 
-    _hideSelectionMenu(); // Esconde o menu existente, se houver
-    
+    _hideSelectionMenu();
+
+    final nb = context.nb;
     final overlayState = Overlay.of(context);
     _overlayEntry = OverlayEntry(
       builder: (context) {
-        // Ajusta a posição para não sair do ecrã
-        double top = details.globalSelectedRegion!.top - 60;
-        if (top < kToolbarHeight + 20) top = details.globalSelectedRegion!.bottom + 10;
-        
+        double top = details.globalSelectedRegion!.top - 64;
+        if (top < kToolbarHeight + 20) {
+          top = details.globalSelectedRegion!.bottom + 10;
+        }
+
         return Positioned(
           top: top,
-          left: details.globalSelectedRegion!.left,
+          left: details.globalSelectedRegion!.left.clamp(12.0, 220.0),
           child: Material(
-            elevation: 8,
-            borderRadius: BorderRadius.circular(12),
-            color: const Color(0xFF1E293B),
+            color: Colors.transparent,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: nb.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: nb.border, width: 2),
+                boxShadow: nb.cardShadow(),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextButton.icon(
-                    icon: const Icon(Icons.quiz, color: Colors.blueAccent, size: 20),
-                    label: const Text('Gerar Quiz', style: TextStyle(color: Colors.white)),
+                    icon: const Icon(Icons.quiz_rounded,
+                        color: AppColors.accentPink, size: 19),
+                    label: Text(
+                      'Gerar Quiz',
+                      style: TextStyle(
+                        color: nb.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     onPressed: () {
                       _hideSelectionMenu();
                       _pdfViewerController.clearSelection();
                       _generateQuizFromSelection();
                     },
                   ),
-                  Container(width: 1, height: 20, color: Colors.grey[700]),
+                  Container(width: 1.5, height: 22, color: nb.border),
                   TextButton.icon(
-                    icon: const Icon(Icons.menu_book, color: Colors.greenAccent, size: 20),
-                    label: const Text('Resumir', style: TextStyle(color: Colors.white)),
+                    icon: const Icon(Icons.menu_book_rounded,
+                        color: AppColors.accentMint, size: 19),
+                    label: Text(
+                      'Resumir',
+                      style: TextStyle(
+                        color: nb.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     onPressed: () {
                       _hideSelectionMenu();
                       _pdfViewerController.clearSelection();
@@ -95,22 +126,20 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
 
   Future<void> _generateQuizFromSelection() async {
     if (_selectedText == null) return;
-    
+
     if (_selectedText!.length > 4000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor, seleciona um texto menor (máx. 4000 caracteres) para não gastar muitos créditos.'),
-          backgroundColor: Colors.amber,
-          duration: Duration(seconds: 4),
-        ),
+      AppSnackBar.showWarning(
+        context,
+        'Por favor, seleciona um texto menor (máx. 4000 caracteres) para não gastar muitos créditos.',
       );
       return;
     }
-    
+
     setState(() => _isLoading = true);
-    
+
     try {
-      final studyService = Provider.of<StudyQuizService>(context, listen: false);
+      final studyService =
+          Provider.of<StudyQuizService>(context, listen: false);
       final quiz = await studyService.generateQuiz(
         title: 'Quiz de Estudo (Excerto)',
         content: _selectedText!,
@@ -119,10 +148,10 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
         sourceFileName: widget.fileName,
         sourceType: 'PDF_SELECTION',
       );
-      
+
       if (!mounted) return;
       setState(() => _isLoading = false);
-      
+
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -132,44 +161,38 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao gerar quiz: $e'), backgroundColor: Colors.redAccent),
-      );
+      AppSnackBar.showError(context, 'Erro ao gerar quiz: $e');
     }
   }
 
   Future<void> _generateSummaryFromSelection() async {
-    // Aqui podíamos ter um ecrã só de leitura do resumo,
-    // mas por agora chamamos a mesma API de geração e focamos no Flashcards/Resumo.
     if (_selectedText == null) return;
-    
+
     if (_selectedText!.length > 4000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor, seleciona um texto menor (máx. 4000 caracteres) para não gastar muitos créditos.'),
-          backgroundColor: Colors.amber,
-          duration: Duration(seconds: 4),
-        ),
+      AppSnackBar.showWarning(
+        context,
+        'Por favor, seleciona um texto menor (máx. 4000 caracteres) para não gastar muitos créditos.',
       );
       return;
     }
-    
+
     setState(() => _isLoading = true);
-    
+
     try {
-      final studyService = Provider.of<StudyQuizService>(context, listen: false);
+      final studyService =
+          Provider.of<StudyQuizService>(context, listen: false);
       final quiz = await studyService.generateQuiz(
         title: 'Resumo (Excerto)',
         content: _selectedText!,
-        questionCount: 3, // Pede poucas perguntas, foco nos flashcards e resumo
+        questionCount: 3,
         difficulty: 'FACIL',
         sourceFileName: widget.fileName,
         sourceType: 'PDF_SELECTION',
       );
-      
+
       if (!mounted) return;
       setState(() => _isLoading = false);
-      
+
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -179,22 +202,16 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao gerar resumo: $e'), backgroundColor: Colors.redAccent),
-      );
+      AppSnackBar.showError(context, 'Erro ao gerar resumo: $e');
     }
   }
-  
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.fileName, style: const TextStyle(fontSize: 16)),
-        backgroundColor: const Color(0xFF0F172A),
-        elevation: 0,
-
-      ),
+    final nb = context.nb;
+    return NeoScaffold(
+      showGrid: false,
+      appBar: NeoAppBar(title: widget.fileName),
       body: Stack(
         children: [
           if (widget.pdfBytes != null)
@@ -212,23 +229,39 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
               canShowScrollHead: false,
             )
           else
-            const Center(child: Text('Nenhum PDF selecionado.')),
-             
+            Center(
+              child: Text(
+                'Nenhum PDF selecionado.',
+                style: TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+              ),
+            ),
           if (_isLoading)
             Container(
-              color: Colors.black.withValues(alpha: 0.7),
-              child: const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    LoadingLogo(size: 80),
-                    SizedBox(height: 24),
-                    Text(
-                      'A IA está a ler e a preparar o conteúdo...\nIsto pode demorar alguns segundos.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 16, height: 1.5),
+              color: Colors.black.withValues(alpha: 0.65),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: NeoCard(
+                    padding: const EdgeInsets.all(28),
+                    backgroundColor: nb.surface,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const LoadingLogo(size: 72),
+                        const SizedBox(height: 18),
+                        Text(
+                          'A IA está a ler e a preparar o conteúdo...\nIsto pode demorar alguns segundos.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: nb.ink,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

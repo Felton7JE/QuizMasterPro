@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../config/api_config.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../../services/api_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
 
-/// Selo VIP real da Temporada 1 (imagem servida pelo backend)
+/// Pílula VIP compacta e legível sem cobrir avatares ou truncar títulos.
 class VipBadge extends StatelessWidget {
   final double scale;
   final bool showLabel;
@@ -11,65 +10,50 @@ class VipBadge extends StatelessWidget {
   const VipBadge({
     super.key,
     this.scale = 1.0,
-    this.showLabel = false,
+    this.showLabel = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final size = 32.0 * scale;
-
+    final nb = context.nb;
     return Container(
-      width: size,
-      height: size,
+      padding: EdgeInsets.symmetric(
+        horizontal: 6 * scale,
+        vertical: 2 * scale,
+      ),
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFFD700).withValues(alpha: 0.5),
-            blurRadius: 8 * scale,
-            spreadRadius: 1 * scale,
+        color: AppColors.accentGold,
+        borderRadius: BorderRadius.circular(7 * scale),
+        border: Border.all(color: nb.border, width: 1.4),
+        boxShadow: nb.pillShadow(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.workspace_premium_rounded,
+            size: 12 * scale,
+            color: AppColors.onBrightInk,
           ),
+          if (showLabel) ...[
+            SizedBox(width: 2 * scale),
+            Text(
+              'VIP',
+              style: TextStyle(
+                color: AppColors.onBrightInk,
+                fontSize: 9.5 * scale,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ],
         ],
-      ),
-      child: CachedNetworkImage(
-        imageUrl: ApiConfig.vipSealUrl,
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        httpHeaders: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
-        errorWidget: (context, url, error) => _buildFallbackBadge(size),
-        placeholder: (context, url) => _buildFallbackBadge(size),
-      ),
-    );
-  }
-
-  Widget _buildFallbackBadge(double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const RadialGradient(
-          colors: [Color(0xFFFFE082), Color(0xFFFFD700), Color(0xFFFFA000)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFFD700).withValues(alpha: 0.5),
-            blurRadius: 6 * scale,
-          ),
-        ],
-      ),
-      child: Center(
-        child: Text(
-          '👑',
-          style: TextStyle(fontSize: size * 0.55, height: 1.0),
-        ),
       ),
     );
   }
 }
 
-/// Badge inline pequeno (para listas, lobbies, ranking)
+/// Micro-badge VIP para listas, lobbies e cantos de avatares.
 class VipInlineBadge extends StatelessWidget {
   final double scale;
 
@@ -77,22 +61,11 @@ class VipInlineBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = 22.0 * scale;
-    return CachedNetworkImage(
-      imageUrl: ApiConfig.vipSealUrl,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      httpHeaders: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
-      errorWidget: (context, url, error) => Text(
-        '👑',
-        style: TextStyle(fontSize: size * 0.7, height: 1.0),
-      ),
-    );
+    return VipBadge(scale: 0.85 * scale, showLabel: false);
   }
 }
 
-/// Texto com gradiente dourado e selo VIP inline para VIP users
+/// Nome de usuário com destaque VIP limpo e legível em Claro e Noturno.
 class VipUsernameText extends StatelessWidget {
   final String username;
   final bool isVip;
@@ -111,12 +84,14 @@ class VipUsernameText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final baseStyle = style ??
-        const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
-        );
+    final nb = context.nb;
+    final baseStyle = (style ??
+            TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: nb.ink,
+            ))
+        .copyWith(color: style?.color ?? nb.ink);
 
     if (!isVip) {
       return Text(
@@ -126,42 +101,20 @@ class VipUsernameText extends StatelessWidget {
       );
     }
 
-    // Se for VIP: nome em gradiente dourado + selo real
     return Row(
       mainAxisSize: mainAxisSize,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Flexible(
-          child: ShaderMask(
-            shaderCallback: (bounds) => const LinearGradient(
-              colors: [
-                Color(0xFFFFF099),
-                Color(0xFFFFD700),
-                Color(0xFFFFA500),
-                Color(0xFFFFE082),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ).createShader(bounds),
-            child: Text(
-              username,
-              style: baseStyle.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                shadows: [
-                  Shadow(
-                    color: const Color(0xFFFFD700).withValues(alpha: 0.6),
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
+          child: Text(
+            username,
+            style: baseStyle.copyWith(fontWeight: FontWeight.w900),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         if (showBadge) ...[
-          const SizedBox(width: 5),
-          const VipInlineBadge(scale: 0.9),
+          const SizedBox(width: 6),
+          const VipBadge(scale: 0.85),
         ],
       ],
     );

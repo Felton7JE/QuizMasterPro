@@ -16,6 +16,10 @@ import '../../widgets/profile/cosmetic_avatar.dart';
 import '../../widgets/economy/vip_badge_widget.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 import '../../services/app_audio_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../widgets/neo/neo_widgets.dart';
 
 class KahootGameScreen extends StatefulWidget {
   const KahootGameScreen({super.key});
@@ -549,38 +553,71 @@ class _KahootGameScreenState extends State<KahootGameScreen>
   }
 
   Widget _buildScreen(BuildContext context) {
+    final nb = context.nb;
     if (_gameEnded) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0F172A),
+      return NeoScaffold(
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.emoji_events, color: Color(0xFFFFD700), size: 72),
-              SizedBox(height: 16),
-              Text('Jogo Finalizado!',
-                  style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-              SizedBox(height: 8),
-              Text('A carregar resultados...',
-                  style: TextStyle(color: Colors.white60, fontSize: 16)),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: NeoCard(
+              backgroundColor: nb.surface,
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const NeoIconTile(
+                    icon: Icons.emoji_events_rounded,
+                    backgroundColor: AppColors.accentGold,
+                    size: 64,
+                    iconSize: 34,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Jogo Finalizado!',
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'A carregar resultados...',
+                    style: TextStyle(color: nb.mutedInk, fontSize: 15),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       );
     }
 
     if (_currentQuestion == null) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0F172A),
+      return NeoScaffold(
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              LoadingLogo(size: 60),
-              SizedBox(height: 24),
-              Text('Aguardando a primeira pergunta...',
-                  style: TextStyle(color: Colors.white70, fontSize: 16)),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: NeoCard(
+              backgroundColor: nb.surface,
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const LoadingLogo(size: 56),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Aguardando a primeira pergunta...',
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       );
@@ -596,8 +633,7 @@ class _KahootGameScreenState extends State<KahootGameScreen>
     final roomProv = Provider.of<RoomProvider>(context, listen: false);
     final isChatEnabled = roomProv.currentRoom?.enableChat ?? true;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+    return NeoScaffold(
       body: SafeArea(
         child: Stack(
           children: [
@@ -609,19 +645,16 @@ class _KahootGameScreenState extends State<KahootGameScreen>
                     padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
                     child: Column(
                       children: [
-                        // Card da pergunta — idêntico ao quiz_game_screen
                         SlideTransition(
                           position: _slideAnimation,
                           child: _buildQuestionCard(questionText, isSmallScreen),
                         ),
-                        SizedBox(height: isSmallScreen ? 24 : 32),
-
-                        // Opções em lista vertical — idêntico ao quiz_game_screen
+                        SizedBox(height: isSmallScreen ? 20 : 26),
                         ...options.asMap().entries.map((entry) {
                           final index = entry.key;
                           final optionText = entry.value;
                           return Padding(
-                            padding: EdgeInsets.only(bottom: isSmallScreen ? 12 : 16),
+                            padding: EdgeInsets.only(bottom: isSmallScreen ? 12 : 14),
                             child: _buildAnswerOption(
                               index: index,
                               optionText: optionText,
@@ -631,35 +664,28 @@ class _KahootGameScreenState extends State<KahootGameScreen>
                             ),
                           );
                         }),
-
-                        // Feedback de pontos após revelar a resposta correta
                         if (_showCorrectAnswer && _pointsEarned > 0) ...[
-                          SizedBox(height: isSmallScreen ? 16 : 24),
+                          SizedBox(height: isSmallScreen ? 14 : 20),
                           _buildPointsFeedback(isSmallScreen),
                         ],
-
-                        // Mensagem de aguardar os outros enquanto o tempo desce
                         if (_hasAnswered && !_showCorrectAnswer) ...[
                           SizedBox(height: isSmallScreen ? 12 : 16),
                           _buildWaitingMessage(isSmallScreen),
                         ],
-
-                        SizedBox(height: isSmallScreen ? 20 : 28),
+                        SizedBox(height: isSmallScreen ? 18 : 24),
                         _buildLiveLeaderboard(isSmallScreen),
-
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 18),
                       ],
                     ),
                   ),
                 ),
+                _buildBottomDock(isSmallScreen, isChatEnabled: isChatEnabled),
               ],
             ),
-
-            // In-Game Chat Overlay (bolha animada)
             Positioned(
-              bottom: 90,
-              left: 20,
-              right: 20,
+              bottom: 84,
+              left: 16,
+              right: 16,
               child: InGameChatOverlay(
                 latestMessage: _latestChatMessage,
                 onDismiss: () {
@@ -667,161 +693,157 @@ class _KahootGameScreenState extends State<KahootGameScreen>
                 },
               ),
             ),
-
-            // Botão flutuante de Chat / Reações
-            if (isChatEnabled)
-              Positioned(
-                bottom: isSmallScreen ? 16 : 24,
-                right: isSmallScreen ? 16 : 24,
-                child: InGameChatButton(
-                  cooldownSecondsRemaining: _chatCooldownSeconds,
-                  onTap: _openChatSheet,
-                ),
-              ),
           ],
         ),
       ),
     );
   }
 
-  // ─── Header — mesmo padrão do quiz_game_screen ───────────────────────────
-
   Widget _buildHeader(bool isSmallScreen, String category) {
+    final nb = context.nb;
+    final timerColor = _timeLeft <= 5
+        ? AppColors.accentCoral
+        : _timeLeft <= 8
+            ? AppColors.accentGold
+            : AppColors.accentMint;
+
     return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E293B),
-        border: Border(bottom: BorderSide(color: Color(0xFF334155), width: 1)),
+      padding: EdgeInsets.fromLTRB(
+        isSmallScreen ? 16 : 20,
+        isSmallScreen ? 12 : 16,
+        isSmallScreen ? 16 : 20,
+        isSmallScreen ? 12 : 16,
+      ),
+      decoration: BoxDecoration(
+        color: nb.surface,
+        border: Border(bottom: BorderSide(color: nb.border, width: 2)),
       ),
       child: Column(
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Pergunta ${_questionIndex + 1} de $_totalQuestions',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+              NeoPill(
+                label: 'Q${_questionIndex + 1}/$_totalQuestions',
+                backgroundColor: nb.background,
+                textColor: nb.ink,
+                tabularNumbers: true,
               ),
-              Row(
-                children: [
-                  if (category.isNotEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isSmallScreen ? 8 : 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        category,
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 10 : 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  // Pontuação total
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isSmallScreen ? 8 : 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFD700).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFFD700).withValues(alpha: 0.4)),
-                    ),
-                    child: Text(
-                      '$_totalPoints pts',
-                      style: TextStyle(
-                        fontSize: isSmallScreen ? 12 : 14,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFFFFD700),
-                      ),
-                    ),
+              if (category.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: NeoPill(
+                    label: FormatUtils.formatCategory(category),
+                    backgroundColor: AppColors.accentSky,
+                    textColor: AppColors.onBrightInk,
                   ),
-                ],
+                ),
+              ],
+              const Spacer(),
+              NeoPill(
+                label: '${_timeLeft}s',
+                icon: Icons.timer_rounded,
+                backgroundColor: timerColor,
+                textColor: AppColors.onBrightInk,
+                iconColor: AppColors.onBrightInk,
+                tabularNumbers: true,
               ),
             ],
           ),
-          SizedBox(height: isSmallScreen ? 12 : 16),
-          Row(
-            children: [
-              Icon(
-                Icons.timer,
-                color: _timeLeft <= 5 ? Colors.red : const Color(0xFF6366F1),
-                size: isSmallScreen ? 20 : 24,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${_timeLeft}s',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 16 : 18,
-                  fontWeight: FontWeight.bold,
-                  color: _timeLeft <= 5 ? Colors.red : Colors.white,
+          SizedBox(height: isSmallScreen ? 10 : 12),
+          AnimatedBuilder(
+            animation: _progressAnimation,
+            builder: (context, _) {
+              final progress = _progressAnimation.value.clamp(0.0, 1.0);
+              return Container(
+                height: 10,
+                decoration: BoxDecoration(
+                  color: nb.background,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: nb.border, width: 1.5),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AnimatedBuilder(
-                  animation: _progressAnimation,
-                  builder: (context, _) => LinearProgressIndicator(
-                    value: _progressAnimation.value,
-                    backgroundColor: const Color(0xFF334155),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      _timeLeft <= 5 ? Colors.red : const Color(0xFF6366F1),
-                    ),
-                    minHeight: isSmallScreen ? 6 : 8,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: progress,
+                    child: Container(color: timerColor),
                   ),
                 ),
-              ),
-            ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  // ─── Question card — idêntico ao quiz_game_screen ────────────────────────
+  Widget _buildBottomDock(bool isSmallScreen, {required bool isChatEnabled}) {
+    final nb = context.nb;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmallScreen ? 14 : 20,
+        vertical: isSmallScreen ? 10 : 12,
+      ),
+      decoration: BoxDecoration(
+        color: nb.surface,
+        border: Border(top: BorderSide(color: nb.border, width: 2)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: NeoStatRow(
+              backgroundColor: nb.background,
+              items: [
+                NeoStatItem(
+                  label: 'PERGUNTA',
+                  value: '${_questionIndex + 1}/$_totalQuestions',
+                  icon: Icons.quiz_rounded,
+                  accentColor: AppColors.accentSky,
+                ),
+                NeoStatItem(
+                  label: 'PONTOS',
+                  value: '$_totalPoints',
+                  icon: Icons.stars_rounded,
+                  accentColor: AppColors.accentGold,
+                ),
+              ],
+            ),
+          ),
+          if (isChatEnabled) ...[
+            const SizedBox(width: 10),
+            InGameChatButton(
+              cooldownSecondsRemaining: _chatCooldownSeconds,
+              onTap: _openChatSheet,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _buildQuestionCard(String questionText, bool isSmallScreen) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF334155)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
-        ],
+    final nb = context.nb;
+    return NeoCard(
+      backgroundColor: nb.heroBg,
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmallScreen ? 18 : 26,
+        vertical: isSmallScreen ? 20 : 28,
       ),
-      child: Text(
-        questionText,
-        style: TextStyle(
-          fontSize: isSmallScreen ? 18 : 24,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-          height: 1.4,
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          questionText,
+          style: TextStyle(
+            fontSize: isSmallScreen ? 19 : 23,
+            fontWeight: FontWeight.w800,
+            color: nb.ink,
+            height: 1.32,
+          ),
+          textAlign: TextAlign.center,
         ),
-        textAlign: TextAlign.center,
       ),
     );
   }
-
-  // ─── Answer option — mesmo estilo do quiz_game_screen ────────────────────
 
   Widget _buildAnswerOption({
     required int index,
@@ -834,110 +856,43 @@ class _KahootGameScreenState extends State<KahootGameScreen>
     final isCorrect = index == correctAnswer;
     final showResult = _showCorrectAnswer;
 
-    Color backgroundColor;
-    Color borderColor;
-    Color textColor = Colors.white;
-
+    NeoAnswerState answerState;
     if (showResult) {
       if (isCorrect) {
-        backgroundColor = const Color(0xFF10B981).withValues(alpha: 0.2);
-        borderColor = const Color(0xFF10B981);
-      } else if (isSelected && !isCorrect) {
-        backgroundColor = const Color(0xFFEF4444).withValues(alpha: 0.2);
-        borderColor = const Color(0xFFEF4444);
+        answerState = NeoAnswerState.correct;
+      } else if (isSelected) {
+        answerState = NeoAnswerState.wrong;
       } else {
-        backgroundColor = const Color(0xFF1E293B);
-        borderColor = const Color(0xFF334155);
-        textColor = Colors.grey[400]!;
+        answerState = NeoAnswerState.dimmed;
       }
     } else {
-      if (isSelected) {
-        backgroundColor = const Color(0xFF6366F1).withValues(alpha: 0.2);
-        borderColor = const Color(0xFF6366F1);
-      } else {
-        backgroundColor = const Color(0xFF1E293B);
-        borderColor = const Color(0xFF334155);
-      }
+      answerState = isSelected ? NeoAnswerState.selected : NeoAnswerState.idle;
     }
 
-    return GestureDetector(
+    return NeoAnswerOption(
+      letter: letter,
+      text: optionText,
+      state: answerState,
       onTap: () => _selectAnswer(index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        width: double.infinity,
-        padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor, width: 2),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: isSmallScreen ? 32 : 40,
-              height: isSmallScreen ? 32 : 40,
-              decoration: BoxDecoration(
-                color: borderColor,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Text(
-                  letter,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 14 : 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(width: isSmallScreen ? 12 : 16),
-            Expanded(
-              child: Text(
-                optionText,
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.w500,
-                  color: textColor,
-                ),
-              ),
-            ),
-            if (showResult && isCorrect)
-              Icon(Icons.check_circle,
-                  color: const Color(0xFF10B981),
-                  size: isSmallScreen ? 20 : 24)
-            else if (showResult && isSelected && !isCorrect)
-              Icon(Icons.cancel,
-                  color: const Color(0xFFEF4444),
-                  size: isSmallScreen ? 20 : 24),
-          ],
-        ),
-      ),
     );
   }
 
-  // ─── Feedback de pontos ───────────────────────────────────────────────────
-
   Widget _buildPointsFeedback(bool isSmallScreen) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 14 : 18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF10B981).withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
-      ),
+    return NeoCard(
+      backgroundColor: AppColors.accentMint,
+      padding: EdgeInsets.all(isSmallScreen ? 14 : 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.star, color: Color(0xFFFFD700), size: 22),
+          const Icon(Icons.stars_rounded, color: AppColors.onBrightInk, size: 22),
           const SizedBox(width: 8),
           Text(
             '+$_pointsEarned pontos',
             style: TextStyle(
               fontSize: isSmallScreen ? 16 : 18,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF10B981),
+              fontWeight: FontWeight.w800,
+              color: AppColors.onBrightInk,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -945,34 +900,28 @@ class _KahootGameScreenState extends State<KahootGameScreen>
     );
   }
 
-  // ─── Mensagem de aguardar os outros jogadores ───────────────────────────
-
   Widget _buildWaitingMessage(bool isSmallScreen) {
-    return Container(
+    final nb = context.nb;
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: AppColors.accentSky,
       padding: EdgeInsets.symmetric(
         horizontal: isSmallScreen ? 16 : 20,
-        vertical: isSmallScreen ? 12 : 16,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+        vertical: isSmallScreen ? 12 : 14,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: LoadingLogo(size: 60),
-          ),
+          const LoadingLogo(size: 26),
           const SizedBox(width: 12),
-          Text(
-            'Resposta registada! A aguardar os outros...',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
-              fontSize: isSmallScreen ? 14 : 16,
+          Flexible(
+            child: Text(
+              'Resposta registada! A aguardar os outros...',
+              style: TextStyle(
+                color: nb.ink,
+                fontWeight: FontWeight.w700,
+                fontSize: isSmallScreen ? 13 : 15,
+              ),
             ),
           ),
         ],
@@ -980,9 +929,8 @@ class _KahootGameScreenState extends State<KahootGameScreen>
     );
   }
 
-  // ─── Live Leaderboard Widget ─────────────────────────────────────────────
-
   Widget _buildLiveLeaderboard(bool isSmallScreen) {
+    final nb = context.nb;
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final myId = auth.currentUser?.id;
     final top = _liveLeaderboard.take(5).toList();
@@ -993,136 +941,124 @@ class _KahootGameScreenState extends State<KahootGameScreen>
           : null;
     }
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 14 : 18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF334155), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
+    return NeoCard(
+      backgroundColor: nb.surface,
+      padding: EdgeInsets.all(isSmallScreen ? 14 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.leaderboard_rounded, color: Color(0xFF818CF8), size: 18),
+              const NeoIconTile(
+                icon: Icons.leaderboard_rounded,
+                backgroundColor: AppColors.accentGold,
+                size: 32,
+                iconSize: 18,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Text(
                 'Ranking ao Vivo',
                 style: TextStyle(
                   fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  letterSpacing: 0.5,
+                  fontWeight: FontWeight.w800,
+                  color: nb.ink,
                 ),
               ),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF10B981),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'AO VIVO',
-                      style: TextStyle(
-                        color: const Color(0xFF34D399),
-                        fontSize: isSmallScreen ? 10 : 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ),
+              const NeoPill(
+                label: 'AO VIVO',
+                backgroundColor: AppColors.accentMint,
+                textColor: AppColors.onBrightInk,
+                fontSize: 10,
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          ...top.map((e) => _buildLeaderboardRow(e, isSmallScreen, highlight: myId != null && e.userId == myId)),
-          if (me != null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Divider(color: const Color(0xFF334155).withValues(alpha: 0.8), height: 12),
+          ...top.map(
+            (e) => _buildLeaderboardRow(
+              e,
+              isSmallScreen,
+              highlight: myId != null && e.userId == myId,
             ),
-            _buildLeaderboardRow(me, isSmallScreen, highlight: true, isPlayerRow: true),
+          ),
+          if (me != null) ...[
+            Divider(color: nb.divider, height: 14),
+            _buildLeaderboardRow(
+              me,
+              isSmallScreen,
+              highlight: true,
+              isPlayerRow: true,
+            ),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildLeaderboardRow(LeaderboardEntry e, bool isSmall, {bool highlight = false, bool isPlayerRow = false}) {
-    Widget rankWidget;
-
-    if (e.position == 1) {
-      rankWidget = const Text('🥇', style: TextStyle(fontSize: 16));
-    } else if (e.position == 2) {
-      rankWidget = const Text('🥈', style: TextStyle(fontSize: 16));
-    } else if (e.position == 3) {
-      rankWidget = const Text('🥉', style: TextStyle(fontSize: 16));
-    } else {
-      rankWidget = Text(
-        '#${e.position}',
-        style: TextStyle(
-          color: Colors.white70,
-          fontSize: isSmall ? 12 : 13,
-          fontWeight: FontWeight.bold,
-        ),
-      );
-    }
+  Widget _buildLeaderboardRow(
+    LeaderboardEntry e,
+    bool isSmall, {
+    bool highlight = false,
+    bool isPlayerRow = false,
+  }) {
+    final nb = context.nb;
+    final displayName = FormatUtils.formatPublicUsername(e.username);
+    final String rankLabel = switch (e.position) {
+      1 => '1°',
+      2 => '2°',
+      3 => '3°',
+      _ => '#${e.position}',
+    };
+    final Color rankColor = switch (e.position) {
+      1 => AppColors.accentGold,
+      2 => nb.surfaceAlt,
+      3 => AppColors.accentCoral,
+      _ => nb.surface,
+    };
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: EdgeInsets.symmetric(horizontal: isSmall ? 10 : 12, vertical: isSmall ? 6 : 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmall ? 10 : 12,
+        vertical: isSmall ? 7 : 9,
+      ),
       decoration: BoxDecoration(
-        color: highlight
-            ? const Color(0xFF6366F1).withValues(alpha: 0.2)
-            : const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(10),
+        color: highlight ? nb.pillPink : nb.background,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: highlight ? const Color(0xFF818CF8) : const Color(0xFF334155),
-          width: highlight ? 1.5 : 1.0,
+          color: highlight ? AppColors.accentPink : nb.border,
+          width: highlight ? 2 : 1.5,
         ),
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 28,
-            child: Center(child: rankWidget),
+          Container(
+            width: 30,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: rankColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: nb.border, width: 1.5),
+            ),
+            child: Text(
+              rankLabel,
+              style: TextStyle(
+                color: (e.position == 1 || e.position == 3)
+                    ? AppColors.onBrightInk
+                    : nb.ink,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           CosmeticAvatar(
             radius: isSmall ? 14 : 16,
             avatarUrl: e.avatar,
-            username: e.username,
+            username: displayName,
             activeAvatarId: e.activeAvatarId,
             activeFrameId: e.activeFrameId,
             isVip: e.isVip,
@@ -1133,31 +1069,23 @@ class _KahootGameScreenState extends State<KahootGameScreen>
               children: [
                 Flexible(
                   child: VipUsernameText(
-                    username: e.username,
+                    username: displayName,
                     isVip: e.isVip,
                     style: TextStyle(
-                      color: highlight ? Colors.white : Colors.white70,
+                      color: nb.ink,
                       fontSize: isSmall ? 12 : 13,
-                      fontWeight: highlight ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
                 ),
                 if (isPlayerRow) ...[
                   const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Text(
-                      'VOCÊ',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                  const NeoPill(
+                    label: 'VOCÊ',
+                    backgroundColor: AppColors.accentPink,
+                    textColor: Colors.white,
+                    fontSize: 9,
+                    padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   ),
                 ],
               ],
@@ -1167,9 +1095,10 @@ class _KahootGameScreenState extends State<KahootGameScreen>
           Text(
             '${e.score} pts',
             style: TextStyle(
-              color: const Color(0xFF10B981),
+              color: nb.ink,
               fontSize: isSmall ? 12 : 13,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

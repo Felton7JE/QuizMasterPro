@@ -1,11 +1,15 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
-import 'package:provider/provider.dart';
 import 'package:flutter/foundation.dart';
-import '../../providers/game/room_provider.dart';
-import '../../providers/core/auth_provider.dart';
-import '../../services/question_service.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../models/room_model.dart';
+import '../../providers/core/auth_provider.dart';
+import '../../providers/game/room_provider.dart';
+import '../../services/question_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../widgets/neo/neo_widgets.dart';
 
 class QuizCountdownScreen extends StatefulWidget {
   const QuizCountdownScreen({super.key});
@@ -22,63 +26,39 @@ class _QuizCountdownScreenState extends State<QuizCountdownScreen>
   String? _gameId;
   String? _playerCategory;
   Map<String, dynamic>? _prefetchedQuestion;
-  Timer? _timer; // NEW: hold reference to cancel on dispose
+  Timer? _timer;
   late AnimationController _scaleController;
   late AnimationController _fadeController;
-  late AnimationController _pulseController; // NEW
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
-  late Animation<double> _pulseAnimation; // NEW
 
   @override
   void initState() {
     super.initState();
-    
+
     _scaleController = AnimationController(
-      duration: const Duration(milliseconds: 800),
+      duration: const Duration(milliseconds: 600),
       vsync: this,
-    );
-    
+    )..forward();
+
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 260),
       vsync: this,
     );
 
-    _scaleAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _scaleController,
-      curve: Curves.elasticOut,
-    ));
+    _scaleAnimation = Tween<double>(begin: 0.72, end: 1.0).animate(
+      CurvedAnimation(parent: _scaleController, curve: Curves.easeOutBack),
+    );
 
-    _fadeAnimation = Tween<double>(
-      begin: 1.0,
-      end: 0.0,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeOut,
-    ));
+    _fadeAnimation = Tween<double>(begin: 1.0, end: 0.0).animate(
+      CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
+    );
 
-    _pulseController = AnimationController(
-      duration: const Duration(milliseconds: 1000),
-      vsync: this,
-    )..repeat(reverse: true);
-
-    _pulseAnimation = Tween<double>(
-      begin: 1.0,
-      end: 1.15,
-    ).animate(CurvedAnimation(
-      parent: _pulseController,
-      curve: Curves.easeInOutSine,
-    ));
-
-    // Try to align with startsAt if provided via route arguments
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+      final args =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       final startsAtIso = args != null ? args['startsAt'] as String? : null;
 
-      // gameId e playerCategory chegam DIRETAMENTE do evento WebSocket via argumentos de navegação
       _gameId = args?['gameId']?.toString();
       final argCategory = (args?['playerCategory'] as String?)?.trim();
 
@@ -89,35 +69,34 @@ class _QuizCountdownScreenState extends State<QuizCountdownScreen>
       if (argCategory != null && argCategory.isNotEmpty) {
         _playerCategory = argCategory;
       } else {
-        // Fallback: tentar obter do estado local da sala (para o host que veio via REST)
         final player = roomProv.currentRoom?.players.firstWhere(
           (p) => p.userId == userId,
-          orElse: () => PlayerInRoom(userId: '', username: '', fullName: '', isReady: false, isHost: false),
+          orElse: () => PlayerInRoom(
+            userId: '',
+            username: '',
+            fullName: '',
+            isReady: false,
+            isHost: false,
+          ),
         );
         if (player != null && player.userId.isNotEmpty) {
           _playerCategory = player.assignedCategory;
         }
       }
 
-      if (kDebugMode) {
-        debugPrint('DEBUG QuizCountdown: gameId=$_gameId, category=$_playerCategory');
-      }
-
-      // Alinhar countdown com startsAt se disponível
       if (startsAtIso != null) {
         final startsAt = DateTime.tryParse(startsAtIso)?.toLocal();
         if (startsAt != null) {
           final diffSecs = startsAt.difference(DateTime.now()).inSeconds;
           if (mounted) {
-            setState(() {
-              _countdown = diffSecs.clamp(0, 10);
-            });
+            setState(() => _countdown = diffSecs.clamp(0, 10));
           }
         }
       }
 
-      // Prefetch da pergunta (opcional, melhora performance)
-      if (_gameId != null && _gameId!.isNotEmpty && !_gameId!.startsWith('fallback')) {
+      if (_gameId != null &&
+          _gameId!.isNotEmpty &&
+          !_gameId!.startsWith('fallback')) {
         final userIdStr = auth.currentUser?.id;
         if (userIdStr != null && userIdStr.isNotEmpty) {
           _prefetchQuestions(_gameId!, _playerCategory ?? '');
@@ -129,7 +108,6 @@ class _QuizCountdownScreenState extends State<QuizCountdownScreen>
   }
 
   Future<void> _prefetchQuestions(String gameId, String playerCategory) async {
-    // Tenta buscar a pergunta atual para o jogador e guardar em memória para navegação rápida
     setState(() {
       _prefetching = true;
       _prefetchError = null;
@@ -137,7 +115,8 @@ class _QuizCountdownScreenState extends State<QuizCountdownScreen>
 
     try {
       final auth = Provider.of<AuthProvider>(context, listen: false);
-      final questionService = Provider.of<QuestionService>(context, listen: false);
+      final questionService =
+          Provider.of<QuestionService>(context, listen: false);
       final userIdStr = auth.currentUser?.id;
       if (userIdStr == null || userIdStr.isEmpty) {
         throw Exception('Usuário não autenticado');
@@ -146,29 +125,25 @@ class _QuizCountdownScreenState extends State<QuizCountdownScreen>
       final userId = int.tryParse(userIdStr);
       final gid = int.tryParse(gameId);
       if (userId == null || gid == null) {
-        // IDs inválidos (p.ex. fallback strings) -> não tentar prefetch
-        throw Exception('IDs inválidos para prefetch (gameId or userId não são numéricos)');
+        throw Exception('IDs inválidos para prefetch');
       }
 
       final resp = await questionService.getCurrentQuestionForPlayer(gid, userId);
-      setState(() {
-        _prefetchedQuestion = Map<String, dynamic>.from(resp);
-      });
-      if (kDebugMode) {
-        debugPrint('DEBUG QuizCountdown: Pergunta prefetched armazenada: $_prefetchedQuestion');
+      if (mounted) {
+        setState(() {
+          _prefetchedQuestion = Map<String, dynamic>.from(resp);
+        });
       }
     } catch (e, st) {
       if (kDebugMode) {
-        debugPrint('DEBUG QuizCountdown: Falha no prefetch: $e\n$st');
+        debugPrint('QuizCountdown prefetch error: $e\n$st');
       }
-      setState(() {
-        _prefetchError = e.toString();
-      });
+      if (mounted) {
+        setState(() => _prefetchError = e.toString());
+      }
     } finally {
       if (mounted) {
-        setState(() {
-          _prefetching = false;
-        });
+        setState(() => _prefetching = false);
       }
     }
   }
@@ -183,31 +158,24 @@ class _QuizCountdownScreenState extends State<QuizCountdownScreen>
       if (_countdown > 0) {
         _scaleController.reset();
         _scaleController.forward();
-        
-        setState(() {
-          _countdown--;
-        });
+        setState(() => _countdown--);
       } else {
         timer.cancel();
         _fadeController.forward().then((_) {
           if (!mounted) return;
-          final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+          final args = ModalRoute.of(context)?.settings.arguments
+                  as Map<String, dynamic>? ??
+              {};
           final gameMode = args['gameMode']?.toString() ?? '';
 
-          String targetRoute;
-          if (gameMode == 'KAHOOT') {
-            targetRoute = '/kahoot-game';
-          } else if (gameMode == 'SURVIVAL') {
-            targetRoute = '/survival-game';
-          } else if (gameMode == 'TIME_ATTACK') {
-            targetRoute = '/time-attack-game';
-          } else if (gameMode == 'SOLO_MAP') {
-            targetRoute = '/solo-game';
-          } else if (gameMode == 'BOSS_BATTLE') {
-            targetRoute = '/boss-battle';
-          } else {
-            targetRoute = '/quiz-game';
-          }
+          final targetRoute = switch (gameMode) {
+            'KAHOOT' => '/kahoot-game',
+            'SURVIVAL' => '/survival-game',
+            'TIME_ATTACK' => '/time-attack-game',
+            'SOLO_MAP' => '/solo-game',
+            'BOSS_BATTLE' => '/boss-battle',
+            _ => '/quiz-game',
+          };
 
           Navigator.pushReplacementNamed(
             context,
@@ -225,340 +193,146 @@ class _QuizCountdownScreenState extends State<QuizCountdownScreen>
     });
   }
 
-
-
   @override
   void dispose() {
     _timer?.cancel();
     _scaleController.dispose();
     _fadeController.dispose();
-    _pulseController.dispose();
     super.dispose();
   }
 
-  IconData _getIconForMode(String mode) {
-    switch (mode) {
-      case 'SOLO_MAP':
-        return Icons.explore_rounded;
-      case 'BOSS_BATTLE':
-        return Icons.local_fire_department_rounded;
-      case 'DUEL':
-        return Icons.flash_on_rounded;
-      case 'TIME_ATTACK':
-        return Icons.timer_rounded;
-      case 'TEAM':
-      case 'KAHOOT':
-        return Icons.groups_rounded;
-      case 'SURVIVAL':
-        return Icons.favorite_rounded;
+  Color _getCountdownColor(int count) {
+    switch (count) {
+      case 3:
+        return AppColors.accentMint;
+      case 2:
+        return AppColors.accentGold;
+      case 1:
+        return AppColors.accentPink;
       default:
-        return Icons.quiz_rounded;
+        return AppColors.accentSky;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-    final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ?? {};
+    final nb = context.nb;
+    final args =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>? ??
+            {};
     final gameModeArg = args['gameMode']?.toString() ?? '';
+    final room = Provider.of<RoomProvider>(context, listen: false).currentRoom;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+    final (timeLabel, qLabel, modeLabel) = switch (gameModeArg) {
+      'SURVIVAL' => ('Infinito', 'Infinitas', 'Sobrevivência'),
+      'TIME_ATTACK' => ('45s Iniciais', 'Infinitas', 'Contra o Tempo'),
+      'SOLO_MAP' => ('15s / quest.', 'Aventura', 'Jornada Solo'),
+      'BOSS_BATTLE' => ('15s / quest.', 'Chefe', 'Boss Battle'),
+      _ => (
+          '${room?.questionTime ?? 15}s',
+          '${room?.questionCount ?? 10} Qs',
+          room != null ? FormatUtils.formatGameMode(room.gameMode) : 'Partida',
+        ),
+    };
+
+    final countColor = _getCountdownColor(_countdown);
+
+    return NeoScaffold(
       body: FadeTransition(
         opacity: _fadeAnimation,
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0xFF0F172A),
-                Color(0xFF1E293B),
-              ],
-            ),
-          ),
+        child: SafeArea(
           child: Center(
-            child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                // Ícone do quiz
-                AnimatedBuilder(
-                  animation: _pulseAnimation,
-                  builder: (context, child) {
-                    return Transform.scale(
-                      scale: _pulseAnimation.value,
-                      child: Container(
-                        padding: EdgeInsets.all(isSmallScreen ? 24 : 32),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF6366F1).withValues(alpha: 0.3 * _pulseAnimation.value),
-                              blurRadius: 20 * _pulseAnimation.value,
-                              spreadRadius: 5 * _pulseAnimation.value,
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          _getIconForMode(gameModeArg),
-                          size: isSmallScreen ? 64 : 80,
-                          color: const Color(0xFF6366F1),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                
-                SizedBox(height: isSmallScreen ? 32 : 48),
-                
-                // Texto "Prepare-se"
-                Text(
-                  'Prepare-se!',
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 28 : 36,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                
-                SizedBox(height: isSmallScreen ? 16 : 24),
-                
-                // Texto "O quiz começará em"
-                Text(
-                  'O quiz começará em',
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 16 : 20,
-                    color: Colors.grey[300],
-                  ),
-                ),
-                
-                SizedBox(height: isSmallScreen ? 32 : 48),
-                
-                // Contador animado + estado de prefetch
-                if (_countdown > 0)
-                  ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: Container(
-                      width: isSmallScreen ? 120 : 150,
-                      height: isSmallScreen ? 120 : 150,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _getCountdownColor(_countdown),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _getCountdownColor(_countdown).withValues(alpha: 0.5),
-                            blurRadius: 30,
-                            spreadRadius: 10,
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Text(
-                          _countdown.toString(),
-                          style: TextStyle(
-                            fontSize: isSmallScreen ? 48 : 64,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
+                  if (_playerCategory != null && _playerCategory!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 18),
+                      child: NeoPill(
+                        label: FormatUtils.formatCategory(_playerCategory!),
+                        backgroundColor: nb.pillPink,
+                        fontSize: 13,
                       ),
                     ),
-                  )
-                else
-                  // "Começando!" quando countdown for 0
                   ScaleTransition(
                     scale: _scaleAnimation,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isSmallScreen ? 24 : 32,
-                        vertical: isSmallScreen ? 16 : 20,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF10B981),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.5),
-                            blurRadius: 20,
-                            spreadRadius: 5,
-                          ),
-                        ],
+                    child: NeoCard(
+                      backgroundColor:
+                          _countdown > 0 ? countColor : AppColors.accentMint,
+                      borderColor: AppColors.onBrightInk,
+                      borderRadius: 32,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 38,
+                        vertical: 28,
                       ),
                       child: Text(
-                        'Começando!',
+                        _countdown > 0 ? '$_countdown' : 'VALENDO!',
                         style: TextStyle(
-                          fontSize: isSmallScreen ? 24 : 32,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          fontSize: _countdown > 0 ? 66 : 28,
+                          fontWeight: FontWeight.w900,
+                          color: _countdown == 1
+                              ? Colors.white
+                              : AppColors.onBrightInk,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
                   ),
-                
-                SizedBox(height: isSmallScreen ? 48 : 64),
-                if (_prefetching)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6366F1))),
-                        SizedBox(width: 8),
-                        Text('Carregando perguntas...', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                      ],
-                    ),
-                  )
-                else if (_prefetchError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      'Falha ao pré-carregar perguntas: $_prefetchError',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 12),
-                    ),
-                  )
-                else if (_playerCategory != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      'Disciplina: $_playerCategory',
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  const SizedBox(height: 26),
+                  Text(
+                    'Prepare os dedos!',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      color: nb.ink,
                     ),
                   ),
-                
-                // Informações do quiz
-                Container(
-                  padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-                  margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 24 : 32),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B).withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFF334155),
-                      width: 1,
+                  const SizedBox(height: 6),
+                  Text(
+                    'Quanto mais rápido responder, maior o bônus.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: nb.mutedInk,
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      Builder(
-                        builder: (context) {
-                          if (gameModeArg == 'SURVIVAL') {
-                            return _buildInfoItem(Icons.timer_off, 'Tempo', 'Infinito', isSmallScreen);
-                          } else if (gameModeArg == 'TIME_ATTACK') {
-                            return _buildInfoItem(Icons.timer, 'Tempo', '45s Iniciais', isSmallScreen);
-                          }
-                          final room = Provider.of<RoomProvider>(context, listen: false).currentRoom;
-                          final questionTime = room?.questionTime ?? 15;
-                          return _buildInfoItem(
-                            Icons.timer,
-                            'Tempo',
-                            '${questionTime}s por pergunta',
-                            isSmallScreen,
-                          );
-                        },
+                  const SizedBox(height: 24),
+                  if (_prefetching)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: NeoPill(
+                        label: 'A carregar primeira pergunta...',
+                        backgroundColor: nb.surface,
                       ),
-                      Builder(
-                        builder: (context) {
-                          if (gameModeArg == 'SURVIVAL' || gameModeArg == 'TIME_ATTACK') {
-                            return _buildInfoItem(Icons.all_inclusive, 'Perguntas', 'Infinitas', isSmallScreen);
-                          }
-                          final room = Provider.of<RoomProvider>(context, listen: false).currentRoom;
-                          final qCount = room?.questionCount ?? 10;
-                          return _buildInfoItem(
-                            Icons.quiz,
-                            'Perguntas',
-                            '$qCount questões',
-                            isSmallScreen,
-                          );
-                        },
+                    )
+                  else if (_prefetchError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Conectando ao servidor...',
+                        style: TextStyle(
+                          color: nb.mutedInk,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      Builder(
-                        builder: (context) {
-                          if (gameModeArg == 'SURVIVAL') {
-                            return _buildInfoItem(Icons.favorite, 'Modo', 'Sobrevivência', isSmallScreen);
-                          } else if (gameModeArg == 'TIME_ATTACK') {
-                            return _buildInfoItem(Icons.speed, 'Modo', 'Contra o Tempo', isSmallScreen);
-                          }
-                          final room = Provider.of<RoomProvider>(context, listen: false).currentRoom;
-                          final mode = room?.gameMode;
-                          String label;
-                          switch (mode) {
-                            case GameMode.CLASSIC:
-                              label = 'Clássico';
-                              break;
-                            case GameMode.DUEL:
-                              label = 'Duelo';
-                              break;
-                            case GameMode.KAHOOT:
-                              label = 'Kahoot';
-                              break;
-                            case GameMode.TEAM:
-                            default:
-                              label = 'Equipe';
-                          }
-                          return _buildInfoItem(
-                            Icons.group,
-                            'Modo',
-                            label,
-                            isSmallScreen,
-                          );
-                        },
-                      ),
+                    ),
+                  NeoStatRow(
+                    items: [
+                      NeoStatItem(value: timeLabel, label: 'Tempo'),
+                      NeoStatItem(value: qLabel, label: 'Perguntas'),
+                      NeoStatItem(value: modeLabel, label: 'Modo'),
                     ],
                   ),
-                ),
                 ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Color _getCountdownColor(int count) {
-    switch (count) {
-      case 3:
-        return const Color(0xFF10B981); // Verde
-      case 2:
-        return const Color(0xFFF59E0B); // Amarelo
-      case 1:
-        return const Color(0xFFEF4444); // Vermelho
-      default:
-        return const Color(0xFF6366F1); // Azul padrão
-    }
-  }
-
-  Widget _buildInfoItem(IconData icon, String label, String value, bool isSmallScreen) {
-    return Column(
-      children: [
-        Icon(
-          icon,
-          color: const Color(0xFF6366F1),
-          size: isSmallScreen ? 20 : 24,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: isSmallScreen ? 10 : 12,
-            color: Colors.grey[400],
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: isSmallScreen ? 12 : 14,
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }

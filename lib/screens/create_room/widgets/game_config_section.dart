@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../widgets/core/responsive_chip.dart';
 import '../../../providers/game/category_provider.dart';
-import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../widgets/core/loading_logo.dart';
+import '../../../widgets/core/responsive_chip.dart';
+import '../../../widgets/neo/neo_card.dart';
+import '../../../widgets/neo/neo_icon_tile.dart';
+import '../../../widgets/neo/neo_segmented_control.dart';
 
 class GameConfigSection extends StatelessWidget {
   final String selectedMode;
@@ -55,635 +60,250 @@ class GameConfigSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-
+    final nb = context.nb;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Configurações do Jogo',
+          'Configurações da Partida',
           style: TextStyle(
-            fontSize: isSmallScreen ? 18 : 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+            color: nb.ink,
           ),
         ),
-        SizedBox(height: isSmallScreen ? 12 : 16),
-        
+        const SizedBox(height: 10),
         if (selectedMode == 'team') ...[
-          Text(
-            'Disciplinas para os Duelos',
-            style: TextStyle(
-              fontSize: isSmallScreen ? 14 : 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          SizedBox(height: isSmallScreen ? 6 : 8),
-          Container(
-            padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF334155)),
-            ),
+          NeoCard(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Selecione as disciplinas que serão utilizadas nos duelos (mínimo 2):',
+                  'Disciplinas para Duelos (mín. 2)',
                   style: TextStyle(
-                    fontSize: isSmallScreen ? 12 : 14,
-                    color: Colors.grey[300],
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: nb.ink,
                   ),
                 ),
-                const SizedBox(height: 12),
-                _buildTeamCategoriesWrap(context, isSmallScreen),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
+                _buildCategoryWrap(context, isTeam: true),
+                const SizedBox(height: 14),
                 Text(
-                  'Como atribuir as disciplinas aos jogadores:',
+                  'Formação das Equipas',
                   style: TextStyle(
-                    fontSize: isSmallScreen ? 12 : 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: nb.ink,
                   ),
                 ),
                 const SizedBox(height: 8),
-                _buildAssignmentTypeSelector(isSmallScreen),
+                _ChoiceOptionCard(
+                  icon: Icons.person_pin_rounded,
+                  color: AppColors.accentPink,
+                  title: 'Jogador Escolhe Equipa',
+                  subtitle: 'Cada jogador escolhe sua equipa ao entrar',
+                  selected: teamAssignmentType == 'CHOOSE',
+                  onTap: () => onTeamAssignmentTypeChanged('CHOOSE'),
+                ),
+                const SizedBox(height: 8),
+                _ChoiceOptionCard(
+                  icon: Icons.shuffle_rounded,
+                  color: AppColors.accentMint,
+                  title: 'Distribuição Automática',
+                  subtitle: 'Host equilibra as equipas antes de iniciar',
+                  selected: teamAssignmentType == 'RANDOM',
+                  onTap: () => onTeamAssignmentTypeChanged('RANDOM'),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Atribuição de Disciplinas',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: nb.ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _ChoiceOptionCard(
+                  icon: Icons.person_search_rounded,
+                  color: AppColors.accentSky,
+                  title: 'Jogador Escolhe Disciplina',
+                  subtitle: 'Respeitando os limites da equipa',
+                  selected: categoryAssignmentMode == 'MANUAL',
+                  onTap: () => onCategoryAssignmentModeChanged('MANUAL'),
+                ),
+                const SizedBox(height: 8),
+                _ChoiceOptionCard(
+                  icon: Icons.casino_rounded,
+                  color: AppColors.accentGold,
+                  title: 'Sorteio Automático',
+                  subtitle: 'Distribuição equilibrada pelo sistema',
+                  selected: categoryAssignmentMode == 'AUTO',
+                  onTap: () => onCategoryAssignmentModeChanged('AUTO'),
+                ),
               ],
             ),
           ),
-        ] else ...[
-          Text(
-            'Categorias',
-            style: TextStyle(
-              fontSize: isSmallScreen ? 14 : 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          SizedBox(height: isSmallScreen ? 6 : 8),
-          _buildSingleCategoryWrap(context, isSmallScreen),
-        ],
-        SizedBox(height: isSmallScreen ? 12 : 16),
-
-        if (selectedMode == 'team') ...[
-          Text(
-            'Configuração das Equipes',
-            style: TextStyle(
-              fontSize: isSmallScreen ? 14 : 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          SizedBox(height: isSmallScreen ? 6 : 8),
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  initialValue: maxPlayers ~/ 2,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                    labelText: 'Jogadores por Equipe',
-                    labelStyle: TextStyle(color: Colors.grey),
-                    helperText: 'Cada equipe terá este número de jogadores',
-                    helperStyle: TextStyle(color: Colors.grey),
-                    border: OutlineInputBorder(),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Color(0xFF334155)),
+          const SizedBox(height: 12),
+          NeoCard(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    initialValue: maxPlayers ~/ 2,
+                    dropdownColor: nb.surface,
+                    style:
+                        TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+                    decoration: const InputDecoration(
+                      labelText: 'Jogadores por Equipa',
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Color(0xFF6366F1)),
-                    ),
+                    items: [2, 3, 4]
+                        .map((v) => DropdownMenuItem(
+                              value: v,
+                              child: Text('$v jogadores'),
+                            ))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) onMaxPlayersChanged(val * 2);
+                    },
                   ),
-                  dropdownColor: const Color(0xFF1E293B),
-                  items: [2, 3, 4].map((int value) {
-                    return DropdownMenuItem<int>(
-                      value: value,
-                      child: Text('$value jogadores'),
-                    );
-                  }).toList(),
-                  onChanged: (int? newValue) {
-                    if (newValue != null) {
-                      onMaxPlayersChanged(newValue * 2);
-                    }
-                  },
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Container(
-                  padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF10B981)),
-                  ),
+                const SizedBox(width: 12),
+                NeoCard(
+                  backgroundColor: nb.pillGreen,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Column(
                     children: [
                       Text(
-                        'Total: $maxPlayers jogadores',
+                        '$maxPlayers Total',
                         style: TextStyle(
-                          fontSize: isSmallScreen ? 12 : 14,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF10B981),
+                          color: nb.ink,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
                         ),
                       ),
                       Text(
-                        '2 equipes de ${maxPlayers ~/ 2}',
+                        '2x${maxPlayers ~/ 2}',
                         style: TextStyle(
-                          fontSize: isSmallScreen ? 10 : 12,
-                          color: Colors.grey,
+                          color: nb.mutedInk,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          SizedBox(height: isSmallScreen ? 12 : 16),
-        ],
-
-        if (isSmallScreen) ...[
-          Column(
+        ] else
+          NeoCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Categoria',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: nb.ink,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildCategoryWrap(context, isTeam: false),
+              ],
+            ),
+          ),
+        const SizedBox(height: 12),
+        NeoCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Dificuldade',
                 style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: nb.ink,
                 ),
               ),
-              SizedBox(height: isSmallScreen ? 6 : 8),
-              Row(
-                children: [
-                  Expanded(child: ResponsiveChip(icon: Icons.sentiment_satisfied_alt, label: 'Fácil', isSelected: selectedDifficulty == 'easy', onTap: () => onDifficultyChanged('easy'))),
-                  const SizedBox(width: 8),
-                  Expanded(child: ResponsiveChip(icon: Icons.sentiment_neutral, label: 'Médio', isSelected: selectedDifficulty == 'medium', onTap: () => onDifficultyChanged('medium'))),
-                  const SizedBox(width: 8),
-                  Expanded(child: ResponsiveChip(icon: Icons.whatshot, label: 'Difícil', isSelected: selectedDifficulty == 'hard', onTap: () => onDifficultyChanged('hard'))),
+              const SizedBox(height: 8),
+              NeoSegmentedControl<String>(
+                selectedValue: selectedDifficulty,
+                onChanged: onDifficultyChanged,
+                items: const [
+                  NeoSegmentItem(value: 'easy', label: 'Fácil'),
+                  NeoSegmentItem(value: 'medium', label: 'Médio'),
+                  NeoSegmentItem(value: 'hard', label: 'Difícil'),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: questionTime,
+                      dropdownColor: nb.surface,
+                      style:
+                          TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+                      decoration: const InputDecoration(
+                        labelText: 'Tempo / Pergunta',
+                      ),
+                      items: [10, 15, 20, 30, 45, 60]
+                          .map((v) => DropdownMenuItem(
+                                value: v,
+                                child: Text('${v}s'),
+                              ))
+                          .toList(),
+                      onChanged: onQuestionTimeChanged,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: questionCount,
+                      dropdownColor: nb.surface,
+                      style:
+                          TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+                      decoration: const InputDecoration(
+                        labelText: 'Perguntas',
+                      ),
+                      items: [10, 15, 20, 25, 30]
+                          .map((v) => DropdownMenuItem(
+                                value: v,
+                                child: Text('$v Qs'),
+                              ))
+                          .toList(),
+                      onChanged: onQuestionCountChanged,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               DropdownButtonFormField<int>(
-                initialValue: questionTime,
-                style: const TextStyle(color: Colors.white),
+                initialValue: entryFee,
+                dropdownColor: nb.surface,
+                style: TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
                 decoration: const InputDecoration(
-                  labelText: 'Tempo por Pergunta (segundos)',
-                  labelStyle: TextStyle(color: Colors.grey),
-                  border: OutlineInputBorder(),
-                  enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF334155)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFF6366F1)),
-                  ),
+                  labelText: 'Taxa de Entrada (Moedas)',
                 ),
-                dropdownColor: const Color(0xFF1E293B),
-                items: [10, 15, 20, 30, 45, 60].map((int value) {
-                  return DropdownMenuItem<int>(
-                    value: value,
-                    child: Text('$value segundos'),
-                  );
-                }).toList(),
-                onChanged: onQuestionTimeChanged,
+                items: const [
+                  DropdownMenuItem(value: 0, child: Text('Grátis (0 moedas)')),
+                  DropdownMenuItem(value: 50, child: Text('50 moedas')),
+                  DropdownMenuItem(value: 100, child: Text('100 moedas')),
+                  DropdownMenuItem(value: 200, child: Text('200 moedas')),
+                  DropdownMenuItem(value: 500, child: Text('500 moedas')),
+                  DropdownMenuItem(value: 1000, child: Text('1000 moedas')),
+                ],
+                onChanged: onEntryFeeChanged,
               ),
             ],
-          ),
-        ] else ...[
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Dificuldade',
-                      style: TextStyle(
-                        fontSize: isSmallScreen ? 14 : 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    SizedBox(height: isSmallScreen ? 6 : 8),
-                    Row(
-                      children: [
-                        Expanded(child: ResponsiveChip(icon: Icons.sentiment_satisfied_alt, label: 'Fácil', isSelected: selectedDifficulty == 'easy', onTap: () => onDifficultyChanged('easy'))),
-                        const SizedBox(width: 8),
-                        Expanded(child: ResponsiveChip(icon: Icons.sentiment_neutral, label: 'Médio', isSelected: selectedDifficulty == 'medium', onTap: () => onDifficultyChanged('medium'))),
-                        const SizedBox(width: 8),
-                        Expanded(child: ResponsiveChip(icon: Icons.whatshot, label: 'Difícil', isSelected: selectedDifficulty == 'hard', onTap: () => onDifficultyChanged('hard'))),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  initialValue: questionTime,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                    labelText: 'Tempo por Pergunta (segundos)',
-                    labelStyle: TextStyle(color: Colors.grey),
-                    border: OutlineInputBorder(),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Color(0xFF334155)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Color(0xFF6366F1)),
-                    ),
-                  ),
-                  dropdownColor: const Color(0xFF1E293B),
-                  items: [10, 15, 20, 30, 45, 60].map((int value) {
-                    return DropdownMenuItem<int>(
-                      value: value,
-                      child: Text('$value segundos'),
-                    );
-                  }).toList(),
-                  onChanged: onQuestionTimeChanged,
-                ),
-              ),
-            ],
-          ),
-        ],
-        SizedBox(height: isSmallScreen ? 12 : 16),
-
-        if (isSmallScreen) ...[
-          DropdownButtonFormField<int>(
-            initialValue: questionCount,
-            style: const TextStyle(color: Colors.white),
-            decoration: const InputDecoration(
-              labelText: 'Número de Perguntas',
-              labelStyle: TextStyle(color: Colors.grey),
-              border: OutlineInputBorder(),
-              enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF334155)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF6366F1)),
-              ),
-            ),
-            dropdownColor: const Color(0xFF1E293B),
-            items: [10, 15, 20, 25, 30].map((int value) {
-              return DropdownMenuItem<int>(
-                value: value,
-                child: Text('$value perguntas'),
-              );
-            }).toList(),
-            onChanged: onQuestionCountChanged,
-          ),
-        ] else ...[
-          DropdownButtonFormField<int>(
-            initialValue: questionCount,
-            style: const TextStyle(color: Colors.white),
-            decoration: const InputDecoration(
-              labelText: 'Número de Perguntas',
-              labelStyle: TextStyle(color: Colors.grey),
-              border: OutlineInputBorder(),
-              enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF334155)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFF6366F1)),
-              ),
-            ),
-            dropdownColor: const Color(0xFF1E293B),
-            items: [10, 15, 20, 25, 30].map((int value) {
-              return DropdownMenuItem<int>(
-                value: value,
-                child: Text('$value perguntas'),
-              );
-            }).toList(),
-            onChanged: onQuestionCountChanged,
-          ),
-        ],
-
-        SizedBox(height: isSmallScreen ? 16 : 24),
-
-        // APOSTA (Taxa de Entrada)
-        Text(
-          'Taxa de Entrada (Moedas)',
-          style: TextStyle(
-            fontSize: isSmallScreen ? 14 : 16,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-        SizedBox(height: isSmallScreen ? 6 : 8),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: isSmallScreen ? 0 : 4),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF334155)),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<int>(
-              value: entryFee,
-              isExpanded: true,
-              dropdownColor: const Color(0xFF1E293B),
-              icon: const Icon(Icons.arrow_drop_down, color: Colors.white54),
-              style: const TextStyle(color: Colors.white, fontSize: 16),
-              items: const [
-                DropdownMenuItem(value: 0, child: Text('Grátis (0)')),
-                DropdownMenuItem(value: 50, child: Text('50 moedas')),
-                DropdownMenuItem(value: 100, child: Text('100 moedas')),
-                DropdownMenuItem(value: 200, child: Text('200 moedas')),
-                DropdownMenuItem(value: 500, child: Text('500 moedas')),
-                DropdownMenuItem(value: 1000, child: Text('1000 moedas')),
-              ],
-              onChanged: onEntryFeeChanged,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAssignmentTypeSelector(bool isSmallScreen) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Como formar as equipes:',
-          style: TextStyle(
-            fontSize: isSmallScreen ? 12 : 14,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 8),
-        GestureDetector(
-          onTap: () => onTeamAssignmentTypeChanged('CHOOSE'),
-          child: Container(
-            padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: teamAssignmentType == 'CHOOSE' 
-                ? const Color(0xFF6366F1).withValues(alpha: 0.2) 
-                : const Color(0xFF374151),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: teamAssignmentType == 'CHOOSE' 
-                  ? const Color(0xFF6366F1) 
-                  : const Color(0xFF4B5563),
-                width: 2,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.person_pin,
-                    color: Colors.white,
-                    size: isSmallScreen ? 20 : 24,
-                  ),
-                ),
-                SizedBox(width: isSmallScreen ? 12 : 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Jogador Escolhe Equipe',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 14 : 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Cada jogador escolhe sua equipe ao entrar na sala',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 11 : 13,
-                          color: Colors.grey[300],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (teamAssignmentType == 'CHOOSE')
-                  Icon(
-                    Icons.check_circle,
-                    color: const Color(0xFF6366F1),
-                    size: isSmallScreen ? 20 : 24,
-                  ),
-              ],
-            ),
-          ),
-        ),
-        GestureDetector(
-          onTap: () => onTeamAssignmentTypeChanged('RANDOM'),
-          child: Container(
-            padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              color: teamAssignmentType == 'RANDOM' 
-                ? const Color(0xFF10B981).withValues(alpha: 0.2) 
-                : const Color(0xFF374151),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: teamAssignmentType == 'RANDOM' 
-                  ? const Color(0xFF10B981) 
-                  : const Color(0xFF4B5563),
-                width: 2,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.shuffle,
-                    color: Colors.white,
-                    size: isSmallScreen ? 20 : 24,
-                  ),
-                ),
-                SizedBox(width: isSmallScreen ? 12 : 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Distribuição Automática',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 14 : 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Host distribui as equipes manualmente quando decidir',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 11 : 13,
-                          color: Colors.grey[300],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (teamAssignmentType == 'RANDOM')
-                  Icon(
-                    Icons.check_circle,
-                    color: const Color(0xFF10B981),
-                    size: isSmallScreen ? 20 : 24,
-                  ),
-              ],
-            ),
-          ),
-        ),
-        Text(
-          'Como atribuir as disciplinas:',
-          style: TextStyle(
-            fontSize: isSmallScreen ? 12 : 14,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 8),
-        GestureDetector(
-          onTap: () => onCategoryAssignmentModeChanged('MANUAL'),
-          child: Container(
-            padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: categoryAssignmentMode == 'MANUAL' 
-                ? const Color(0xFF8B5CF6).withValues(alpha: 0.2) 
-                : const Color(0xFF374151),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: categoryAssignmentMode == 'MANUAL' 
-                  ? const Color(0xFF8B5CF6) 
-                  : const Color(0xFF4B5563),
-                width: 2,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF8B5CF6),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.person_search,
-                    color: Colors.white,
-                    size: isSmallScreen ? 20 : 24,
-                  ),
-                ),
-                SizedBox(width: isSmallScreen ? 12 : 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Jogador Escolhe Disciplina',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 14 : 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Cada jogador escolhe sua disciplina (respeitando limites da equipe)',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 11 : 13,
-                          color: Colors.grey[300],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (categoryAssignmentMode == 'MANUAL')
-                  Icon(
-                    Icons.check_circle,
-                    color: const Color(0xFF8B5CF6),
-                    size: isSmallScreen ? 20 : 24,
-                  ),
-              ],
-            ),
-          ),
-        ),
-        GestureDetector(
-          onTap: () => onCategoryAssignmentModeChanged('AUTO'),
-          child: Container(
-            padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-            decoration: BoxDecoration(
-              color: categoryAssignmentMode == 'AUTO' 
-                ? const Color(0xFFF59E0B).withValues(alpha: 0.2) 
-                : const Color(0xFF374151),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: categoryAssignmentMode == 'AUTO' 
-                  ? const Color(0xFFF59E0B) 
-                  : const Color(0xFF4B5563),
-                width: 2,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.casino,
-                    color: Colors.white,
-                    size: isSmallScreen ? 20 : 24,
-                  ),
-                ),
-                SizedBox(width: isSmallScreen ? 12 : 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Sorteio Automático',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 14 : 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Sistema distribui as disciplinas automaticamente de forma equilibrada',
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 11 : 13,
-                          color: Colors.grey[300],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (categoryAssignmentMode == 'AUTO')
-                  Icon(
-                    Icons.check_circle,
-                    color: const Color(0xFFF59E0B),
-                    size: isSmallScreen ? 20 : 24,
-                  ),
-              ],
-            ),
           ),
         ),
       ],
@@ -692,84 +312,119 @@ class GameConfigSection extends StatelessWidget {
 
   IconData _getCategoryIcon(String name) {
     switch (name.toUpperCase()) {
-      case 'MATH': return Icons.calculate;
-      case 'PORTUGUESE': return Icons.language;
-      case 'HISTORY': return Icons.history_edu;
-      case 'GEOGRAPHY': return Icons.public;
-      case 'SCIENCE': return Icons.science;
-      case 'ENGLISH': return Icons.chat;
-      case 'MIXED': return Icons.category;
-      default: return Icons.category;
+      case 'MATH':
+        return Icons.calculate_rounded;
+      case 'PORTUGUESE':
+        return Icons.language_rounded;
+      case 'HISTORY':
+        return Icons.history_edu_rounded;
+      case 'GEOGRAPHY':
+        return Icons.public_rounded;
+      case 'SCIENCE':
+        return Icons.science_rounded;
+      case 'ENGLISH':
+        return Icons.chat_rounded;
+      case 'POP_CULTURE':
+        return Icons.movie_rounded;
+      default:
+        return Icons.category_rounded;
     }
   }
 
-  Widget _buildTeamCategoriesWrap(BuildContext context, bool isSmallScreen) {
+  Widget _buildCategoryWrap(BuildContext context, {required bool isTeam}) {
     final catProvider = Provider.of<CategoryProvider>(context);
     final categories = catProvider.categories;
 
     if (categories.isEmpty && catProvider.isLoading) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(8.0),
-          child: LoadingLogo(size: 60),
-        ),
-      );
+      return const Center(child: LoadingLogo(size: 48));
     }
 
-    final list = categories;
-
     return Wrap(
-      spacing: isSmallScreen ? 6 : 8,
-      runSpacing: isSmallScreen ? 6 : 8,
-      children: list.map((cat) {
+      spacing: 8,
+      runSpacing: 8,
+      children: categories.map((cat) {
         final keyName = cat.name.toLowerCase();
-        final isSelected = selectedTeamCategories.map((c) => c.toLowerCase()).contains(keyName);
+        final isSelected = isTeam
+            ? selectedTeamCategories
+                .map((c) => c.toLowerCase())
+                .contains(keyName)
+            : selectedCategory.toLowerCase() == keyName;
+
         return ResponsiveChip(
           icon: _getCategoryIcon(cat.name),
           label: cat.displayName,
           isSelected: isSelected,
-          showCheckmark: true,
-          onTap: () => onTeamCategoryToggled(keyName),
+          showCheckmark: isTeam,
+          onTap: () => isTeam
+              ? onTeamCategoryToggled(keyName)
+              : onCategoryChanged(keyName),
         );
       }).toList(),
     );
   }
+}
 
-  Widget _buildSingleCategoryWrap(BuildContext context, bool isSmallScreen) {
-    final catProvider = Provider.of<CategoryProvider>(context);
-    final categories = catProvider.categories;
+class _ChoiceOptionCard extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
 
-    final chips = <Widget>[];
+  const _ChoiceOptionCard({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
 
-    if (categories.isEmpty && catProvider.isLoading) {
-      chips.add(const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 12),
-        child: SizedBox(
-          width: 20,
-          height: 20,
-          child: LoadingLogo(size: 60),
-        ),
-      ));
-    } else {
-      final list = categories;
-
-      for (final cat in list) {
-        final keyName = cat.name.toLowerCase();
-        chips.add(
-          ResponsiveChip(
-            icon: _getCategoryIcon(cat.name),
-            label: cat.displayName,
-            isSelected: selectedCategory.toLowerCase() == keyName,
-            onTap: () => onCategoryChanged(keyName),
+  @override
+  Widget build(BuildContext context) {
+    final nb = context.nb;
+    return NeoCard(
+      onTap: onTap,
+      backgroundColor: selected ? nb.heroBg : nb.surfaceAlt,
+      borderColor: selected ? color : nb.border,
+      padding: const EdgeInsets.all(11),
+      child: Row(
+        children: [
+          NeoIconTile(
+            icon: icon,
+            backgroundColor: color,
+            size: 36,
+            iconSize: 18,
           ),
-        );
-      }
-    }
-
-    return Wrap(
-      spacing: isSmallScreen ? 6 : 8,
-      runSpacing: isSmallScreen ? 6 : 8,
-      children: chips,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: nb.ink,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: nb.mutedInk,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (selected)
+            const Icon(Icons.check_circle_rounded, color: AppColors.accentMint),
+        ],
+      ),
     );
   }
 }

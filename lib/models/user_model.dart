@@ -29,6 +29,13 @@ class UserModel {
   final bool isVip;
   final int dailyAiQuizCount;
   final DateTime? lastAiQuizTimestamp;
+  final int dailyEnergyAdPoints;
+  final int dailyEnergyAdLimit;
+  final int dailyAiAdQuizzesUsed;
+  final int dailyAiAdQuizzesLimit;
+  final int aiAdProgress;
+  final int aiAdRequired;
+  final int freeAiQuizTickets;
   final String? referralCode;
   final int referralCount;
 
@@ -63,6 +70,13 @@ class UserModel {
     this.isVip = false,
     this.dailyAiQuizCount = 0,
     this.lastAiQuizTimestamp,
+    this.dailyEnergyAdPoints = 0,
+    this.dailyEnergyAdLimit = 30,
+    this.dailyAiAdQuizzesUsed = 0,
+    this.dailyAiAdQuizzesLimit = 2,
+    this.aiAdProgress = 0,
+    this.aiAdRequired = 2,
+    this.freeAiQuizTickets = 0,
     this.referralCode,
     this.referralCount = 0,
   });
@@ -99,6 +113,13 @@ class UserModel {
       isVip: json['isVip'] ?? false,
       dailyAiQuizCount: json['dailyAiQuizCount'] ?? 0,
       lastAiQuizTimestamp: json['lastAiQuizTimestamp'] != null ? DateTime.tryParse(json['lastAiQuizTimestamp']) : null,
+      dailyEnergyAdPoints: json['dailyEnergyAdPoints'] ?? 0,
+      dailyEnergyAdLimit: json['dailyEnergyAdLimit'] ?? 30,
+      dailyAiAdQuizzesUsed: json['dailyAiAdQuizzesUsed'] ?? 0,
+      dailyAiAdQuizzesLimit: json['dailyAiAdQuizzesLimit'] ?? 2,
+      aiAdProgress: json['aiAdProgress'] ?? 0,
+      aiAdRequired: json['aiAdRequired'] ?? 2,
+      freeAiQuizTickets: json['freeAiQuizTickets'] ?? 0,
       referralCode: json['referralCode'],
       referralCount: json['referralCount'] ?? 0,
     );
@@ -136,6 +157,13 @@ class UserModel {
       'isVip': isVip,
       'dailyAiQuizCount': dailyAiQuizCount,
       'lastAiQuizTimestamp': lastAiQuizTimestamp?.toIso8601String(),
+      'dailyEnergyAdPoints': dailyEnergyAdPoints,
+      'dailyEnergyAdLimit': dailyEnergyAdLimit,
+      'dailyAiAdQuizzesUsed': dailyAiAdQuizzesUsed,
+      'dailyAiAdQuizzesLimit': dailyAiAdQuizzesLimit,
+      'aiAdProgress': aiAdProgress,
+      'aiAdRequired': aiAdRequired,
+      'freeAiQuizTickets': freeAiQuizTickets,
       'referralCode': referralCode,
       'referralCount': referralCount,
     };
@@ -172,6 +200,13 @@ class UserModel {
     bool? isVip,
     int? dailyAiQuizCount,
     DateTime? lastAiQuizTimestamp,
+    int? dailyEnergyAdPoints,
+    int? dailyEnergyAdLimit,
+    int? dailyAiAdQuizzesUsed,
+    int? dailyAiAdQuizzesLimit,
+    int? aiAdProgress,
+    int? aiAdRequired,
+    int? freeAiQuizTickets,
     String? referralCode,
     int? referralCount,
   }) {
@@ -206,6 +241,13 @@ class UserModel {
       isVip: isVip ?? this.isVip,
       dailyAiQuizCount: dailyAiQuizCount ?? this.dailyAiQuizCount,
       lastAiQuizTimestamp: lastAiQuizTimestamp ?? this.lastAiQuizTimestamp,
+      dailyEnergyAdPoints: dailyEnergyAdPoints ?? this.dailyEnergyAdPoints,
+      dailyEnergyAdLimit: dailyEnergyAdLimit ?? this.dailyEnergyAdLimit,
+      dailyAiAdQuizzesUsed: dailyAiAdQuizzesUsed ?? this.dailyAiAdQuizzesUsed,
+      dailyAiAdQuizzesLimit: dailyAiAdQuizzesLimit ?? this.dailyAiAdQuizzesLimit,
+      aiAdProgress: aiAdProgress ?? this.aiAdProgress,
+      aiAdRequired: aiAdRequired ?? this.aiAdRequired,
+      freeAiQuizTickets: freeAiQuizTickets ?? this.freeAiQuizTickets,
       referralCode: referralCode ?? this.referralCode,
       referralCount: referralCount ?? this.referralCount,
     );
@@ -240,6 +282,18 @@ class UserModel {
       activeAvatarId: type == 'AVATAR' ? null : activeAvatarId,
       activeFrameId: type == 'PROFILE_FRAME' ? null : activeFrameId,
       activeEmoteId: (type == 'EMOTE' || type == 'EMOJI') ? null : activeEmoteId,
+      isVip: isVip,
+      dailyAiQuizCount: dailyAiQuizCount,
+      lastAiQuizTimestamp: lastAiQuizTimestamp,
+      dailyEnergyAdPoints: dailyEnergyAdPoints,
+      dailyEnergyAdLimit: dailyEnergyAdLimit,
+      dailyAiAdQuizzesUsed: dailyAiAdQuizzesUsed,
+      dailyAiAdQuizzesLimit: dailyAiAdQuizzesLimit,
+      aiAdProgress: aiAdProgress,
+      aiAdRequired: aiAdRequired,
+      freeAiQuizTickets: freeAiQuizTickets,
+      referralCode: referralCode,
+      referralCount: referralCount,
     );
   }
 }

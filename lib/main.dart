@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:toastification/toastification.dart';
 import 'package:quizmaster_pro/screens/multiplayer/create_room_screen.dart';
 import './screens/auth/splash_screen.dart';
 import './screens/home/home_screen.dart';
@@ -31,6 +32,8 @@ import './services/store_service.dart';
 import './services/solo_service.dart';
 import './services/season_service.dart';
 import './services/study_quiz_service.dart';
+import './services/billing_service.dart';
+import './services/ad_service.dart';
 import './providers/core/auth_provider.dart';
 import './providers/game/room_provider.dart';
 import './providers/game/game_provider.dart';
@@ -39,6 +42,8 @@ import './providers/game/question_provider.dart';
 import './providers/study/study_quiz_provider.dart';
 import './providers/core/websocket_provider.dart';
 import './providers/core/network_provider.dart';
+import './providers/core/theme_provider.dart';
+import './theme/app_theme.dart';
 import './widgets/core/offline_banner_wrapper.dart';
 import './providers/economy/mission_provider.dart';
 import './providers/economy/store_provider.dart';
@@ -123,11 +128,25 @@ class MeuQuizApp extends StatelessWidget {
         ChangeNotifierProvider<AssetManagerService>(
           create: (_) => AssetManagerService()..initialize(),
         ),
+        ChangeNotifierProvider<AdService>(
+          create: (_) => AdService()..initialize(),
+        ),
         
         // Providers
         ChangeNotifierProxyProvider<AuthService, AuthProvider>(
           create: (context) => AuthProvider(context.read<AuthService>()),
           update: (_, authService, previous) => previous ?? AuthProvider(authService),
+        ),
+        ChangeNotifierProxyProvider2<ApiService, AuthProvider, BillingService>(
+          create: (context) => BillingService(
+            context.read<ApiService>(),
+            context.read<AuthProvider>(),
+          )..initialize(),
+          update: (_, apiService, authProvider, previous) {
+            final service = previous ?? BillingService(apiService, authProvider);
+            service.attachAuthProvider(authProvider);
+            return service;
+          },
         ),
         ChangeNotifierProxyProvider2<MissionService, AuthProvider, MissionProvider>(
           create: (context) => MissionProvider(
@@ -192,26 +211,23 @@ class MeuQuizApp extends StatelessWidget {
         ChangeNotifierProvider<NetworkProvider>(
           create: (_) => NetworkProvider(),
         ),
-      ],
-      child: MaterialApp(
-        title: 'Meu Quiz +',
-        debugShowCheckedModeBanner: false,
-        builder: (context, child) {
-          return OfflineBannerWrapper(
-            child: child ?? const SizedBox(),
-          );
-        },
-        theme: ThemeData(
-          primarySwatch: Colors.indigo,
-          primaryColor: const Color(0xFF6366F1),
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF6366F1),
-            brightness: Brightness.dark,
-          ),
-          useMaterial3: true,
-          scaffoldBackgroundColor: const Color(0xFF0F172A),
-          fontFamily: 'Inter',
+        ChangeNotifierProvider<ThemeProvider>(
+          create: (_) => ThemeProvider(),
         ),
+      ],
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, _) => ToastificationWrapper(
+          child: MaterialApp(
+            title: 'Meu Quiz +',
+          debugShowCheckedModeBanner: false,
+          builder: (context, child) {
+            return OfflineBannerWrapper(
+              child: child ?? const SizedBox(),
+            );
+          },
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: themeProvider.themeMode,
         initialRoute: '/',
         routes: {
           '/': (context) => const SplashScreen(),
@@ -259,6 +275,8 @@ class MeuQuizApp extends StatelessWidget {
           },
           '/onboarding': (context) => const OnboardingScreen(),
         },
+        ),
+      ),
       ),
     );
   }

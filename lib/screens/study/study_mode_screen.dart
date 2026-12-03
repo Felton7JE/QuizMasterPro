@@ -4,17 +4,23 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 import '../../models/study_quiz_model.dart';
 import '../../models/user_model.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../providers/study/study_quiz_provider.dart';
+import '../../services/ad_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/snackbar_utils.dart';
 import '../../widgets/economy/crystal_balance_chip.dart';
-import './study_flashcards_screen.dart';
-import './study_quiz_game_screen.dart';
-import './study_pdf_screen.dart';
+import '../../widgets/economy/energy_recharge_modal.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import '../economy/store_screen.dart';
+import './study_flashcards_screen.dart';
+import './study_pdf_screen.dart';
 import './study_plans_list_screen.dart';
-import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import './study_quiz_game_screen.dart';
 
 class StudyModeScreen extends StatefulWidget {
   const StudyModeScreen({super.key});
@@ -23,10 +29,8 @@ class StudyModeScreen extends StatefulWidget {
   State<StudyModeScreen> createState() => _StudyModeScreenState();
 }
 
-class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProviderStateMixin {
-  static const Color _emerald = Color(0xFF10B981);
-  static const Color _emeraldAccent = Color(0xFF34D399);
-
+class _StudyModeScreenState extends State<StudyModeScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   Timer? _cooldownTicker;
 
@@ -112,7 +116,6 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
     });
   }
 
-
   Future<void> _pickManualFile() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -135,74 +138,64 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
         });
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('📄 ${result.files.length} manuais adicionados!'),
-              backgroundColor: _emerald,
-            ),
+          AppSnackBar.showSuccess(
+            context,
+            '${result.files.length} manuais adicionados!',
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erro ao carregar PDF: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
+        AppSnackBar.showError(context, 'Erro ao carregar PDF: $e');
       }
     }
   }
 
   void _removeManual(int index) {
-    setState(() {
-      _myManuals.removeAt(index);
-    });
+    setState(() => _myManuals.removeAt(index));
   }
-
 
   Future<void> _handleGenerate() async {
     final auth = context.read<AuthProvider>();
     final study = context.read<StudyQuizProvider>();
 
-    if ((auth.currentUser?.crystals ?? 0) < StudyQuizProvider.generationCostCrystals &&
-        (auth.currentUser?.coins ?? 0) < 50) {
+    final user = auth.currentUser;
+    final hasFreeTicket = user != null &&
+        user.freeAiQuizTickets > 0 &&
+        user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
+
+    if (user != null &&
+        !user.isVip &&
+        !hasFreeTicket &&
+        user.crystals < StudyQuizProvider.generationCostCrystals) {
       _showNotEnoughCrystalsDialog();
       return;
     }
 
     final title = _titleController.text.trim();
     final topic = _topicController.text.trim();
-
-    CustomStudyQuiz? generatedQuiz;
-
-    // Modo Tema / Texto
     final content = _contentController.text.trim();
-    
+
     if (content.isEmpty && topic.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor digita um tema de estudo ou cola o texto da matéria.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-      return;
-    }
-    
-    if (content.length > 4000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor, cola um texto menor (máx. 4000 caracteres) para poupar os teus créditos.'),
-          backgroundColor: Colors.amber,
-          duration: Duration(seconds: 4),
-        ),
+      AppSnackBar.showWarning(
+        context,
+        'Por favor digita um tema de estudo ou cola o texto da matéria.',
       );
       return;
     }
 
-    generatedQuiz = await study.generateQuiz(
-      title: title.isEmpty ? (topic.isNotEmpty ? 'Quiz: $topic' : 'Quiz de Estudo') : title,
+    if (content.length > 4000) {
+      AppSnackBar.showWarning(
+        context,
+        'Por favor, cola um texto menor (máx. 4000 caracteres) para poupar os teus créditos.',
+      );
+      return;
+    }
+
+    final generatedQuiz = await study.generateQuiz(
+      title: title.isEmpty
+          ? (topic.isNotEmpty ? 'Quiz: $topic' : 'Quiz de Estudo')
+          : title,
       content: content.isNotEmpty ? content : 'Estudo focado no tema: $topic',
       questionCount: _selectedQuestionCount,
       difficulty: _selectedDifficulty,
@@ -211,32 +204,22 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
     );
 
     if (generatedQuiz != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: _emerald,
-          content: Text('🎉 Quiz "${generatedQuiz.title}" gerado com ${generatedQuiz.questionCount} perguntas!'),
-        ),
+      AppSnackBar.showSuccess(
+        context,
+        'Quiz "${generatedQuiz.title}" gerado com ${generatedQuiz.questionCount} perguntas!',
       );
-
       _tabController.animateTo(1);
     } else if (study.error != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(study.error!),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppSnackBar.showError(context, study.error!);
     }
   }
 
   Future<void> _handleImportShared() async {
     final code = _shareCodeController.text.trim();
     if (code.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Digita o código do quiz (ex: STUDY-12345).'),
-          backgroundColor: Colors.amberAccent,
-        ),
+      AppSnackBar.showWarning(
+        context,
+        'Digita o código do quiz (ex: STUDY-12345).',
       );
       return;
     }
@@ -246,77 +229,128 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
 
     if (quiz != null && mounted) {
       _shareCodeController.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: _emerald,
-          content: Text('✅ Quiz "${quiz.title}" importado com sucesso!'),
-        ),
+      AppSnackBar.showSuccess(
+        context,
+        'Quiz "${quiz.title}" importado com sucesso!',
       );
       _tabController.animateTo(1);
     } else if (study.error != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(study.error!),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      AppSnackBar.showError(context, study.error!);
     }
   }
 
-  void _showNotEnoughCrystalsDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Text('🔮 ', style: TextStyle(fontSize: 22)),
-            Text('Cristais Insuficientes', style: TextStyle(color: Colors.white, fontSize: 18)),
-          ],
-        ),
-        content: const Text(
-          'Para gerar quizzes inteligentes com a IA precisas de 5 Cristais Mágicos 🔮.\nPodes obter cristais ou assinar VIP na loja do jogo!',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Entendi', style: TextStyle(color: Colors.indigoAccent)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFA855F7)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen()));
-            },
-            child: const Text('Ir à Loja', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
+  Future<void> _watchAdForAiQuizTicket() async {
+    final auth = context.read<AuthProvider>();
+    final adService = context.read<AdService>();
+    final user = auth.currentUser;
+    if (user == null) return;
+
+    if (user.dailyAiAdQuizzesUsed + user.freeAiQuizTickets >=
+        user.dailyAiAdQuizzesLimit) {
+      AppSnackBar.showWarning(
+        context,
+        'Limite diário de ${user.dailyAiAdQuizzesLimit} quizzes IA por anúncio atingido hoje!',
+      );
+      return;
+    }
+
+    await adService.showRewardedAd(
+      onUserEarnedReward: () async {
+        final res = await auth.claimStudyAiAdReward();
+        if (!mounted) return;
+        final msg = res['message']?.toString() ?? 'Progresso atualizado!';
+        if (res['success'] == true) {
+          AppSnackBar.showSuccess(context, msg);
+        } else {
+          AppSnackBar.showError(context, msg);
+        }
+      },
+      onError: (msg) {
+        if (!mounted) return;
+        AppSnackBar.showError(context, msg);
+      },
     );
   }
 
-  void _showNotEnoughEnergyDialog() {
+  void _showNotEnoughCrystalsDialog() {
+    final nb = context.nb;
+    final user = context.read<AuthProvider>().currentUser;
+    final progress = user?.aiAdProgress ?? 0;
+    final requiredAds = user?.aiAdRequired ?? 2;
+    final canWatchMore = user != null &&
+        (user.dailyAiAdQuizzesUsed + user.freeAiQuizTickets) <
+            user.dailyAiAdQuizzesLimit;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        backgroundColor: nb.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: nb.border, width: 2.2),
+        ),
+        title: Row(
           children: [
-            Text('⚡ ', style: TextStyle(fontSize: 22)),
-            Text('Energia Insuficiente', style: TextStyle(color: Colors.white, fontSize: 18)),
+            const NeoIconTile(
+              icon: Icons.diamond_rounded,
+              backgroundColor: AppColors.accentSky,
+              iconColor: AppColors.onBrightInk,
+              size: 36,
+              iconSize: 19,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Cristais Insuficientes',
+                style: TextStyle(
+                  color: nb.ink,
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
           ],
         ),
-        content: const Text(
-          'Precisas de pelo menos 10 ⚡ de energia para jogar um quiz de estudo.\nAguarde a recarga natural de energia ou visite a loja!',
-          style: TextStyle(color: Colors.white70),
+        content: Text(
+          canWatchMore
+              ? 'Precisas de 5 Cristais para gerar com IA.\n\nTambém podes assistir $requiredAds anúncios premiados para ganhar 1 Quiz IA grátis (progresso salvo: $progress/$requiredAds • máx. 2/dia)!'
+              : 'Para gerar quizzes inteligentes com a IA precisas de 5 Cristais.\nPodes obter cristais ou assinar VIP na loja do jogo!',
+          style: TextStyle(
+            color: nb.mutedInk,
+            fontWeight: FontWeight.w600,
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Entendi', style: TextStyle(color: Colors.indigoAccent)),
+            child: Text(
+              'Fechar',
+              style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (canWatchMore)
+            NeoButton(
+              label: 'Ver Anúncio ($progress/$requiredAds)',
+              icon: Icons.play_circle_fill_rounded,
+              variant: NeoButtonVariant.mint,
+              height: 40,
+              fontSize: 12.5,
+              onPressed: () {
+                Navigator.pop(ctx);
+                _watchAdForAiQuizTicket();
+              },
+            ),
+          NeoButton(
+            label: 'Ir à Loja',
+            variant: NeoButtonVariant.primary,
+            height: 40,
+            fontSize: 12.5,
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const StoreScreen()));
+            },
           ),
         ],
       ),
@@ -329,11 +363,10 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
     final user = auth.currentUser;
 
     if (user != null && user.energy < 10) {
-      _showNotEnoughEnergyDialog();
+      EnergyRechargeModal.show(context);
       return;
     }
 
-    // Consome 10 de energia para iniciar a sessão de estudo
     await study.consumeEnergy(auth);
 
     if (mounted) {
@@ -346,7 +379,12 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
     }
   }
 
-  Widget _buildQuotaAndCooldownCard(UserModel? user, StudyQuizProvider study, AuthProvider auth) {
+  Widget _buildQuotaAndCooldownCard(
+    BuildContext context,
+    UserModel? user,
+    StudyQuizProvider study,
+  ) {
+    final nb = context.nb;
     final isVip = user?.isVip ?? false;
     final maxQuizzes = study.getMaxDailyQuizzes(user);
     final usedQuizzes = study.getDailyQuizzesUsed(user);
@@ -354,20 +392,15 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
     final cooldownText = study.getFormattedCooldown(user);
     final hasReachedLimit = study.hasReachedDailyLimit(user);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
+    return NeoCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isVip
-              ? const Color(0xFFFFD700).withValues(alpha: 0.5)
-              : isCooldown
-                  ? Colors.amber.withValues(alpha: 0.5)
-                  : Colors.indigo.withValues(alpha: 0.3),
-        ),
-      ),
+      backgroundColor: nb.surface,
+      borderColor: isVip
+          ? AppColors.accentGold
+          : isCooldown
+              ? AppColors.accentGold
+              : nb.border,
+      borderWidth: isVip ? 2.4 : 2,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -377,32 +410,26 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
               Expanded(
                 child: Row(
                   children: [
-                    Text(
-                      isVip ? '👑 VIP Ilimitado' : '⭐ Conta Padrão',
-                      style: TextStyle(
-                        color: isVip ? const Color(0xFFFFD700) : Colors.white70,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
+                    NeoPill(
+                      label: isVip ? 'VIP Ilimitado' : 'Conta Padrão',
+                      icon: isVip
+                          ? Icons.workspace_premium_rounded
+                          : Icons.star_rounded,
+                      backgroundColor:
+                          isVip ? AppColors.accentGold : nb.surfaceAlt,
+                      textColor: isVip ? AppColors.onBrightInk : nb.ink,
+                      iconColor: isVip ? AppColors.onBrightInk : nb.mutedInk,
                     ),
                     if (!isVip) ...[
                       const SizedBox(width: 8),
-                      Flexible(
-                        child: InkWell(
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen())),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFD700).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFFFFD700).withValues(alpha: 0.5)),
-                            ),
-                            child: const Text(
-                              'Ser VIP 👑',
-                              style: TextStyle(color: Color(0xFFFFD700), fontSize: 10, fontWeight: FontWeight.bold),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                      NeoPill(
+                        label: 'Ser VIP',
+                        backgroundColor: AppColors.accentGold,
+                        textColor: AppColors.onBrightInk,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const StoreScreen()),
                         ),
                       ),
                     ],
@@ -412,41 +439,60 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
               const SizedBox(width: 8),
               Text(
                 'Quizzes hoje: $usedQuizzes / $maxQuizzes',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: maxQuizzes > 0 ? (usedQuizzes / maxQuizzes).clamp(0.0, 1.0) : 0.0,
-              minHeight: 6,
-              backgroundColor: const Color(0xFF0F172A),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                hasReachedLimit ? Colors.redAccent : (isVip ? const Color(0xFFFFD700) : Colors.indigoAccent),
+          const SizedBox(height: 10),
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: nb.surfaceAlt,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: nb.border, width: 1.4),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: maxQuizzes > 0
+                    ? (usedQuizzes / maxQuizzes).clamp(0.0, 1.0)
+                    : 0.0,
+                minHeight: 10,
+                backgroundColor: Colors.transparent,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  hasReachedLimit
+                      ? AppColors.error
+                      : (isVip ? AppColors.accentGold : AppColors.accentPink),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 12),
-
-          // Status de Cooldown ou Limite
           if (hasReachedLimit)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+                color: AppColors.error.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.error, width: 1.5),
               ),
-              child: Row(
+              child: const Row(
                 children: [
-                  const Icon(Icons.block_rounded, color: Colors.redAccent, size: 18),
-                  const SizedBox(width: 8),
+                  Icon(Icons.block_rounded, color: AppColors.error, size: 18),
+                  SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Teto diário de segurança atingido ($maxQuizzes/$maxQuizzes). Volta amanhã às 00:00!',
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.w600),
+                      'Teto diário de segurança atingido. Volta amanhã às 00:00!',
+                      style: TextStyle(
+                        color: AppColors.error,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ],
@@ -456,22 +502,26 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                color: nb.pillGold,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.accentGold, width: 1.5),
               ),
               child: Row(
                 children: [
                   const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: LoadingLogo(size: 60),
+                    width: 18,
+                    height: 18,
+                    child: LoadingLogo(size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '⏳ Cooldown de segurança ativo: Próximo quiz em $cooldownText min.',
-                      style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                      'Cooldown de segurança ativo: próximo quiz em $cooldownText min.',
+                      style: TextStyle(
+                        color: nb.ink,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ],
@@ -480,11 +530,20 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
           else
             Row(
               children: [
-                const Icon(Icons.bolt_rounded, color: Color(0xFF10B981), size: 16),
+                const Icon(Icons.bolt_rounded,
+                    color: AppColors.accentMint, size: 17),
                 const SizedBox(width: 6),
-                Text(
-                  isVip ? 'Geração rápida disponível (0 🔮) • Cooldown: 3m' : 'Geração rápida disponível (5 🔮) • Cooldown: 6m',
-                  style: const TextStyle(color: Color(0xFF10B981), fontSize: 11, fontWeight: FontWeight.w600),
+                Flexible(
+                  child: Text(
+                    isVip
+                        ? 'Geração rápida disponível (0 cristais) • Cooldown: 3m'
+                        : 'Geração rápida disponível (5 cristais) • Cooldown: 6m',
+                    style: TextStyle(
+                      color: nb.mutedInk,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -495,45 +554,52 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final studyProvider = context.watch<StudyQuizProvider>();
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        title: const Row(
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        titleWidget: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.auto_awesome_rounded, color: Colors.indigoAccent, size: 22),
-            SizedBox(width: 8),
+            const NeoIconTile(
+              icon: Icons.auto_awesome_rounded,
+              backgroundColor: AppColors.accentPink,
+              iconColor: Colors.white,
+              size: 32,
+              iconSize: 18,
+            ),
+            const SizedBox(width: 8),
             Flexible(
               child: Text(
                 'Modo Estudo Inteligente',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                style: TextStyle(
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w900,
+                  color: nb.ink,
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: CrystalBalanceChip(),
-          ),
-        ],
+        actions: const [CrystalBalanceChip()],
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.indigoAccent,
+          indicatorColor: AppColors.accentPink,
           indicatorWeight: 3,
-          labelColor: Colors.indigoAccent,
-          unselectedLabelColor: Colors.grey.shade400,
+          labelColor: nb.ink,
+          unselectedLabelColor: nb.mutedInk,
+          labelStyle:
+              const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+          unselectedLabelStyle:
+              const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
           isScrollable: true,
           tabs: const [
             Tab(icon: Icon(Icons.psychology_rounded), text: 'Criar com IA'),
             Tab(icon: Icon(Icons.folder_special_rounded), text: 'Meus Quizzes'),
-            Tab(icon: Icon(Icons.calendar_month), text: 'Planos'),
-            Tab(icon: Icon(Icons.menu_book), text: 'Manuais'),
+            Tab(icon: Icon(Icons.calendar_month_rounded), text: 'Planos'),
+            Tab(icon: Icon(Icons.menu_book_rounded), text: 'Manuais'),
           ],
         ),
       ),
@@ -542,23 +608,20 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
           TabBarView(
             controller: _tabController,
             children: [
-              _buildCreateTab(),
-              _buildMyQuizzesTab(studyProvider),
+              _buildCreateTab(context),
+              _buildMyQuizzesTab(context, studyProvider),
               const StudyPlansListScreen(),
-              _buildMyManualsTab(),
+              _buildMyManualsTab(context),
             ],
           ),
-          if (studyProvider.isGenerating) _buildGeneratingOverlay(),
+          if (studyProvider.isGenerating) _buildGeneratingOverlay(context),
         ],
       ),
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // ABA 1: CRIAR COM IA (PDF OU TEMA/TEXTO)
-  // ─────────────────────────────────────────────────────────────────────────
-
-  Widget _buildCreateTab() {
+  Widget _buildCreateTab(BuildContext context) {
+    final nb = context.nb;
     final auth = context.watch<AuthProvider>();
     final study = context.watch<StudyQuizProvider>();
     final user = auth.currentUser;
@@ -566,44 +629,60 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
     final isCooldown = study.isCooldownActive(user);
     final hasReachedLimit = study.hasReachedDailyLimit(user);
 
+    final bool hasFreeTicket = user != null &&
+        user.freeAiQuizTickets > 0 &&
+        user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
+
+    final String generateLabel = hasReachedLimit
+        ? 'Teto Diário Atingido (Volta Amanhã)'
+        : isCooldown
+            ? 'Aguarde Cooldown (${study.getFormattedCooldown(user)})'
+            : isVip
+                ? 'Gerar Quiz com IA (Grátis VIP)'
+                : hasFreeTicket
+                    ? 'Gerar Quiz com IA (Grátis Ticket)'
+                    : 'Gerar Quiz com IA (5 Cristais)';
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Card de Quotas Diárias e Cooldown
-          _buildQuotaAndCooldownCard(user, study, auth),
-
-          const SizedBox(height: 16),
-
-          // Banner Explicativo
-          Container(
+          _buildQuotaAndCooldownCard(context, user, study),
+          const SizedBox(height: 14),
+          NeoCard(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1E1B4B), Color(0xFF312E81)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.indigo.withValues(alpha: 0.4)),
-            ),
-            child: const Row(
+            backgroundColor: nb.pillBlue,
+            child: Row(
               children: [
-                Icon(Icons.school_rounded, color: Colors.indigoAccent, size: 32),
-                SizedBox(width: 14),
+                const NeoIconTile(
+                  icon: Icons.school_rounded,
+                  backgroundColor: AppColors.accentSky,
+                  iconColor: AppColors.onBrightInk,
+                  size: 46,
+                  iconSize: 24,
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Aprende mais rápido com o Tutor IA',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14.5,
+                        ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
                         'Carrega um PDF ou escolhe um tema. A IA cria o teste, flashcards 3D e explicações didáticas.',
-                        style: TextStyle(color: Color(0xFFC7D2FE), fontSize: 12),
+                        style: TextStyle(
+                          color: nb.mutedInk,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -611,198 +690,202 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
               ],
             ),
           ),
-
-          const SizedBox(height: 20),
-
-          // Conteúdo de Entrada (Tema/Texto)
-          _buildTextTopicSection(),
-
-          const SizedBox(height: 20),
-
-          // Configurações do Quiz: Dificuldade e Quantidade
-          _buildQuizSettingsSection(),
-
-          const SizedBox(height: 24),
-
-          // Botão Gerar com IA com proteção de cooldown e limite
-          SizedBox(
-            width: double.infinity,
+          const SizedBox(height: 18),
+          _buildTextTopicSection(context),
+          const SizedBox(height: 18),
+          _buildQuizSettingsSection(context),
+          const SizedBox(height: 22),
+          NeoButton(
+            label: generateLabel,
+            icon: hasReachedLimit
+                ? Icons.block_rounded
+                : isCooldown
+                    ? Icons.timer_rounded
+                    : Icons.auto_awesome_rounded,
+            variant: hasReachedLimit
+                ? NeoButtonVariant.danger
+                : isCooldown
+                    ? NeoButtonVariant.gold
+                    : NeoButtonVariant.primary,
+            fullWidth: true,
             height: 54,
-            child: ElevatedButton.icon(
-              onPressed: (isCooldown || hasReachedLimit) ? _handleGenerate : _handleGenerate,
-              icon: Icon(
-                hasReachedLimit
-                    ? Icons.block_rounded
-                    : isCooldown
-                        ? Icons.timer_rounded
-                        : Icons.auto_awesome_rounded,
-                color: Colors.white,
-              ),
-              label: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  hasReachedLimit
-                      ? 'Teto Diário Atingido (Volta Amanhã)'
-                      : isCooldown
-                          ? 'Aguarde Cooldown (${study.getFormattedCooldown(user)})'
-                          : isVip
-                              ? 'Gerar Quiz com IA (Grátis 👑)'
-                              : 'Gerar Quiz com IA (5 🔮)',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: hasReachedLimit
-                    ? Colors.red.shade800
-                    : isCooldown
-                        ? Colors.amber.shade800
-                        : const Color(0xFF4F46E5),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                elevation: 4,
-              ),
-            ),
+            onPressed: _handleGenerate,
           ),
-          const SizedBox(height: 30),
+          if (!isVip && user != null) ...[
+            const SizedBox(height: 12),
+            NeoButton(
+              label: user.freeAiQuizTickets > 0
+                  ? 'Tens ${user.freeAiQuizTickets} Quiz IA Grátis pronto! (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})'
+                  : (user.dailyAiAdQuizzesUsed >= user.dailyAiAdQuizzesLimit)
+                      ? 'Limite diário por anúncios atingido (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})'
+                      : 'Ver Anúncio (${user.aiAdProgress}/${user.aiAdRequired}) → Quiz Grátis (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})',
+              icon: Icons.play_circle_fill_rounded,
+              variant: NeoButtonVariant.mint,
+              fullWidth: true,
+              height: 46,
+              fontSize: 12.5,
+              onPressed: (user.dailyAiAdQuizzesUsed + user.freeAiQuizTickets >=
+                      user.dailyAiAdQuizzesLimit)
+                  ? null
+                  : _watchAdForAiQuizTicket,
+            ),
+          ],
+          const SizedBox(height: 28),
         ],
       ),
     );
   }
 
-
-
-  Widget _buildTextTopicSection() {
+  Widget _buildTextTopicSection(BuildContext context) {
+    final nb = context.nb;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Modelos Prontos de Estudo (1 Clique)',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+          style: TextStyle(
+            color: nb.ink,
+            fontWeight: FontWeight.w900,
+            fontSize: 14,
+          ),
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 38,
+          height: 40,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: studyPresets.length,
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (context, index) {
               final p = studyPresets[index];
-              return ActionChip(
-                backgroundColor: const Color(0xFF1E293B),
-                side: BorderSide(color: Colors.indigo.withValues(alpha: 0.3)),
-                label: Text(p['name']!, style: const TextStyle(color: Colors.white, fontSize: 12)),
-                onPressed: () => _applyPreset(p),
+              return NeoPill(
+                label: p['name']!,
+                backgroundColor: nb.surface,
+                textColor: nb.ink,
+                onTap: () => _applyPreset(p),
               );
             },
           ),
         ),
-        const SizedBox(height: 16),
-        TextField(
+        const SizedBox(height: 14),
+        NeoInputField(
           controller: _topicController,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            labelText: 'Tema ou Matéria',
-            labelStyle: TextStyle(color: Colors.grey.shade400),
-            hintText: 'Ex: Fisiologia Humana, Mitologia Grega...',
-            hintStyle: TextStyle(color: Colors.grey.shade600),
-            filled: true,
-            fillColor: const Color(0xFF1E293B),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-          ),
+          labelText: 'Tema ou Matéria',
+          hintText: 'Ex: Fisiologia Humana, Mitologia Grega...',
+          prefixIcon: Icons.topic_rounded,
         ),
         const SizedBox(height: 12),
-        TextField(
+        NeoInputField(
           controller: _contentController,
           maxLines: 4,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            labelText: 'Texto / Anotações (Opcional)',
-            labelStyle: TextStyle(color: Colors.grey.shade400),
-            hintText: 'Cole apontamentos de aula ou resumos para a IA focar neles...',
-            hintStyle: TextStyle(color: Colors.grey.shade600),
-            filled: true,
-            fillColor: const Color(0xFF1E293B),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-          ),
+          labelText: 'Texto / Anotações (Opcional)',
+          hintText:
+              'Cole apontamentos de aula ou resumos para a IA focar neles...',
         ),
       ],
     );
   }
 
-  Widget _buildQuizSettingsSection() {
-    return Container(
+  Widget _buildQuizSettingsSection(BuildContext context) {
+    final nb = context.nb;
+    return NeoCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-      ),
+      backgroundColor: nb.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Número de Questões',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-              ),
               Text(
-                '15-30 Qs recomendadas 🎯',
-                style: TextStyle(color: Colors.indigoAccent.shade100, fontSize: 11, fontWeight: FontWeight.w500),
+                'Número de Questões',
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13.5,
+                ),
+              ),
+              NeoPill(
+                label: '15-30 Qs recomendadas',
+                backgroundColor: nb.pillGold,
+                textColor: nb.ink,
+                fontSize: 10.5,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [10, 15, 20, 25, 30].map((count) {
               final isSel = _selectedQuestionCount == count;
-              final isRec = count == 15 || count == 20 || count == 30;
-              return ChoiceChip(
-                label: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isSel ? Colors.white : Colors.grey.shade400,
-                    fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+              return GestureDetector(
+                onTap: () => setState(() => _selectedQuestionCount = count),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isSel ? AppColors.accentPink : nb.surfaceAlt,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: nb.border,
+                      width: isSel ? 2 : 1.5,
+                    ),
+                    boxShadow: isSel ? nb.pillShadow() : null,
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isSel ? Colors.white : nb.ink,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-                selected: isSel,
-                selectedColor: const Color(0xFF4F46E5),
-                backgroundColor: const Color(0xFF0F172A),
-                side: BorderSide(
-                  color: isSel
-                      ? Colors.indigoAccent
-                      : isRec
-                          ? Colors.indigo.withValues(alpha: 0.4)
-                          : Colors.grey.withValues(alpha: 0.2),
-                ),
-                onSelected: (_) => setState(() => _selectedQuestionCount = count),
               );
             }).toList(),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Nível de Dificuldade',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+            style: TextStyle(
+              color: nb.ink,
+              fontWeight: FontWeight.w900,
+              fontSize: 13.5,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: ['FÁCIL', 'MÉDIO', 'DIFÍCIL', 'CONCURSO'].map((diff) {
               final isSel = _selectedDifficulty == diff;
-              return ChoiceChip(
-                label: Text(diff, style: const TextStyle(fontSize: 11)),
-                selected: isSel,
-                selectedColor: Colors.indigoAccent,
-                backgroundColor: const Color(0xFF0F172A),
-                labelStyle: TextStyle(
-                  color: isSel ? Colors.white : Colors.grey.shade400,
-                  fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+              return GestureDetector(
+                onTap: () => setState(() => _selectedDifficulty = diff),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isSel ? AppColors.accentSky : nb.surfaceAlt,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: nb.border,
+                      width: isSel ? 2 : 1.5,
+                    ),
+                    boxShadow: isSel ? nb.pillShadow() : null,
+                  ),
+                  child: Text(
+                    diff,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isSel ? AppColors.onBrightInk : nb.ink,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
-                onSelected: (_) => setState(() => _selectedDifficulty = diff),
               );
             }).toList(),
           ),
@@ -811,11 +894,11 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // ABA 2: MEUS QUIZZES & FLASHCARDS
-  // ─────────────────────────────────────────────────────────────────────────
-
-  Widget _buildMyQuizzesTab(StudyQuizProvider provider) {
+  Widget _buildMyQuizzesTab(
+    BuildContext context,
+    StudyQuizProvider provider,
+  ) {
+    final nb = context.nb;
     if (provider.isLoading) {
       return const Center(child: LoadingLogo(size: 60));
     }
@@ -824,23 +907,38 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _buildImportSection(),
-          Padding(
-            padding: const EdgeInsets.all(32),
+          _buildImportSection(context),
+          NeoCard(
+            padding: const EdgeInsets.all(28),
+            backgroundColor: nb.surface,
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.school_outlined, size: 64, color: Colors.grey),
-                const SizedBox(height: 16),
-                const Text(
-                  'Nenhum quiz de estudo gerado',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                NeoIconTile(
+                  icon: Icons.school_outlined,
+                  backgroundColor: nb.surfaceAlt,
+                  iconColor: nb.mutedInk,
+                  size: 60,
+                  iconSize: 30,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
+                Text(
+                  'Nenhum quiz de estudo gerado',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 6),
                 Text(
                   'Cria o teu primeiro quiz com IA na aba "Criar com IA" usando PDF ou qualquer matéria!',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                  style: TextStyle(
+                    color: nb.mutedInk,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -854,212 +952,216 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
       itemCount: provider.quizzes.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
-          return _buildImportSection();
+          return _buildImportSection(context);
         }
 
         final quiz = provider.quizzes[index - 1];
         final isPdf = quiz.sourceType == 'PDF';
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.indigo.withValues(alpha: 0.2)),
-          ),
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: isPdf ? Colors.red.withValues(alpha: 0.15) : Colors.indigo.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: NeoCard(
+            padding: const EdgeInsets.all(16),
+            backgroundColor: nb.surface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    NeoIconTile(
+                      icon: isPdf
+                          ? Icons.picture_as_pdf_rounded
+                          : Icons.auto_awesome_rounded,
+                      backgroundColor:
+                          isPdf ? AppColors.accentCoral : AppColors.accentPink,
+                      iconColor: isPdf ? AppColors.onBrightInk : Colors.white,
+                      size: 46,
+                      iconSize: 22,
                     ),
-                    child: Icon(
-                      isPdf ? Icons.picture_as_pdf_rounded : Icons.auto_awesome_rounded,
-                      color: isPdf ? Colors.redAccent : Colors.indigoAccent,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          quiz.title,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${quiz.questionCount} Questões • ${quiz.flashcards.length} Flashcards',
-                          style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (quiz.shareCode != null)
-                    IconButton(
-                      tooltip: 'Partilhar Quiz de Estudo',
-                      icon: const Icon(Icons.share_rounded, color: Colors.amberAccent, size: 20),
-                      onPressed: () => _showShareModal(context, quiz),
-                    ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.grey, size: 20),
-                    onPressed: () => provider.deleteQuiz(quiz.id),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  // Botão Flashcards 3D
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => StudyFlashcardsScreen(quiz: quiz),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            quiz.title,
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.style_rounded, size: 16, color: Colors.indigoAccent),
-                      label: const Text('Flashcards', style: TextStyle(color: Colors.indigoAccent, fontSize: 13)),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.indigoAccent),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${quiz.questionCount} Questões • ${quiz.flashcards.length} Flashcards',
+                            style: TextStyle(
+                              color: nb.mutedInk,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  // Botão Jogar Quiz
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _playQuiz(quiz),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 18, color: Colors.white),
-                      label: const Text('Jogar Quiz', style: TextStyle(color: Colors.white, fontSize: 13)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                    if (quiz.shareCode != null) ...[
+                      NeoIconTile(
+                        icon: Icons.share_rounded,
+                        backgroundColor: AppColors.accentGold,
+                        iconColor: AppColors.onBrightInk,
+                        size: 36,
+                        iconSize: 18,
+                        onTap: () => _showShareModal(context, quiz),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    NeoIconTile(
+                      icon: Icons.delete_outline_rounded,
+                      backgroundColor: nb.surfaceAlt,
+                      iconColor: AppColors.error,
+                      size: 36,
+                      iconSize: 18,
+                      onTap: () => provider.deleteQuiz(quiz.id),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: NeoButton(
+                        label: 'Flashcards',
+                        icon: Icons.style_rounded,
+                        variant: NeoButtonVariant.surface,
+                        fullWidth: true,
+                        height: 42,
+                        fontSize: 12.5,
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StudyFlashcardsScreen(quiz: quiz),
+                            ),
+                          );
+                        },
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: NeoButton(
+                        label: 'Jogar Quiz',
+                        icon: Icons.play_arrow_rounded,
+                        variant: NeoButtonVariant.primary,
+                        fullWidth: true,
+                        height: 42,
+                        fontSize: 12.5,
+                        onPressed: () => _playQuiz(quiz),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // ABA 3: IMPORTAR CÓDIGO (STUDY-XXXXX)
-  // ─────────────────────────────────────────────────────────────────────────
-
-  Widget _buildImportSection() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.indigo.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.qr_code_rounded, color: Colors.indigoAccent, size: 24),
-              const SizedBox(width: 8),
-              const Text(
-                'Importar Quiz de Colega',
-                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: TextField(
+  Widget _buildImportSection(BuildContext context) {
+    final nb = context.nb;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: NeoCard(
+        padding: const EdgeInsets.all(16),
+        backgroundColor: nb.surfaceAlt,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const NeoIconTile(
+                  icon: Icons.qr_code_rounded,
+                  backgroundColor: AppColors.accentSky,
+                  iconColor: AppColors.onBrightInk,
+                  size: 36,
+                  iconSize: 18,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Importar Quiz de Colega',
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: NeoInputField(
                     controller: _shareCodeController,
-                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-                    decoration: InputDecoration(
-                      hintText: 'Cód. STUDY-12345',
-                      hintStyle: TextStyle(color: Colors.grey.shade600),
-                      filled: true,
-                      fillColor: const Color(0xFF0F172A),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
+                    hintText: 'Cód. STUDY-12345',
+                    textCapitalization: TextCapitalization.characters,
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                height: 48,
-                child: ElevatedButton(
+                const SizedBox(width: 10),
+                NeoButton(
+                  label: 'Carregar',
+                  variant: NeoButtonVariant.primary,
+                  height: 48,
                   onPressed: _handleImportShared,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Text('Carregar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildGeneratingOverlay() {
+  Widget _buildGeneratingOverlay(BuildContext context) {
+    final nb = context.nb;
     return Container(
-      color: Colors.black.withValues(alpha: 0.75),
+      color: Colors.black.withValues(alpha: 0.7),
       child: Center(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 36),
-          padding: const EdgeInsets.all(28),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.indigoAccent.withValues(alpha: 0.5)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(
-                width: 50,
-                height: 50,
-                child: LoadingLogo(size: 60),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'O Tutor IA está a analisar o conteúdo...',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'A extrair conceitos, estruturar perguntas, gerar distratores e flashcards didáticos.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
-              ),
-            ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: NeoCard(
+            padding: const EdgeInsets.all(26),
+            backgroundColor: nb.surface,
+            borderColor: AppColors.accentPink,
+            borderWidth: 2.5,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LoadingLogo(size: 56),
+                const SizedBox(height: 18),
+                Text(
+                  'O Tutor IA está a analisar o conteúdo...',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'A extrair conceitos, estruturar perguntas, gerar distratores e flashcards didáticos.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: nb.mutedInk,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1067,92 +1169,108 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
   }
 
   void _showShareModal(BuildContext context, CustomStudyQuiz quiz) {
+    final nb = context.nb;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Padding(
+        return Container(
           padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: nb.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: nb.border, width: 2.2),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 40,
-                height: 4,
+                width: 42,
+                height: 5,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade600,
-                  borderRadius: BorderRadius.circular(2),
+                  color: nb.divider,
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Partilhar Quiz de Estudo',
-                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: nb.ink,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 quiz.title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.amberAccent, fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.indigoAccent.withValues(alpha: 0.4)),
+                style: const TextStyle(
+                  color: AppColors.accentPink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
                 ),
+              ),
+              const SizedBox(height: 18),
+              NeoCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                backgroundColor: nb.surfaceAlt,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Código de Acesso:',
-                          style: TextStyle(color: Colors.grey, fontSize: 11),
+                          style: TextStyle(
+                            color: nb.mutedInk,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           quiz.shareCode ?? 'N/A',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1),
+                          style: TextStyle(
+                            color: nb.ink,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 17,
+                            letterSpacing: 1,
+                          ),
                         ),
                       ],
                     ),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _emerald,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
+                    NeoButton(
+                      label: 'Copiar',
+                      icon: Icons.copy_rounded,
+                      variant: NeoButtonVariant.mint,
+                      height: 40,
                       onPressed: () {
-                        Clipboard.setData(ClipboardData(text: quiz.shareCode ?? ''));
+                        Clipboard.setData(
+                            ClipboardData(text: quiz.shareCode ?? ''));
                         Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: _emerald,
-                            content: Text('📋 Código ${quiz.shareCode} copiado! Envia para o teu amigo.'),
-                          ),
+                        AppSnackBar.showSuccess(
+                          context,
+                          'Código ${quiz.shareCode} copiado! Envia para o teu amigo.',
                         );
                       },
-                      icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Copiar'),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Text(
-                'Teus amigos podem colar este código na aba "Importar Quiz" para estudar a mesma matéria!',
+                'Teus amigos podem colar este código na aba "Meus Quizzes" para estudar a mesma matéria!',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+                style: TextStyle(
+                  color: nb.mutedInk,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
             ],
           ),
         );
@@ -1160,80 +1278,94 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
     );
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // ABA 4: MEUS MANUAIS (LEITOR PDF)
-  // ─────────────────────────────────────────────────────────────────────────
-
-  Widget _buildMyManualsTab() {
+  Widget _buildMyManualsTab(BuildContext context) {
+    final nb = context.nb;
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Os Meus Manuais',
-                style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              ElevatedButton.icon(
-                onPressed: _pickManualFile,
-                icon: const Icon(Icons.add, color: Colors.white, size: 18),
-                label: const Text('Adicionar', style: TextStyle(color: Colors.white)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _emerald,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                style: TextStyle(
+                  color: nb.ink,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
                 ),
+              ),
+              NeoButton(
+                label: 'Adicionar',
+                icon: Icons.add_rounded,
+                variant: NeoButtonVariant.mint,
+                height: 40,
+                fontSize: 13,
+                onPressed: _pickManualFile,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             'Carrega os teus manuais PDF, lê e gera quizzes diretamente a partir do texto que selecionares.',
-            style: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+            style: TextStyle(
+              color: nb.mutedInk,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Expanded(
             child: _myManuals.isEmpty
                 ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.library_books_rounded, size: 64, color: Colors.indigoAccent),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Ainda não tens manuais.',
-                          style: TextStyle(color: Colors.grey.shade400, fontSize: 16),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: _pickManualFile,
-                          icon: const Icon(Icons.upload_file, color: Colors.white),
-                          label: const Text('Carregar Primeiro Manual', style: TextStyle(color: Colors.white)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.indigoAccent,
+                    child: NeoCard(
+                      padding: const EdgeInsets.all(28),
+                      backgroundColor: nb.surface,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const NeoIconTile(
+                            icon: Icons.library_books_rounded,
+                            backgroundColor: AppColors.accentSky,
+                            iconColor: AppColors.onBrightInk,
+                            size: 62,
+                            iconSize: 30,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 14),
+                          Text(
+                            'Ainda não tens manuais.',
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          NeoButton(
+                            label: 'Carregar Primeiro Manual',
+                            icon: Icons.upload_file_rounded,
+                            variant: NeoButtonVariant.primary,
+                            onPressed: _pickManualFile,
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : GridView.builder(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: 16,
-                      childAspectRatio: 0.75,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 0.74,
                     ),
                     itemCount: _myManuals.length,
                     itemBuilder: (context, index) {
                       final manual = _myManuals[index];
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.indigoAccent.withValues(alpha: 0.3)),
-                        ),
+                      return NeoCard(
+                        padding: EdgeInsets.zero,
+                        backgroundColor: nb.surface,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -1242,30 +1374,44 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
                                 children: [
                                   Container(
                                     decoration: BoxDecoration(
-                                      color: Colors.indigo.withValues(alpha: 0.15),
-                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                                      color: nb.pillBlue,
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(16),
+                                      ),
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: nb.border,
+                                          width: 1.5,
+                                        ),
+                                      ),
                                     ),
                                     child: const Center(
-                                      child: Icon(Icons.menu_book_rounded, size: 48, color: Colors.indigoAccent),
+                                      child: NeoIconTile(
+                                        icon: Icons.menu_book_rounded,
+                                        backgroundColor: AppColors.accentSky,
+                                        iconColor: AppColors.onBrightInk,
+                                        size: 54,
+                                        iconSize: 28,
+                                      ),
                                     ),
                                   ),
                                   Positioned(
-                                    top: 4,
-                                    right: 4,
-                                    child: IconButton(
-                                      icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
-                                      onPressed: () => _removeManual(index),
-                                      tooltip: 'Remover',
-                                      style: IconButton.styleFrom(
-                                        backgroundColor: Colors.black.withValues(alpha: 0.5),
-                                      ),
+                                    top: 8,
+                                    right: 8,
+                                    child: NeoIconTile(
+                                      icon: Icons.delete_rounded,
+                                      backgroundColor: AppColors.error,
+                                      iconColor: Colors.white,
+                                      size: 32,
+                                      iconSize: 17,
+                                      onTap: () => _removeManual(index),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.all(12),
+                              padding: const EdgeInsets.all(10),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -1273,36 +1419,41 @@ class _StudyModeScreenState extends State<StudyModeScreen> with SingleTickerProv
                                     manual['name'] ?? 'Documento',
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      color: nb.ink,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 3),
                                   Text(
                                     '${((manual['size'] as int) / 1024).toStringAsFixed(1)} KB',
-                                    style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 32,
-                                    child: ElevatedButton(
-                                      onPressed: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) => StudyPdfScreen(
-                                              pdfBytes: manual['bytes'] as Uint8List?,
-                                              pdfPath: manual['path'] as String?,
-                                              fileName: manual['name'] as String,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: _emerald,
-                                        padding: EdgeInsets.zero,
-                                      ),
-                                      child: const Text('Abrir', style: TextStyle(color: Colors.white, fontSize: 12)),
+                                    style: TextStyle(
+                                      color: nb.mutedInk,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
                                     ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  NeoButton(
+                                    label: 'Abrir',
+                                    variant: NeoButtonVariant.mint,
+                                    fullWidth: true,
+                                    height: 34,
+                                    fontSize: 12,
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) => StudyPdfScreen(
+                                            pdfBytes:
+                                                manual['bytes'] as Uint8List?,
+                                            pdfPath: manual['path'] as String?,
+                                            fileName: manual['name'] as String,
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ],
                               ),

@@ -91,25 +91,52 @@ class FormatUtils {
     }
   }
 
+  static const Map<String, String> _categoryLabels = {
+    'MATH': 'Matemática',
+    'SCIENCE': 'Ciências',
+    'GEOGRAPHY': 'Geografia',
+    'HISTORY': 'História',
+    'PORTUGUESE': 'Português',
+    'ENGLISH': 'Inglês',
+    'MIXED': 'Mistas',
+    'POP_CULTURE': 'Cultura Pop',
+    'SPORTS': 'Desporto',
+    'ARTS': 'Artes',
+    'ART': 'Artes',
+    'TECHNOLOGY': 'Tecnologia',
+    'TECH': 'Tecnologia',
+    'CINEMA': 'Cinema',
+    'MOVIES': 'Cinema',
+    'MUSIC': 'Música',
+    'GENERAL': 'Geral',
+    'LITERATURE': 'Literatura',
+    'GAMING': 'Games',
+    'GAMES': 'Games',
+  };
+
   static String formatCategory(String category) {
-    switch (category.toUpperCase()) {
-      case 'MATH':
-        return 'Matemática';
-      case 'SCIENCE':
-        return 'Ciências';
-      case 'GEOGRAPHY':
-        return 'Geografia';
-      case 'HISTORY':
-        return 'História';
-      case 'PORTUGUESE':
-        return 'Português';
-      case 'ENGLISH':
-        return 'Inglês';
-      case 'MIXED':
-        return 'Mistas';
-      default:
-        return category;
+    final trimmed = category.trim();
+    if (trimmed.isEmpty) return 'Geral';
+    final mapped = _categoryLabels[trimmed.toUpperCase()];
+    if (mapped != null) return mapped;
+
+    // Converte enums desconhecidos (ex.: WORLD_CUP) em formato legível.
+    final words = trimmed.replaceAll('_', ' ').split(RegExp(r'\s+'));
+    return words
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+        .join(' ');
+  }
+
+  /// Mascara e-mails ou nomes técnicos antes de exibir publicamente no ranking/lobby.
+  static String formatPublicUsername(String? raw, {String fallback = 'Jogador'}) {
+    final value = raw?.trim() ?? '';
+    if (value.isEmpty) return fallback;
+    if (value.contains('@')) {
+      final prefix = value.split('@').first.split('.').first.trim();
+      return prefix.isNotEmpty ? '@$prefix' : fallback;
     }
+    return value;
   }
 
   static String formatPlayerCount(int current, int max) {

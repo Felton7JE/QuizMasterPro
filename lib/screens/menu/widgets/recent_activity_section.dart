@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
-import '../../../theme/app_colors.dart';
-
 import 'package:provider/provider.dart';
 import '../../../providers/core/auth_provider.dart';
-import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../widgets/core/loading_logo.dart';
+import '../../../widgets/neo/neo_card.dart';
+import '../../../widgets/neo/neo_icon_tile.dart';
+import '../../../widgets/neo/neo_pill.dart';
 
+/// Secção de atividade recente no Hub Inicial.
 class RecentActivitySection extends StatefulWidget {
   const RecentActivitySection({super.key});
 
@@ -29,162 +33,164 @@ class _RecentActivitySectionState extends State<RecentActivitySection> {
 
   @override
   Widget build(BuildContext context) {
-
+    final nb = context.nb;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Atividade Recente',
           style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+            color: nb.ink,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         FutureBuilder<List<Map<String, dynamic>>>(
           future: _activityFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: LoadingLogo(size: 60));
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: LoadingLogo(size: 48),
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return const Text('Erro ao carregar atividade.', style: TextStyle(color: Colors.redAccent));
+              return Text(
+                'Erro ao carregar atividade.',
+                style: TextStyle(
+                  color: AppColors.accentCoral,
+                  fontWeight: FontWeight.w700,
+                ),
+              );
             }
             final activities = snapshot.data ?? [];
             if (activities.isEmpty) {
-              return const Text('Nenhuma atividade recente.', style: TextStyle(color: Colors.grey));
+              return NeoCard(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Icon(Icons.history_rounded, color: nb.mutedInk, size: 20),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Nenhuma atividade recente ainda.',
+                      style: TextStyle(
+                        color: nb.mutedInk,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              );
             }
 
-            // Mostrar as últimas 3 atividades
             final recent = activities.take(3).toList();
-
             return Column(
               children: recent.map((activity) {
-                final type = activity['type'] ?? 'GAME';
-                final title = activity['title'] ?? '';
-                final description = activity['description'] ?? '';
-                final points = activity['points'] ?? '';
-                final isGlobal = activity['global'] ?? false;
-                
-                IconData icon;
-                Color color;
+                final type = (activity['type'] ?? 'GAME').toString();
+                final title = (activity['title'] ?? '').toString();
+                final description = (activity['description'] ?? '').toString();
+                final points = (activity['points'] ?? '').toString();
 
-                switch (type) {
-                  case 'GLOBAL':
-                    icon = Icons.campaign;
-                    color = Colors.amber;
-                    break;
-                  case 'LEVEL_UP':
-                    icon = Icons.star;
-                    color = Colors.purpleAccent;
-                    break;
-                  case 'ACHIEVEMENT':
-                    icon = Icons.military_tech;
-                    color = AppColors.secondary;
-                    break;
-                  case 'GAME':
-                  default:
-                    icon = Icons.videogame_asset;
-                    color = AppColors.success;
-                    break;
-                }
+                final (icon, color) = switch (type) {
+                  'GLOBAL' => (Icons.campaign_rounded, AppColors.accentGold),
+                  'LEVEL_UP' => (Icons.star_rounded, AppColors.accentPink),
+                  'ACHIEVEMENT' =>
+                    (Icons.military_tech_rounded, AppColors.accentSky),
+                  _ => (Icons.videogame_asset_rounded, AppColors.accentMint),
+                };
 
-                // Calcula o tempo desde a atividade
                 String time = 'Recentemente';
                 if (activity['createdAt'] != null) {
                   try {
-                    final date = DateTime.parse(activity['createdAt']).toLocal();
+                    final date =
+                        DateTime.parse(activity['createdAt'].toString())
+                            .toLocal();
                     final diff = DateTime.now().difference(date);
                     if (diff.inMinutes < 60) {
-                      time = diff.inMinutes <= 1 ? 'Agora mesmo' : '${diff.inMinutes} min atrás';
+                      time = diff.inMinutes <= 1
+                          ? 'Agora mesmo'
+                          : '${diff.inMinutes}m atrás';
                     } else if (diff.inHours < 24) {
-                      time = '${diff.inHours} h atrás';
+                      time = '${diff.inHours}h atrás';
                     } else {
-                      time = '${diff.inDays} dias atrás';
+                      time = '${diff.inDays}d atrás';
                     }
                   } catch (_) {}
                 }
 
-                return _buildActivityItem(
-                  icon,
-                  title,
-                  description,
-                  time,
-                  points,
-                  color,
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: NeoCard(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        NeoIconTile(
+                          icon: icon,
+                          backgroundColor: color,
+                          size: 38,
+                          iconSize: 19,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: nb.ink,
+                                ),
+                              ),
+                              if (description.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  description,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: nb.mutedInk,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 2),
+                              Text(
+                                time,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: nb.mutedInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (points.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          NeoPill(
+                            label: points,
+                            backgroundColor: nb.surfaceAlt,
+                            fontSize: 11,
+                            tabularNumbers: true,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 );
               }).toList(),
             );
           },
         ),
       ],
-    );
-  }
-
-  Widget _buildActivityItem(
-      IconData icon, String title, String description, String time, String points, Color customColor) {
-    final color = customColor;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 20, color: color),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  description,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  time,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: Colors.grey,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            points,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

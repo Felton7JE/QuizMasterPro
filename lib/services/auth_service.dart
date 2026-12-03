@@ -121,6 +121,24 @@ class AuthService {
     await _apiService.post('/api/season/buy-vip?userId=$userId', {});
   }
 
+  Future<Map<String, dynamic>> convertCrystalsToCoins(String userId, int crystals) async {
+    final response = await _apiService.post('/api/store/convert-crystals', {
+      'userId': int.parse(userId),
+      'crystals': crystals,
+    });
+    return Map<String, dynamic>.from(response);
+  }
+
+  Future<Map<String, dynamic>> claimEnergyAdReward(String userId) async {
+    final response = await _apiService.post('/api/users/$userId/energy/ad-reward', {});
+    return Map<String, dynamic>.from(response);
+  }
+
+  Future<Map<String, dynamic>> claimStudyAiAdReward(String userId) async {
+    final response = await _apiService.post('/api/users/$userId/study/ad-reward', {});
+    return Map<String, dynamic>.from(response);
+  }
+
   Future<void> logout() async {
     await _googleSignIn.signOut();
     ApiService.token = null;

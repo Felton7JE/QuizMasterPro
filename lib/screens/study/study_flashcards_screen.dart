@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/study_quiz_model.dart';
 import '../../providers/study/study_quiz_provider.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import './study_quiz_game_screen.dart';
 
 class StudyFlashcardsScreen extends StatefulWidget {
@@ -17,10 +20,8 @@ class StudyFlashcardsScreen extends StatefulWidget {
   State<StudyFlashcardsScreen> createState() => _StudyFlashcardsScreenState();
 }
 
-class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with SingleTickerProviderStateMixin {
-  static const Color _emerald = Color(0xFF10B981);
-  static const Color _emeraldAccent = Color(0xFF34D399);
-
+class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
+    with SingleTickerProviderStateMixin {
   late PageController _pageController;
   int _currentIndex = 0;
   bool _isFlipped = false;
@@ -33,7 +34,7 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
     _pageController = PageController();
     _flipController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 380),
     );
     _flipAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _flipController, curve: Curves.easeInOutBack),
@@ -53,9 +54,7 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
     } else {
       _flipController.forward();
     }
-    setState(() {
-      _isFlipped = !_isFlipped;
-    });
+    setState(() => _isFlipped = !_isFlipped);
   }
 
   void _nextCard(int total) {
@@ -65,7 +64,7 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
         _isFlipped = false;
       }
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 280),
         curve: Curves.easeInOut,
       );
     }
@@ -78,7 +77,7 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
         _isFlipped = false;
       }
       _pageController.previousPage(
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 280),
         curve: Curves.easeInOut,
       );
     }
@@ -86,6 +85,7 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final studyProvider = context.watch<StudyQuizProvider>();
     final currentQuiz = studyProvider.quizzes.firstWhere(
       (q) => q.id == widget.quiz.id,
@@ -105,98 +105,95 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
 
     final masteredCount = flashcards.where((f) => f.isMastered).length;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        title: Column(
+    return NeoScaffold(
+      appBar: NeoAppBar(
+        titleWidget: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               currentQuiz.title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: nb.ink,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             Text(
               'Deck de Flashcards • ${flashcards.length} cartões',
-              style: TextStyle(fontSize: 12, color: Colors.indigoAccent.shade100),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: nb.mutedInk,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Resumo da Matéria',
-            icon: const Icon(Icons.menu_book_rounded, color: Colors.amberAccent),
-            onPressed: () => _showSummarySheet(context, currentQuiz),
+          NeoIconTile(
+            icon: Icons.menu_book_rounded,
+            backgroundColor: AppColors.accentGold,
+            iconColor: AppColors.onBrightInk,
+            size: 38,
+            iconSize: 19,
+            onTap: () => _showSummarySheet(context, currentQuiz),
           ),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
-            // Barra de Progresso e Métricas
+            // Barra de progresso e métricas
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.indigo.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.style_rounded, color: Colors.indigoAccent, size: 16),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${_currentIndex + 1} de ${flashcards.length}',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                        ),
-                      ],
-                    ),
+                  NeoPill(
+                    label: '${_currentIndex + 1} de ${flashcards.length}',
+                    icon: Icons.style_rounded,
+                    backgroundColor: nb.surface,
+                    textColor: nb.ink,
+                    iconColor: AppColors.accentPink,
+                    tabularNumbers: true,
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _emerald.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: _emerald.withValues(alpha: 0.4)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.check_circle_rounded, color: _emeraldAccent, size: 16),
-                        const SizedBox(width: 6),
-                        Text(
-                          '$masteredCount Fixados',
-                          style: const TextStyle(color: _emeraldAccent, fontWeight: FontWeight.bold, fontSize: 13),
-                        ),
-                      ],
-                    ),
+                  NeoPill(
+                    label: '$masteredCount Fixados',
+                    icon: Icons.check_circle_rounded,
+                    backgroundColor: AppColors.accentMint,
+                    textColor: AppColors.onBrightInk,
+                    iconColor: AppColors.onBrightInk,
+                    tabularNumbers: true,
                   ),
                 ],
               ),
             ),
 
-            // Linha visual de progresso
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: (_currentIndex + 1) / flashcards.length,
-                  backgroundColor: const Color(0xFF1E293B),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.indigoAccent),
-                  minHeight: 6,
+              child: Container(
+                height: 10,
+                decoration: BoxDecoration(
+                  color: nb.surfaceAlt,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: nb.border, width: 1.4),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: (_currentIndex + 1) / flashcards.length,
+                    backgroundColor: Colors.transparent,
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.accentPink,
+                    ),
+                    minHeight: 10,
+                  ),
                 ),
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             // Carrossel de Cartões Flip 3D
             Expanded(
@@ -213,7 +210,8 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
                 itemBuilder: (context, index) {
                   final card = flashcards[index];
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 22, vertical: 10),
                     child: GestureDetector(
                       onTap: _flipCard,
                       child: AnimatedBuilder(
@@ -224,16 +222,27 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
 
                           return Transform(
                             transform: Matrix4.identity()
-                              ..setEntry(3, 2, 0.001) // Perspectiva 3D
+                              ..setEntry(3, 2, 0.001)
                               ..rotateY(angle),
                             alignment: Alignment.center,
                             child: isUnder
                                 ? Transform(
-                                    transform: Matrix4.identity()..rotateY(math.pi),
+                                    transform: Matrix4.identity()
+                                      ..rotateY(math.pi),
                                     alignment: Alignment.center,
-                                    child: _buildBackCard(card, studyProvider, currentQuiz),
+                                    child: _buildBackCard(
+                                      context,
+                                      card,
+                                      studyProvider,
+                                      currentQuiz,
+                                    ),
                                   )
-                                : _buildFrontCard(card, studyProvider, currentQuiz),
+                                : _buildFrontCard(
+                                    context,
+                                    card,
+                                    studyProvider,
+                                    currentQuiz,
+                                  ),
                           );
                         },
                       ),
@@ -245,51 +254,52 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
 
             // Controles de Navegação
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+              padding: const EdgeInsets.fromLTRB(22, 10, 22, 14),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton.filledTonal(
-                    onPressed: _currentIndex > 0 ? _prevCard : null,
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E293B),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.all(16),
-                    ),
+                  NeoIconTile(
+                    icon: Icons.arrow_back_ios_new_rounded,
+                    backgroundColor:
+                        _currentIndex > 0 ? nb.surface : nb.surfaceAlt,
+                    iconColor: _currentIndex > 0 ? nb.ink : nb.mutedInk,
+                    size: 48,
+                    iconSize: 20,
+                    onTap: _currentIndex > 0 ? _prevCard : null,
                   ),
-                  ElevatedButton.icon(
+                  NeoButton(
+                    label: _isFlipped ? 'Ver Pergunta' : 'Virar Resposta',
+                    icon: Icons.flip_rounded,
+                    variant: NeoButtonVariant.primary,
                     onPressed: _flipCard,
-                    icon: const Icon(Icons.flip_rounded, size: 18),
-                    label: Text(_isFlipped ? 'Ver Pergunta' : 'Virar Resposta'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigoAccent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      elevation: 4,
-                    ),
                   ),
-                  IconButton.filledTonal(
-                    onPressed: _currentIndex < flashcards.length - 1
+                  NeoIconTile(
+                    icon: Icons.arrow_forward_ios_rounded,
+                    backgroundColor: _currentIndex < flashcards.length - 1
+                        ? nb.surface
+                        : nb.surfaceAlt,
+                    iconColor: _currentIndex < flashcards.length - 1
+                        ? nb.ink
+                        : nb.mutedInk,
+                    size: 48,
+                    iconSize: 20,
+                    onTap: _currentIndex < flashcards.length - 1
                         ? () => _nextCard(flashcards.length)
                         : null,
-                    icon: const Icon(Icons.arrow_forward_ios_rounded),
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E293B),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.all(16),
-                    ),
                   ),
                 ],
               ),
             ),
 
             // Botão Inferior para iniciar o Quiz
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-              child: OutlinedButton.icon(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
+              child: NeoButton(
+                label: 'Testar Conhecimento no Quiz com IA',
+                icon: Icons.play_arrow_rounded,
+                variant: NeoButtonVariant.gold,
+                fullWidth: true,
+                height: 50,
                 onPressed: () {
                   Navigator.pushReplacement(
                     context,
@@ -298,81 +308,71 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
                     ),
                   );
                 },
-                icon: const Icon(Icons.play_arrow_rounded, color: Colors.amberAccent),
-                label: const Text(
-                  'Testar Conhecimento no Quiz com IA',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Colors.amberAccent, width: 1.5),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  backgroundColor: Colors.amber.withValues(alpha: 0.08),
-                ),
               ),
             ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildFrontCard(StudyFlashcard card, StudyQuizProvider provider, CustomStudyQuiz quiz) {
+  Widget _buildFrontCard(
+    BuildContext context,
+    StudyFlashcard card,
+    StudyQuizProvider provider,
+    CustomStudyQuiz quiz,
+  ) {
+    final nb = context.nb;
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.indigoAccent.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.indigoAccent.withValues(alpha: 0.15),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          )
-        ],
+        color: nb.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: nb.border, width: 2.2),
+        boxShadow: nb.cardShadow(color: AppColors.accentPink),
       ),
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.indigo.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'FRENTE • CONCEITO',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.indigoAccent.shade100),
-                ),
+              NeoPill(
+                label: 'FRENTE • CONCEITO',
+                backgroundColor: nb.pillPink,
+                textColor: nb.ink,
+                fontSize: 11,
               ),
-              IconButton(
-                icon: Icon(
-                  card.isMastered ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: card.isMastered ? Colors.amberAccent : Colors.grey,
-                ),
-                onPressed: () => provider.toggleFlashcardMastered(quiz.id, card.id),
+              NeoIconTile(
+                icon: card.isMastered
+                    ? Icons.star_rounded
+                    : Icons.star_border_rounded,
+                backgroundColor:
+                    card.isMastered ? AppColors.accentGold : nb.surfaceAlt,
+                iconColor:
+                    card.isMastered ? AppColors.onBrightInk : nb.mutedInk,
+                size: 38,
+                iconSize: 20,
+                onTap: () => provider.toggleFlashcardMastered(quiz.id, card.id),
               ),
             ],
           ),
           const Spacer(),
-          const Icon(Icons.help_outline_rounded, size: 48, color: Colors.indigoAccent),
-          const SizedBox(height: 16),
+          const NeoIconTile(
+            icon: Icons.help_outline_rounded,
+            backgroundColor: AppColors.accentPink,
+            iconColor: Colors.white,
+            size: 56,
+            iconSize: 28,
+          ),
+          const SizedBox(height: 18),
           Text(
             card.front,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
+            style: TextStyle(
+              color: nb.ink,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
               height: 1.4,
             ),
           ),
@@ -380,11 +380,15 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.touch_app_rounded, size: 16, color: Colors.grey.shade400),
+              Icon(Icons.touch_app_rounded, size: 16, color: nb.mutedInk),
               const SizedBox(width: 6),
               Text(
                 'Toque para virar e ver a resposta',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade400),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: nb.mutedInk,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -393,73 +397,79 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
     );
   }
 
-  Widget _buildBackCard(StudyFlashcard card, StudyQuizProvider provider, CustomStudyQuiz quiz) {
+  Widget _buildBackCard(
+    BuildContext context,
+    StudyFlashcard card,
+    StudyQuizProvider provider,
+    CustomStudyQuiz quiz,
+  ) {
+    final nb = context.nb;
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF064E3B), Color(0xFF0F172A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _emeraldAccent.withValues(alpha: 0.6), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: _emeraldAccent.withValues(alpha: 0.15),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          )
-        ],
+        color: nb.pillGreen,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: nb.border, width: 2.2),
+        boxShadow: nb.cardShadow(color: AppColors.accentMint),
       ),
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _emerald.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'VERSO • EXPLICAÇÃO',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _emeraldAccent),
-                ),
+              const NeoPill(
+                label: 'VERSO • EXPLICAÇÃO',
+                backgroundColor: AppColors.accentMint,
+                textColor: AppColors.onBrightInk,
+                fontSize: 11,
               ),
-              IconButton(
-                icon: Icon(
-                  card.isMastered ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: card.isMastered ? Colors.amberAccent : Colors.grey,
-                ),
-                onPressed: () => provider.toggleFlashcardMastered(quiz.id, card.id),
+              NeoIconTile(
+                icon: card.isMastered
+                    ? Icons.star_rounded
+                    : Icons.star_border_rounded,
+                backgroundColor:
+                    card.isMastered ? AppColors.accentGold : nb.surface,
+                iconColor:
+                    card.isMastered ? AppColors.onBrightInk : nb.mutedInk,
+                size: 38,
+                iconSize: 20,
+                onTap: () => provider.toggleFlashcardMastered(quiz.id, card.id),
               ),
             ],
           ),
           const Spacer(),
-          const Icon(Icons.check_circle_outline_rounded, size: 48, color: _emeraldAccent),
-          const SizedBox(height: 16),
+          const NeoIconTile(
+            icon: Icons.check_circle_outline_rounded,
+            backgroundColor: AppColors.accentMint,
+            iconColor: AppColors.onBrightInk,
+            size: 56,
+            iconSize: 28,
+          ),
+          const SizedBox(height: 18),
           Text(
             card.back,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
+            style: TextStyle(
+              color: nb.ink,
+              fontSize: 17.5,
+              fontWeight: FontWeight.w700,
               height: 1.45,
             ),
           ),
           const Spacer(),
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.auto_awesome_rounded, size: 16, color: _emeraldAccent),
-              SizedBox(width: 6),
+              Icon(Icons.auto_awesome_rounded, size: 16, color: nb.ink),
+              const SizedBox(width: 6),
               Text(
                 'Memorizado pelo Tutor IA',
-                style: TextStyle(fontSize: 12, color: _emeraldAccent),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: nb.ink,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
@@ -469,41 +479,54 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
   }
 
   void _showSummarySheet(BuildContext context, CustomStudyQuiz quiz) {
+    final nb = context.nb;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 30),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
+          decoration: BoxDecoration(
+            color: nb.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: nb.border, width: 2.2),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
                 child: Container(
-                  width: 40,
-                  height: 4,
+                  width: 42,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade600,
-                    borderRadius: BorderRadius.circular(2),
+                    color: nb.divider,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.menu_book_rounded, color: Colors.amberAccent),
-                  SizedBox(width: 8),
+                  const NeoIconTile(
+                    icon: Icons.menu_book_rounded,
+                    backgroundColor: AppColors.accentGold,
+                    iconColor: AppColors.onBrightInk,
+                    size: 36,
+                    iconSize: 18,
+                  ),
+                  const SizedBox(width: 10),
                   Text(
                     'Pontos-Chave do Resumo',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: nb.ink,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               if (quiz.summaryBullets.isNotEmpty)
                 ...quiz.summaryBullets.map(
                   (bullet) => Padding(
@@ -511,11 +534,21 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('💡 ', style: TextStyle(fontSize: 14)),
+                        const Icon(
+                          Icons.lightbulb_rounded,
+                          color: AppColors.accentGold,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             bullet,
-                            style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 14, height: 1.35),
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              height: 1.35,
+                            ),
                           ),
                         ),
                       ],
@@ -525,7 +558,12 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen> with Sing
               else
                 Text(
                   quiz.description,
-                  style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 14, height: 1.4),
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
                 ),
             ],
           ),

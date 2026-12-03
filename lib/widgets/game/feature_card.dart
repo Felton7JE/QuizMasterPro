@@ -1,60 +1,58 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../neo/neo_card.dart';
+import '../neo/neo_icon_tile.dart';
 
+/// Cartão de destaque editorial utilizado na introdução e explicação de recursos.
 class FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String description;
+  final Color? accentColor;
 
   const FeatureCard({
     super.key,
     required this.icon,
     required this.title,
     required this.description,
+    this.accentColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-    
-    return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 20 : 24),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF334155)),
-      ),
+    final nb = context.nb;
+    final isSmall = MediaQuery.of(context).size.width < 600;
+    final tileColor = accentColor ?? AppColors.accentGold;
+
+    return NeoCard(
+      padding: EdgeInsets.all(isSmall ? 18 : 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: EdgeInsets.all(isSmallScreen ? 10 : 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(
-              icon,
-              color: const Color(0xFF6366F1),
-              size: isSmallScreen ? 24 : 28,
-            ),
+          NeoIconTile(
+            icon: icon,
+            backgroundColor: tileColor,
+            size: isSmall ? 42 : 46,
+            iconSize: isSmall ? 22 : 24,
           ),
-          SizedBox(height: isSmallScreen ? 16 : 20),
+          SizedBox(height: isSmall ? 14 : 18),
           Text(
             title,
             style: TextStyle(
-              fontSize: isSmallScreen ? 18 : 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+              fontSize: isSmall ? 17 : 19,
+              fontWeight: FontWeight.w900,
+              color: nb.ink,
             ),
           ),
-          SizedBox(height: isSmallScreen ? 8 : 12),
+          SizedBox(height: isSmall ? 6 : 8),
           Text(
             description,
             style: TextStyle(
-              fontSize: isSmallScreen ? 14 : 16,
-              color: Colors.grey,
-              height: 1.5,
+              fontSize: isSmall ? 13.5 : 15,
+              color: nb.mutedInk,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
             ),
           ),
         ],
@@ -62,4 +60,3 @@ class FeatureCard extends StatelessWidget {
     );
   }
 }
-

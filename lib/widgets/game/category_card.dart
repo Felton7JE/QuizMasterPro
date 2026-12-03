@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../neo/neo_card.dart';
+import '../neo/neo_icon_tile.dart';
 
+/// Cartão de modo de jogo com estética Neo-Brutalista (substitui blocos arco-íris).
 class CategoryCard extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -18,72 +23,63 @@ class CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final nb = context.nb;
+    final accent = gradient.isNotEmpty ? gradient.first : AppColors.accentPink;
+
+    return NeoCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: gradient,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          NeoIconTile(
+            icon: icon,
+            backgroundColor: accent,
+            size: 52,
+            iconSize: 26,
+            borderRadius: 14,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: gradient[1].withValues(alpha: 0.4),
-              blurRadius: 15,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: 40,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      letterSpacing: 1.2,
-                    ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: nb.ink,
+                    letterSpacing: -0.2,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: nb.mutedInk,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const Icon(
-              Icons.chevron_right,
-              color: Colors.white,
-              size: 32,
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: nb.surfaceAlt,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: nb.border, width: 1.5),
             ),
-          ],
-        ),
+            child: Icon(
+              Icons.arrow_forward_rounded,
+              color: nb.ink,
+              size: 18,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../widgets/neo/neo_card.dart';
+import '../../../widgets/neo/neo_pill.dart';
 
 class AdvancedSettingsSection extends StatelessWidget {
   final bool showAdvanced;
@@ -29,9 +32,7 @@ class AdvancedSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isSmallScreen = screenWidth < 600;
-
+    final nb = context.nb;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -39,91 +40,60 @@ class AdvancedSettingsSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Configurações Avançadas',
+              'Opções Avançadas',
               style: TextStyle(
-                fontSize: isSmallScreen ? 18 : 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: nb.ink,
               ),
             ),
-            TextButton(
-              onPressed: onToggleShowAdvanced,
-              child: Text(
-                showAdvanced ? 'Ocultar' : 'Mostrar',
-                style: const TextStyle(color: Color(0xFF6366F1)),
-              ),
+            NeoPill(
+              label: showAdvanced ? 'Ocultar' : 'Mostrar',
+              onTap: onToggleShowAdvanced,
             ),
           ],
         ),
         if (showAdvanced) ...[
-          SizedBox(height: isSmallScreen ? 12 : 16),
-          if (isSmallScreen) ...[
-            // Em telas pequenas, empilha verticalmente
-            _buildSwitchTile('Permitir Espectadores', allowSpectators, onAllowSpectatorsChanged, isSmallScreen),
-            const SizedBox(height: 12),
-            _buildSwitchTile('Chat Habilitado', enableChat, onEnableChatChanged, isSmallScreen),
-            const SizedBox(height: 12),
-            _buildSwitchTile('Ranking em Tempo Real', showRealTimeRanking, onShowRealTimeRankingChanged, isSmallScreen),
-            const SizedBox(height: 12),
-            _buildSwitchTile('Permitir Reconexão', allowReconnection, onAllowReconnectionChanged, isSmallScreen),
-          ] else ...[
-            // Em telas maiores, mantém grade 2x2
-            Row(
+          const SizedBox(height: 10),
+          NeoCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
               children: [
-                Expanded(
-                  child: _buildSwitchTile('Permitir Espectadores', allowSpectators, onAllowSpectatorsChanged, isSmallScreen),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _buildSwitchTile('Chat Habilitado', enableChat, onEnableChatChanged, isSmallScreen),
-                ),
+                _buildSwitchTile(nb, 'Permitir Espectadores', allowSpectators,
+                    onAllowSpectatorsChanged),
+                Divider(color: nb.divider),
+                _buildSwitchTile(
+                    nb, 'Reações & Chat', enableChat, onEnableChatChanged),
+                Divider(color: nb.divider),
+                _buildSwitchTile(nb, 'Ranking em Tempo Real',
+                    showRealTimeRanking, onShowRealTimeRankingChanged),
+                Divider(color: nb.divider),
+                _buildSwitchTile(nb, 'Permitir Reconexão', allowReconnection,
+                    onAllowReconnectionChanged),
               ],
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSwitchTile('Ranking em Tempo Real', showRealTimeRanking, onShowRealTimeRankingChanged, isSmallScreen),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _buildSwitchTile('Permitir Reconexão', allowReconnection, onAllowReconnectionChanged, isSmallScreen),
-                ),
-              ],
-            ),
-          ],
+          ),
         ],
       ],
     );
   }
 
-  Widget _buildSwitchTile(String title, bool value, ValueChanged<bool> onChanged, bool isSmallScreen) {
-    return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF334155)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: isSmallScreen ? 12 : 14,
-                color: Colors.white,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: const Color(0xFF6366F1),
-          ),
-        ],
+  Widget _buildSwitchTile(
+    NeoBrutalTheme nb,
+    String title,
+    bool value,
+    ValueChanged<bool> onChanged,
+  ) {
+    return SwitchListTile(
+      value: value,
+      onChanged: onChanged,
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 13.5,
+          color: nb.ink,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

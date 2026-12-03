@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_colors.dart';
-import '../../utils/responsive_utils.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../widgets/neo/neo_scaffold.dart';
 import '../menu/widgets/game_mode_card.dart';
 
 class StudyModesScreen extends StatelessWidget {
@@ -8,73 +8,57 @@ class StudyModesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    int crossAxisCount = context.screenWidth > 600 ? 2 : 1;
-    double aspectRatio = context.isVerySmallScreen 
-        ? 1.3 
-        : (context.isSmallScreen ? 1.2 : 1.0);
+    final nb = context.nb;
+    final width = MediaQuery.of(context).size.width;
+    final crossAxisCount = width > 600 ? 2 : 1;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        title: const Text(
-          'Modo Estudo',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
+    return NeoScaffold(
+      appBar: const NeoAppBar(title: 'Modo Estudo'),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.isVerySmallScreen ? 16 : 20,
-            vertical: 20,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Preparação e Estudo',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Preparação & Estudo',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: nb.ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Envie PDFs ou tópicos e gere quizzes e flashcards com IA.',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: nb.mutedInk,
+              ),
+            ),
+            const SizedBox(height: 18),
+            GridView.count(
+              crossAxisCount: crossAxisCount,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              childAspectRatio: width > 600 ? 1.08 : 1.38,
+              children: const [
+                GameModeCard(
+                  icon: Icons.school_rounded,
+                  title: 'Gerar com IA',
+                  description:
+                      'Crie testes e baralhos enviando tópicos ou PDFs.',
+                  players: 'Solo',
+                  duration: 'Flexível',
+                  categories: 'Personalizado',
+                  badge: 'Novo',
+                  gameMode: 'study',
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Gere quizzes a partir de matérias escolares com Inteligência Artificial.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.white.withValues(alpha: 0.7),
-                ),
-              ),
-              const SizedBox(height: 24),
-              GridView.count(
-                crossAxisCount: crossAxisCount,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: context.screenWidth * 0.04,
-                mainAxisSpacing: context.screenHeight * 0.015,
-                childAspectRatio: aspectRatio,
-                children: const [
-                  GameModeCard(
-                    icon: Icons.school_rounded,
-                    title: 'Gerar com IA',
-                    description: 'Crie testes de preparação enviando tópicos ou resumos.',
-                    players: 'Solo',
-                    duration: 'À sua escolha',
-                    categories: 'Personalizado',
-                    badge: 'Novo',
-                    gameMode: 'study',
-                  ),
-                ],
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );

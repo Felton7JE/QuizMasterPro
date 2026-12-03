@@ -1,12 +1,16 @@
-import 'package:flutter/material.dart';
-import '../../config/cosmetics_config.dart';
-import '../../config/api_config.dart';
-import '../../services/api_service.dart';
-import 'package:provider/provider.dart';
-import '../../services/asset_manager_service.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../config/api_config.dart';
+import '../../config/cosmetics_config.dart';
+import '../../services/api_service.dart';
+import '../../services/asset_manager_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
 import '../economy/vip_badge_widget.dart';
+
+/// Avatar emoldurado no estilo editorial sem sobreposição de selos no rosto.
 class CosmeticAvatar extends StatelessWidget {
   final double radius;
   final String? avatarUrl;
@@ -27,26 +31,36 @@ class CosmeticAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Resolve full URL (supports relative paths served by the backend)
+    final nb = context.nb;
     final resolvedUrl = ApiConfig.resolveAssetUrl(avatarUrl, isThumb: true);
-    final assetManager = context.read<AssetManagerService>();
-    final localPath = resolvedUrl != null ? assetManager.getLocalPathSync(resolvedUrl) : null;
-    
-    // Default or custom colored background if no avatarUrl
-    final avatarColors = CosmeticsConfig.getAvatarColors(activeAvatarId);
 
-    Widget innerAvatar = Container(
-      width: radius * 2,
-      height: radius * 2,
+    String? localPath;
+    if (resolvedUrl != null) {
+      try {
+        final assetManager = context.read<AssetManagerService>();
+        localPath = assetManager.getLocalPathSync(resolvedUrl);
+      } catch (_) {}
+    }
+
+    final avatarColors = CosmeticsConfig.getAvatarColors(activeAvatarId);
+    final frameColors =
+        activeFrameId != null ? CosmeticsConfig.getFrameColors(activeFrameId) : null;
+    final borderColor = frameColors != null
+        ? frameColors.first
+        : (isVip ? AppColors.accentGold : nb.border);
+    final size = radius * 2;
+
+    final innerAvatar = Container(
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: resolvedUrl == null
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: avatarColors,
-              )
-            : null,
+        borderRadius: BorderRadius.circular(radius * 0.62),
+        color: avatarColors.isNotEmpty ? avatarColors.first : AppColors.accentPink,
+        border: Border.all(
+          color: borderColor,
+          width: isVip || frameColors != null ? 2.4 : 1.8,
+        ),
+        boxShadow: nb.pillShadow(),
         image: localPath != null
             ? DecorationImage(
                 image: FileImage(File(localPath)),
@@ -58,7 +72,9 @@ class CosmeticAvatar extends StatelessWidget {
                       resolvedUrl,
                       maxWidth: (radius * 4).toInt(),
                       maxHeight: (radius * 4).toInt(),
-                      headers: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
+                      headers: ApiService.token != null
+                          ? {'Authorization': 'Bearer ${ApiService.token}'}
+                          : null,
                     ),
                     fit: BoxFit.cover,
                   )
@@ -70,75 +86,24 @@ class CosmeticAvatar extends StatelessWidget {
                 username.isNotEmpty ? username.substring(0, 1).toUpperCase() : '?',
                 style: TextStyle(
                   color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: radius * 0.8,
+                  fontWeight: FontWeight.w900,
+                  fontSize: radius * 0.85,
                 ),
               ),
             )
           : null,
     );
 
-    if (activeFrameId != null) {
-      final frameColors = CosmeticsConfig.getFrameColors(activeFrameId);
-      if (frameColors != null) {
-        innerAvatar = Container(
-          padding: EdgeInsets.all(radius * 0.15),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: frameColors,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: frameColors[0].withValues(alpha: 0.5),
-                blurRadius: radius * 0.4,
-                spreadRadius: radius * 0.05,
-              )
-            ],
-          ),
-          child: innerAvatar,
-        );
-      }
-    } else if (isVip) {
-      // Aura dourada para VIP se não tiver frame equipado
-      innerAvatar = Container(
-        padding: EdgeInsets.all(radius * 0.12),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFFFD700),
-              Color(0xFFFFA500),
-              Color(0xFFFFE082),
-            ],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFFFD700).withValues(alpha: 0.6),
-              blurRadius: radius * 0.35,
-              spreadRadius: radius * 0.05,
-            )
-          ],
-        ),
-        child: innerAvatar,
-      );
-    }
-
     if (!isVip) return innerAvatar;
 
-    // Selo VIP no canto superior do avatar
     return Stack(
       clipBehavior: Clip.none,
       children: [
         innerAvatar,
         Positioned(
-          top: -radius * 0.3,
-          right: -radius * 0.2,
-          child: VipInlineBadge(scale: (radius / 20).clamp(0.6, 1.8)),
+          bottom: -3,
+          right: -4,
+          child: VipInlineBadge(scale: (radius / 22).clamp(0.75, 1.25)),
         ),
       ],
     );

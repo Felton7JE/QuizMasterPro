@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../widgets/core/custom_button_responsive.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../providers/game/game_provider.dart';
 import '../../providers/core/auth_provider.dart';
@@ -12,6 +11,12 @@ import '../../providers/economy/season_provider.dart';
 import '../../providers/economy/store_provider.dart';
 import '../../config/api_config.dart';
 import '../../services/api_service.dart';
+import '../../services/ad_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../widgets/core/loading_logo.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import '../../widgets/profile/cosmetic_avatar.dart';
 import '../../widgets/economy/vip_badge_widget.dart';
 import './team_details_screen.dart';
@@ -81,6 +86,11 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
       wsProv.addListener(_onWebSocketEvent);
       final storeProv = Provider.of<StoreProvider>(context, listen: false);
       storeProv.loadAllData();
+      final isVip =
+          Provider.of<AuthProvider>(context, listen: false).currentUser?.isVip ??
+              false;
+      Provider.of<AdService>(context, listen: false)
+          .showInterstitialAfterMatch(isVip: isVip);
     });
   }
 
@@ -254,19 +264,19 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
     final correctAnswers = _results['correctAnswers'] ?? 0;
     final totalQuestions = _results['totalQuestions'] ?? 1;
     _accuracy = (correctAnswers / totalQuestions) * 100;
-    
+
     if (_accuracy >= 80) {
       _performance = 'Excelente!';
-      _performanceColor = const Color(0xFF10B981);
+      _performanceColor = AppColors.accentMint;
     } else if (_accuracy >= 60) {
       _performance = 'Muito Bom!';
-      _performanceColor = const Color(0xFF6366F1);
+      _performanceColor = AppColors.accentSky;
     } else if (_accuracy >= 40) {
       _performance = 'Bom!';
-      _performanceColor = const Color(0xFFF59E0B);
+      _performanceColor = AppColors.accentGold;
     } else {
       _performance = 'Continue Tentando!';
-      _performanceColor = const Color(0xFFEF4444);
+      _performanceColor = AppColors.accentCoral;
     }
   }
 
@@ -291,113 +301,117 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
     final isDuelMode = roomProv.currentRoom?.gameMode == GameMode.DUEL;
     final isKahootMode = roomProv.currentRoom?.gameMode == GameMode.KAHOOT;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF0F172A),
-              Color(0xFF1E293B),
+    return NeoScaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+          child: Column(
+            children: [
+              SizedBox(height: isSmallScreen ? 10 : 20),
+              if (isDuelMode || isKahootMode || (!isSolo && !isSeason && _finalLeaderboard.isNotEmpty))
+                ScaleTransition(
+                  scale: _scaleAnimation,
+                  child: _buildWinnerBanner(isSmallScreen),
+                )
+              else
+                ScaleTransition(
+                  scale: _scaleAnimation,
+                  child: _buildSoloBanner(isSmallScreen),
+                ),
+              SizedBox(height: isSmallScreen ? 20 : 28),
+              if (isTeamMode) ...[
+                SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildTeamResultsCard(isSmallScreen),
+                ),
+                SizedBox(height: isSmallScreen ? 18 : 24),
+              ],
+              if (isDuelMode) ...[
+                SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildDuelResultsCard(isSmallScreen),
+                ),
+                SizedBox(height: isSmallScreen ? 18 : 24),
+              ],
+              if (isKahootMode) ...[
+                SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildFinalLeaderboardSection(isSmallScreen),
+                ),
+                SizedBox(height: isSmallScreen ? 18 : 24),
+              ],
+              SlideTransition(
+                position: _slideAnimation,
+                child: _buildMainResultsCard(isSmallScreen, args),
+              ),
+              SizedBox(height: isSmallScreen ? 18 : 24),
+              if (_results['isBossLevel'] == true) ...[
+                SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildBossResultSection(isSmallScreen),
+                ),
+                SizedBox(height: isSmallScreen ? 18 : 24),
+              ],
+              SlideTransition(
+                position: _slideAnimation,
+                child: _buildDetailedStats(isSmallScreen),
+              ),
+              SizedBox(height: isSmallScreen ? 18 : 24),
+              SlideTransition(
+                position: _slideAnimation,
+                child: _buildAccuracyChart(isSmallScreen),
+              ),
+              SizedBox(height: isSmallScreen ? 18 : 24),
+              if (!isKahootMode && !isSolo && !isDuelMode) ...[
+                SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildFinalLeaderboardSection(isSmallScreen),
+                ),
+                SizedBox(height: isSmallScreen ? 20 : 28),
+              ],
+              _buildActionButtons(isSmallScreen, isTeamMode, isSolo, isDuelMode, isKahootMode),
+              const SizedBox(height: 16),
             ],
           ),
         ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-            child: Column(
-              children: [
-                SizedBox(height: isSmallScreen ? 20 : 40),
-                
-                // Título e banner de resultado/vencedor
-                if (isDuelMode || isKahootMode || (!isSolo && !isSeason && _finalLeaderboard.isNotEmpty)) ...[
-                  ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: _buildWinnerBanner(isSmallScreen),
-                  ),
-                ] else ...[
-                  ScaleTransition(
-                    scale: _scaleAnimation,
-                    child: _buildSoloBanner(isSmallScreen),
-                  ),
-                ],
-                
-                SizedBox(height: isSmallScreen ? 32 : 48),
+      ),
+    );
+  }
 
-                if (isTeamMode) ...[
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: _buildTeamResultsCard(isSmallScreen),
-                  ),
-                  SizedBox(height: isSmallScreen ? 24 : 32),
-                ],
-                
-                if (isDuelMode) ...[
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: _buildDuelResultsCard(isSmallScreen),
-                  ),
-                  SizedBox(height: isSmallScreen ? 24 : 32),
-                ],
-                
-                if (isKahootMode) ...[
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: _buildFinalLeaderboardSection(isSmallScreen),
-                  ),
-                  SizedBox(height: isSmallScreen ? 24 : 32),
-                ],
-                
-                // Card de resultados principais
-                SlideTransition(
-                  position: _slideAnimation,
-                  child: _buildMainResultsCard(isSmallScreen, args),
+  Widget _buildBannerContainer({
+    required Color borderColor,
+    required String? resolvedBanner,
+    required Widget child,
+  }) {
+    final nb = context.nb;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: nb.heroBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 2.5),
+        boxShadow: nb.cardShadow(),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          children: [
+            if (resolvedBanner != null)
+              Positioned.fill(
+                child: CachedNetworkImage(
+                  imageUrl: resolvedBanner,
+                  httpHeaders: ApiService.token != null
+                      ? {'Authorization': 'Bearer ${ApiService.token}'}
+                      : null,
+                  fit: BoxFit.cover,
+                  color: Colors.black.withValues(alpha: 0.62),
+                  colorBlendMode: BlendMode.darken,
+                  placeholder: (_, __) => Container(color: nb.heroBg),
+                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
                 ),
-                
-                SizedBox(height: isSmallScreen ? 24 : 32),
-                
-                // Card de Boss
-                if (_results['isBossLevel'] == true) ...[
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: _buildBossResultSection(isSmallScreen),
-                  ),
-                  SizedBox(height: isSmallScreen ? 24 : 32),
-                ],
-                
-                // Estatísticas detalhadas
-                SlideTransition(
-                  position: _slideAnimation,
-                  child: _buildDetailedStats(isSmallScreen),
-                ),
-                
-                SizedBox(height: isSmallScreen ? 24 : 32),
-                
-                // Gráfico de acurácia
-                SlideTransition(
-                  position: _slideAnimation,
-                  child: _buildAccuracyChart(isSmallScreen),
-                ),
-
-                SizedBox(height: isSmallScreen ? 24 : 32),
-
-                if (!isKahootMode && !isSolo && !isDuelMode) ...[
-                  // Final Leaderboard (apenas para Team)
-                  SlideTransition(
-                    position: _slideAnimation,
-                    child: _buildFinalLeaderboardSection(isSmallScreen),
-                  ),
-                ],
-                
-                SizedBox(height: isSmallScreen ? 32 : 48),
-                
-                // Botões de ação
-                _buildActionButtons(isSmallScreen, isTeamMode, isSolo, isDuelMode, isKahootMode),
-              ],
-            ),
-          ),
+              ),
+            child,
+          ],
         ),
       ),
     );
@@ -408,6 +422,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
       return const SizedBox.shrink();
     }
 
+    final nb = context.nb;
     final authProvider = context.watch<AuthProvider>();
     final currentUser = authProvider.currentUser;
     final storeProvider = context.watch<StoreProvider>();
@@ -423,79 +438,51 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
     }
 
     if (winner == null) {
-      // Empate
       final bannerUrl = storeProvider.getBannerUrl(currentUser?.activeBannerId);
       final resolvedBanner = ApiConfig.resolveAssetUrl(bannerUrl);
+      final p1Name = FormatUtils.formatPublicUsername(player1.username);
+      final p2Name = player2 != null ? FormatUtils.formatPublicUsername(player2.username) : '';
 
-      return Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E293B),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.amber.withValues(alpha: 0.5), width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.amber.withValues(alpha: 0.25),
-              blurRadius: 20,
-              spreadRadius: 4,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: Stack(
+      return _buildBannerContainer(
+        borderColor: AppColors.accentGold,
+        resolvedBanner: resolvedBanner,
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 26 : 34, horizontal: 16),
+          child: Column(
             children: [
-              if (resolvedBanner != null)
-                Positioned.fill(
-                  child: CachedNetworkImage(
-                    imageUrl: resolvedBanner,
-                    httpHeaders: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
-                    fit: BoxFit.cover,
-                    color: Colors.black.withValues(alpha: 0.55),
-                    colorBlendMode: BlendMode.darken,
-                    placeholder: (context, url) => Container(color: const Color(0xFF1E293B)),
-                    errorWidget: (context, url, error) => const SizedBox.shrink(),
+              const NeoPill(
+                label: 'EMPATE!',
+                icon: Icons.handshake_rounded,
+                backgroundColor: AppColors.accentGold,
+                textColor: AppColors.onBrightInk,
+                iconColor: AppColors.onBrightInk,
+                fontSize: 16,
+                padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CosmeticAvatar(
+                    radius: isSmallScreen ? 34 : 44,
+                    avatarUrl: player1.avatar,
+                    username: p1Name,
+                    activeAvatarId: player1.activeAvatarId,
+                    activeFrameId: player1.activeFrameId,
+                    isVip: player1.isVip,
                   ),
-                ),
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 28 : 40, horizontal: 16),
-                child: Column(
-                  children: [
-                    Text(
-                      'EMPATE!',
-                      style: TextStyle(
-                        fontSize: isSmallScreen ? 24 : 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amber,
-                        letterSpacing: 2,
-                      ),
+                  if (player2 != null) ...[
+                    const SizedBox(width: 20),
+                    CosmeticAvatar(
+                      radius: isSmallScreen ? 34 : 44,
+                      avatarUrl: player2.avatar,
+                      username: p2Name,
+                      activeAvatarId: player2.activeAvatarId,
+                      activeFrameId: player2.activeFrameId,
+                      isVip: player2.isVip,
                     ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CosmeticAvatar(
-                          radius: isSmallScreen ? 36 : 46,
-                          avatarUrl: player1.avatar,
-                          username: player1.username,
-                          activeAvatarId: player1.activeAvatarId,
-                          activeFrameId: player1.activeFrameId,
-                          isVip: player1.isVip,
-                        ),
-                        const SizedBox(width: 20),
-                        if (player2 != null)
-                          CosmeticAvatar(
-                            radius: isSmallScreen ? 36 : 46,
-                            avatarUrl: player2.avatar,
-                            username: player2.username,
-                            activeAvatarId: player2.activeAvatarId,
-                            activeFrameId: player2.activeFrameId,
-                            isVip: player2.isVip,
-                          ),
-                      ],
-                    )
                   ],
-                ),
+                ],
               ),
             ],
           ),
@@ -503,265 +490,156 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
       );
     }
 
-    // Identifica se o jogador logado é o vencedor
     final isWinner = currentUser != null &&
         (winner.userId == currentUser.id ||
-         winner.username.trim().toLowerCase() == currentUser.username.trim().toLowerCase());
+            winner.username.trim().toLowerCase() == currentUser.username.trim().toLowerCase());
 
-    // Obter banner do vencedor
     final bannerId = winner.activeBannerId ?? (isWinner ? currentUser.activeBannerId : null);
     final bannerUrl = storeProvider.getBannerUrl(bannerId) ??
         (isWinner ? storeProvider.getBannerUrl(currentUser.activeBannerId) : null);
     final resolvedBanner = ApiConfig.resolveAssetUrl(bannerUrl);
-
-    const statusColor = Color(0xFF10B981);
+    final primaryInk = resolvedBanner != null ? Colors.white : nb.ink;
+    final secondaryInk = resolvedBanner != null ? Colors.white70 : nb.mutedInk;
+    final winnerName = FormatUtils.formatPublicUsername(winner.username);
     final mainStatusText = isWinner ? 'VOCÊ É O VENCEDOR!' : 'VENCEDOR';
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: statusColor.withValues(alpha: 0.6), width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: statusColor.withValues(alpha: 0.25),
-            blurRadius: 20,
-            spreadRadius: 4,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          children: [
-            if (resolvedBanner != null)
-              Positioned.fill(
-                child: CachedNetworkImage(
-                  imageUrl: resolvedBanner,
-                  httpHeaders: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
-                  fit: BoxFit.cover,
-                  color: Colors.black.withValues(alpha: 0.55),
-                  colorBlendMode: BlendMode.darken,
-                  placeholder: (context, url) => Container(color: const Color(0xFF1E293B)),
-                  errorWidget: (context, url, error) => const SizedBox.shrink(),
+    return _buildBannerContainer(
+      borderColor: AppColors.accentMint,
+      resolvedBanner: resolvedBanner,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 26 : 36, horizontal: 16),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const NeoIconTile(
+                icon: Icons.emoji_events_rounded,
+                backgroundColor: AppColors.accentGold,
+                size: 46,
+                iconSize: 24,
+              ),
+              const SizedBox(height: 12),
+              CosmeticAvatar(
+                radius: isSmallScreen ? 46 : 60,
+                avatarUrl: winner.avatar,
+                username: winnerName,
+                activeAvatarId: winner.activeAvatarId,
+                activeFrameId: winner.activeFrameId,
+                isVip: winner.isVip,
+              ),
+              const SizedBox(height: 14),
+              VipUsernameText(
+                username: winnerName,
+                isVip: winner.isVip,
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 22 : 28,
+                  fontWeight: FontWeight.w800,
+                  color: primaryInk,
                 ),
               ),
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 32 : 48, horizontal: 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    clipBehavior: Clip.none,
-                    children: [
-                      CosmeticAvatar(
-                        radius: isSmallScreen ? 50 : 70,
-                        avatarUrl: winner.avatar,
-                        username: winner.username,
-                        activeAvatarId: winner.activeAvatarId,
-                        activeFrameId: winner.activeFrameId,
-                        isVip: winner.isVip,
-                      ),
-                      // Coroa do vencedor
-                      Positioned(
-                        top: isSmallScreen ? -35 : -45,
-                        child: Icon(
-                          Icons.emoji_events,
-                          size: isSmallScreen ? 50 : 70,
-                          color: Colors.amberAccent,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: isSmallScreen ? 16 : 24),
-                  VipUsernameText(
-                    username: winner.username,
-                    isVip: winner.isVip,
-                    style: TextStyle(
-                      fontSize: isSmallScreen ? 24 : 32,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: statusColor.withValues(alpha: 0.6), width: 1.5),
-                    ),
-                    child: Text(
-                      mainStatusText,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: isSmallScreen ? 16 : 20,
-                        fontWeight: FontWeight.w900,
-                        color: const Color(0xFF34D399),
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ),
-                  if (isWinner) ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Parabéns pela grande vitória!',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF6EE7B7),
-                      ),
-                    ),
-                  ],
-                ],
+              const SizedBox(height: 10),
+              NeoPill(
+                label: mainStatusText,
+                backgroundColor: AppColors.accentMint,
+                textColor: AppColors.onBrightInk,
+                fontSize: isSmallScreen ? 14 : 16,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               ),
-            ),
+              if (isWinner) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Parabéns pela grande vitória!',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: secondaryInk,
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
         ),
       ),
     );
   }
 
   Widget _buildSoloBanner(bool isSmallScreen) {
+    final nb = context.nb;
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.currentUser;
-
     if (user == null) return const SizedBox.shrink();
 
     final storeProvider = context.watch<StoreProvider>();
     final bannerUrl = storeProvider.getBannerUrl(user.activeBannerId);
     final resolvedBanner = ApiConfig.resolveAssetUrl(bannerUrl);
-    
-    final isSuccess = _accuracy >= 50.0;
-    final color = isSuccess ? _performanceColor : const Color(0xFFEF4444);
-    final mainStatusText = isSuccess ? 'VOCÊ É O VENCEDOR!' : 'OPS! ATÉ A PRÓXIMA...';
+    final primaryInk = resolvedBanner != null ? Colors.white : nb.ink;
+    final secondaryInk = resolvedBanner != null ? Colors.white70 : nb.mutedInk;
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: color.withValues(alpha: 0.6), width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.25),
-            blurRadius: 20,
-            spreadRadius: 4,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          children: [
-            if (resolvedBanner != null)
-              Positioned.fill(
-                child: CachedNetworkImage(
-                  imageUrl: resolvedBanner,
-                  httpHeaders: ApiService.token != null ? {'Authorization': 'Bearer ${ApiService.token}'} : null,
-                  fit: BoxFit.cover,
-                  color: Colors.black.withValues(alpha: 0.55),
-                  colorBlendMode: BlendMode.darken,
-                  placeholder: (context, url) => Container(color: const Color(0xFF1E293B)),
-                  errorWidget: (context, url, error) => const SizedBox.shrink(),
+    final isSuccess = _accuracy >= 50.0;
+    final statusBadgeColor = isSuccess ? _performanceColor : AppColors.accentCoral;
+    final mainStatusText = isSuccess ? 'EXCELENTE PARTIDA!' : 'OPS! ATÉ A PRÓXIMA...';
+    final statusIcon = _accuracy >= 80
+        ? Icons.emoji_events_rounded
+        : isSuccess
+            ? Icons.thumb_up_rounded
+            : Icons.refresh_rounded;
+    final displayName = FormatUtils.formatPublicUsername(user.username);
+
+    return _buildBannerContainer(
+      borderColor: statusBadgeColor,
+      resolvedBanner: resolvedBanner,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 26 : 36, horizontal: 16),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              NeoIconTile(
+                icon: statusIcon,
+                backgroundColor: statusBadgeColor,
+                size: 46,
+                iconSize: 24,
+              ),
+              const SizedBox(height: 12),
+              CosmeticAvatar(
+                radius: isSmallScreen ? 46 : 60,
+                avatarUrl: user.avatar,
+                username: displayName,
+                activeAvatarId: user.activeAvatarId,
+                activeFrameId: user.activeFrameId,
+                isVip: user.isVip,
+              ),
+              const SizedBox(height: 14),
+              VipUsernameText(
+                username: displayName,
+                isVip: user.isVip,
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 22 : 28,
+                  fontWeight: FontWeight.w800,
+                  color: primaryInk,
                 ),
               ),
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 32 : 48, horizontal: 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    clipBehavior: Clip.none,
-                    children: [
-                      CosmeticAvatar(
-                        radius: isSmallScreen ? 50 : 70,
-                        avatarUrl: user.avatar,
-                        username: user.username,
-                        activeAvatarId: user.activeAvatarId,
-                        activeFrameId: user.activeFrameId,
-                        isVip: user.isVip,
-                      ),
-                      if (_accuracy >= 80)
-                        Positioned(
-                          top: isSmallScreen ? -35 : -45,
-                          child: Icon(
-                            Icons.emoji_events,
-                            size: isSmallScreen ? 50 : 70,
-                            color: Colors.amberAccent,
-                          ),
-                        )
-                      else if (isSuccess)
-                        Positioned(
-                          top: isSmallScreen ? -25 : -35,
-                          child: Icon(
-                            _accuracy >= 60 ? Icons.star : Icons.thumb_up,
-                            size: isSmallScreen ? 40 : 50,
-                            color: color,
-                          ),
-                        )
-                      else
-                        Positioned(
-                          top: isSmallScreen ? -25 : -35,
-                          child: Icon(
-                            Icons.sentiment_dissatisfied_rounded,
-                            size: isSmallScreen ? 40 : 50,
-                            color: const Color(0xFFF87171),
-                          ),
-                        ),
-                    ],
-                  ),
-                  SizedBox(height: isSmallScreen ? 16 : 24),
-                  VipUsernameText(
-                    username: user.username,
-                    isVip: user.isVip,
-                    style: TextStyle(
-                      fontSize: isSmallScreen ? 24 : 32,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: color.withValues(alpha: 0.6), width: 1.5),
-                    ),
-                    child: Text(
-                      mainStatusText,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: isSmallScreen ? 16 : 20,
-                        fontWeight: FontWeight.w900,
-                        color: isSuccess ? (color == const Color(0xFF10B981) ? const Color(0xFF34D399) : color) : const Color(0xFFFCA5A5),
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _performance,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: color,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 10),
+              NeoPill(
+                label: mainStatusText,
+                backgroundColor: statusBadgeColor,
+                textColor: AppColors.onBrightInk,
+                fontSize: isSmallScreen ? 14 : 16,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                _performance,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: secondaryInk,
+                ),
+              ),
+            ],
           ),
-        ],
         ),
       ),
     );
@@ -769,22 +647,22 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
 
 
   Widget _buildTeamResultsCard(bool isSmallScreen) {
+    final nb = context.nb;
     if (_loadingLeaderboard) {
-      return Container(
-        width: double.infinity,
+      return NeoCard(
+        backgroundColor: nb.surface,
         padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
-        decoration: _cardDecoration(),
-        child: const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1))),
+        child: const Center(child: LoadingLogo(size: 48)),
       );
     }
-    
+
     if (_leaderboardError || _finalLeaderboard.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    int redScore = 0;
-    int blueScore = 0;
-    for (var entry in _finalLeaderboard) {
+    var redScore = 0;
+    var blueScore = 0;
+    for (final entry in _finalLeaderboard) {
       if (entry.team == TeamColor.RED) {
         redScore += entry.score;
       } else if (entry.team == TeamColor.BLUE) {
@@ -800,123 +678,119 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
     Color winnerColor;
     TeamColor? winningTeam;
     if (redScore > blueScore) {
-      winnerText = 'Vitória da Equipa RED!';
-      winnerColor = Colors.redAccent;
+      winnerText = 'Vitória da Equipa VERMELHA!';
+      winnerColor = AppColors.accentCoral;
       winningTeam = TeamColor.RED;
     } else if (blueScore > redScore) {
-      winnerText = 'Vitória da Equipa BLUE!';
-      winnerColor = Colors.blueAccent;
+      winnerText = 'Vitória da Equipa AZUL!';
+      winnerColor = AppColors.accentSky;
       winningTeam = TeamColor.BLUE;
     } else {
       winnerText = 'Empate!';
-      winnerColor = Colors.amber;
+      winnerColor = AppColors.accentGold;
       winningTeam = null;
     }
 
-    double total = (redScore + blueScore).toDouble();
-    double redPercentage = total > 0 ? redScore / total : 0.5;
-
-    final winningMembers = winningTeam != null 
+    final total = (redScore + blueScore).toDouble();
+    final redPercentage = total > 0 ? redScore / total : 0.5;
+    final winningMembers = winningTeam != null
         ? _finalLeaderboard.where((e) => e.team == winningTeam).toList()
         : <LeaderboardEntry>[];
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: winnerColor.withValues(alpha: 0.5), width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: winnerColor.withValues(alpha: 0.2),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: winnerColor,
+      borderWidth: 2.5,
+      padding: EdgeInsets.all(isSmallScreen ? 18 : 24),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.emoji_events, color: winnerColor, size: isSmallScreen ? 28 : 36),
-              const SizedBox(width: 8),
-              Text(
-                winnerText,
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 20 : 24,
-                  fontWeight: FontWeight.bold,
-                  color: winnerColor,
-                ),
-              ),
-            ],
+          NeoPill(
+            label: winnerText,
+            icon: Icons.emoji_events_rounded,
+            backgroundColor: winnerColor,
+            textColor: AppColors.onBrightInk,
+            iconColor: AppColors.onBrightInk,
+            fontSize: isSmallScreen ? 14 : 16,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           ),
-          
           if (winningMembers.isNotEmpty) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
             Wrap(
-              spacing: 16,
-              runSpacing: 16,
+              spacing: 14,
+              runSpacing: 14,
               alignment: WrapAlignment.center,
               children: winningMembers.map((member) {
+                final name = FormatUtils.formatPublicUsername(member.username);
                 return Column(
                   children: [
                     CosmeticAvatar(
-                      radius: isSmallScreen ? 25 : 35,
+                      radius: isSmallScreen ? 24 : 32,
                       avatarUrl: member.avatar,
-                      username: member.username,
+                      username: name,
                       activeAvatarId: member.activeAvatarId,
                       activeFrameId: member.activeFrameId,
                       isVip: member.isVip,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     VipUsernameText(
-                      username: member.username,
+                      username: name,
                       isVip: member.isVip,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        color: nb.ink,
                       ),
-                    )
+                    ),
                   ],
                 );
               }).toList(),
             ),
           ],
-          
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('$redScore PTS', style: const TextStyle(color: Colors.redAccent, fontSize: 20, fontWeight: FontWeight.bold)),
-              const Text('VS', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
-              Text('$blueScore PTS', style: const TextStyle(color: Colors.blueAccent, fontSize: 20, fontWeight: FontWeight.bold)),
+              NeoPill(
+                label: '$redScore PTS',
+                backgroundColor: AppColors.accentCoral,
+                textColor: AppColors.onBrightInk,
+                tabularNumbers: true,
+              ),
+              Text(
+                'VS',
+                style: TextStyle(
+                  color: nb.ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+              NeoPill(
+                label: '$blueScore PTS',
+                backgroundColor: AppColors.accentSky,
+                textColor: AppColors.onBrightInk,
+                tabularNumbers: true,
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: SizedBox(
-              height: 20,
+          Container(
+            height: 18,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: nb.border, width: 2),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
               child: Row(
                 children: [
                   Expanded(
-                    flex: (redPercentage * 100).toInt() == 0 ? 1 : (redPercentage * 100).toInt(),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(colors: [Colors.red, Colors.redAccent]),
-                      ),
-                    ),
+                    flex: (redPercentage * 100).round().clamp(1, 99),
+                    child: Container(color: AppColors.accentCoral),
                   ),
                   Expanded(
-                    flex: ((1 - redPercentage) * 100).toInt() == 0 ? 1 : ((1 - redPercentage) * 100).toInt(),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(colors: [Colors.blueAccent, Colors.blue]),
-                      ),
-                    ),
+                    flex: ((1 - redPercentage) * 100).round().clamp(1, 99),
+                    child: Container(color: AppColors.accentSky),
                   ),
                 ],
               ),
@@ -928,343 +802,440 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
   }
 
   Widget _buildDuelResultsCard(bool isSmallScreen) {
+    final nb = context.nb;
     if (_loadingLeaderboard) {
-      return Container(
-        width: double.infinity,
+      return NeoCard(
+        backgroundColor: nb.surface,
         padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
-        decoration: _cardDecoration(),
-        child: const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1))),
+        child: const Center(child: LoadingLogo(size: 48)),
       );
     }
-    
+
     if (_leaderboardError || _finalLeaderboard.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    // Expecting 2 players for DUEL
     final player1 = _finalLeaderboard.isNotEmpty ? _finalLeaderboard[0] : null;
     final player2 = _finalLeaderboard.length > 1 ? _finalLeaderboard[1] : null;
-
     if (player1 == null) return const SizedBox.shrink();
 
     final currentUsername = Provider.of<AuthProvider>(context, listen: false).currentUser?.username;
+    final p1Name = FormatUtils.formatPublicUsername(player1.username);
+    final p2Name = player2 != null ? FormatUtils.formatPublicUsername(player2.username) : '';
+
     String winnerText;
     Color winnerColor;
-    
     if (player2 == null) {
       final isMe = currentUsername != null && currentUsername == player1.username;
-      winnerText = isMe ? 'Você é o Vencedor!' : 'Vencedor: ${player1.username}';
-      winnerColor = const Color(0xFF10B981);
+      winnerText = isMe ? 'Você é o Vencedor!' : 'Vencedor: $p1Name';
+      winnerColor = AppColors.accentMint;
     } else if (player1.score > player2.score) {
       if (currentUsername != null && currentUsername == player1.username) {
         winnerText = 'Você é o Vencedor!';
-        winnerColor = const Color(0xFF10B981);
+        winnerColor = AppColors.accentMint;
       } else if (currentUsername != null && currentUsername == player2.username) {
         winnerText = 'Ops! Até à próxima...';
-        winnerColor = const Color(0xFFEF4444);
+        winnerColor = AppColors.accentCoral;
       } else {
-        winnerText = 'Vencedor: ${player1.username}!';
-        winnerColor = const Color(0xFF10B981);
+        winnerText = 'Vencedor: $p1Name!';
+        winnerColor = AppColors.accentMint;
       }
     } else if (player2.score > player1.score) {
       if (currentUsername != null && currentUsername == player2.username) {
         winnerText = 'Você é o Vencedor!';
-        winnerColor = const Color(0xFF10B981);
+        winnerColor = AppColors.accentMint;
       } else if (currentUsername != null && currentUsername == player1.username) {
         winnerText = 'Ops! Até à próxima...';
-        winnerColor = const Color(0xFFEF4444);
+        winnerColor = AppColors.accentCoral;
       } else {
-        winnerText = 'Vencedor: ${player2.username}!';
-        winnerColor = const Color(0xFF10B981);
+        winnerText = 'Vencedor: $p2Name!';
+        winnerColor = AppColors.accentMint;
       }
     } else {
       winnerText = 'Empate!';
-      winnerColor = Colors.amber;
+      winnerColor = AppColors.accentGold;
     }
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: winnerColor.withValues(alpha: 0.5), width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: winnerColor.withValues(alpha: 0.2),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: winnerColor,
+      borderWidth: 2.5,
+      padding: EdgeInsets.all(isSmallScreen ? 18 : 24),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.emoji_events, color: winnerColor, size: isSmallScreen ? 28 : 36),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  winnerText,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 20 : 24,
-                    fontWeight: FontWeight.bold,
-                    color: winnerColor,
-                  ),
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+          NeoPill(
+            label: winnerText,
+            icon: Icons.emoji_events_rounded,
+            backgroundColor: winnerColor,
+            textColor: AppColors.onBrightInk,
+            iconColor: AppColors.onBrightInk,
+            fontSize: isSmallScreen ? 14 : 16,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           ),
-          const SizedBox(height: 24),
-          if (player2 != null)
+          if (player2 != null) ...[
+            const SizedBox(height: 20),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Column(
                     children: [
                       VipUsernameText(
-                        username: player1.username,
+                        username: p1Name,
                         isVip: player1.isVip,
-                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                      Text('${player1.score} PTS', style: TextStyle(color: player1.score >= player2.score ? const Color(0xFF10B981) : Colors.redAccent, fontSize: 20, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      NeoPill(
+                        label: '${player1.score} PTS',
+                        backgroundColor: player1.score >= player2.score
+                            ? AppColors.accentMint
+                            : AppColors.accentCoral,
+                        textColor: AppColors.onBrightInk,
+                        tabularNumbers: true,
+                      ),
                     ],
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text('VS', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 18, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'VS',
+                    style: TextStyle(
+                      color: nb.mutedInk,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
                 ),
                 Expanded(
                   child: Column(
                     children: [
                       VipUsernameText(
-                        username: player2.username,
+                        username: p2Name,
                         isVip: player2.isVip,
-                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                      Text('${player2.score} PTS', style: TextStyle(color: player2.score >= player1.score ? const Color(0xFF10B981) : Colors.redAccent, fontSize: 20, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      NeoPill(
+                        label: '${player2.score} PTS',
+                        backgroundColor: player2.score >= player1.score
+                            ? AppColors.accentMint
+                            : AppColors.accentCoral,
+                        textColor: AppColors.onBrightInk,
+                        tabularNumbers: true,
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
+          ],
         ],
       ),
     );
   }
 
   Widget _buildFinalLeaderboardSection(bool isSmallScreen) {
+    final nb = context.nb;
     if (_loadingLeaderboard) {
-      return Container(
-        width: double.infinity,
+      return NeoCard(
+        backgroundColor: nb.surface,
         padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-        decoration: _cardDecoration(),
-        child: const Row(
+        child: Row(
           children: [
-            SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6366F1))),
-            SizedBox(width: 12),
-            Text('Carregando ranking final...', style: TextStyle(color: Colors.white70)),
+            const LoadingLogo(size: 28),
+            const SizedBox(width: 12),
+            Text(
+              'Carregando ranking final...',
+              style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w700),
+            ),
           ],
         ),
       );
     }
     if (_leaderboardError) {
-      return _simpleInfoCard('Não foi possível carregar o ranking final.', Icons.error_outline, const Color(0xFFEF4444), isSmallScreen);
+      return _simpleInfoCard(
+        'Não foi possível carregar o ranking final.',
+        Icons.error_outline_rounded,
+        AppColors.accentCoral,
+        isSmallScreen,
+      );
     }
     if (_finalLeaderboard.isEmpty) {
-      return _simpleInfoCard('Ranking indisponível.', Icons.info_outline, const Color(0xFF6366F1), isSmallScreen);
+      return _simpleInfoCard(
+        'Ranking indisponível.',
+        Icons.info_outline_rounded,
+        AppColors.accentSky,
+        isSmallScreen,
+      );
     }
 
-    return Container(
-      width: double.infinity,
+    return NeoCard(
+      backgroundColor: nb.surface,
       padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.leaderboard, color: Color(0xFF6366F1)),
-              SizedBox(width: 8),
-              Text('Ranking Final', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+              const NeoIconTile(
+                icon: Icons.leaderboard_rounded,
+                backgroundColor: AppColors.accentGold,
+                size: 36,
+                iconSize: 20,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Ranking Final',
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          ..._finalLeaderboard.map((e) => _buildLeaderboardRow(e, isSmallScreen, highlight: _myEntry != null && _myEntry!.userId == e.userId)),
+          ..._finalLeaderboard.map(
+            (e) => _buildLeaderboardRow(
+              e,
+              isSmallScreen,
+              highlight: _myEntry != null && _myEntry!.userId == e.userId,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildLeaderboardRow(LeaderboardEntry entry, bool isSmallScreen, {bool highlight = false, bool isPlayerRow = false}) {
+  Widget _buildLeaderboardRow(
+    LeaderboardEntry entry,
+    bool isSmallScreen, {
+    bool highlight = false,
+    bool isPlayerRow = false,
+  }) {
+    final nb = context.nb;
+    final displayName = FormatUtils.formatPublicUsername(entry.username);
+    final Color rankColor = switch (entry.position) {
+      1 => AppColors.accentGold,
+      2 => nb.surfaceAlt,
+      3 => AppColors.accentCoral,
+      _ => nb.surface,
+    };
+
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: isSmallScreen ? 8 : 10),
+      padding: EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: isSmallScreen ? 8 : 10,
+      ),
       decoration: BoxDecoration(
-        color: highlight ? const Color(0xFF6366F1).withValues(alpha: 0.15) : const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: highlight ? const Color(0xFF6366F1) : const Color(0xFF334155)),
+        color: highlight ? nb.pillPink : nb.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: highlight ? AppColors.accentPink : nb.border,
+          width: highlight ? 2 : 1.5,
+        ),
       ),
       child: Row(
         children: [
-          Text('#${entry.position}', style: TextStyle(color: Colors.white, fontSize: isSmallScreen ? 12 : 14, fontWeight: FontWeight.bold)),
+          Container(
+            width: 30,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: rankColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: nb.border, width: 1.5),
+            ),
+            child: Text(
+              '#${entry.position}',
+              style: TextStyle(
+                color: (entry.position == 1 || entry.position == 3)
+                    ? AppColors.onBrightInk
+                    : nb.ink,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: isPlayerRow
                 ? Text(
                     'Você',
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white70, fontSize: isSmallScreen ? 12 : 14, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontSize: isSmallScreen ? 13 : 14,
+                      fontWeight: FontWeight.w800,
+                    ),
                   )
                 : VipUsernameText(
-                    username: entry.username,
+                    username: displayName,
                     isVip: entry.isVip,
-                    style: TextStyle(color: Colors.white70, fontSize: isSmallScreen ? 12 : 14, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontSize: isSmallScreen ? 13 : 14,
+                      fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+                    ),
                   ),
           ),
           const SizedBox(width: 10),
-          Text('${entry.score} pts', style: TextStyle(color: const Color(0xFF10B981), fontSize: isSmallScreen ? 12 : 14, fontWeight: FontWeight.w600)),
+          Text(
+            '${entry.score} pts',
+            style: TextStyle(
+              color: nb.ink,
+              fontSize: isSmallScreen ? 12 : 14,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
           const SizedBox(width: 10),
-          Text('${entry.correctAnswers}/${entry.totalAnswers}', style: TextStyle(color: Colors.grey, fontSize: isSmallScreen ? 11 : 12)),
-        ],
-      ),
-    );
-  }
-
-  Widget _simpleInfoCard(String text, IconData icon, Color color, bool isSmallScreen) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 14 : 18),
-      decoration: _cardDecoration(),
-      child: Row(
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(text, style: TextStyle(color: Colors.white70, fontSize: isSmallScreen ? 12 : 14)),
+          Text(
+            '${entry.correctAnswers}/${entry.totalAnswers}',
+            style: TextStyle(
+              color: nb.mutedInk,
+              fontSize: isSmallScreen ? 11 : 12,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ],
       ),
     );
   }
 
-  BoxDecoration _cardDecoration() => BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF334155)),
-      );
+  Widget _simpleInfoCard(
+    String text,
+    IconData icon,
+    Color color,
+    bool isSmallScreen,
+  ) {
+    final nb = context.nb;
+    return NeoCard(
+      backgroundColor: nb.surface,
+      padding: EdgeInsets.all(isSmallScreen ? 14 : 18),
+      child: Row(
+        children: [
+          NeoIconTile(
+            icon: icon,
+            backgroundColor: color,
+            size: 36,
+            iconSize: 20,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: isSmallScreen ? 13 : 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildMainResultsCard(bool isSmallScreen, Map<String, dynamic>? args) {
+    final nb = context.nb;
     final correctAnswers = _results['correctAnswers'] ?? 0;
     final totalQuestions = _results['totalQuestions'] ?? 1;
     final totalPoints = _results['totalPoints'] ?? 0;
-    
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF334155)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
+
+    return NeoCard(
+      backgroundColor: nb.surface,
+      padding: EdgeInsets.all(isSmallScreen ? 18 : 24),
       child: Column(
         children: [
           Text(
             'Desempenho Individual',
             style: TextStyle(
               fontSize: isSmallScreen ? 16 : 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              color: nb.ink,
             ),
           ),
-          SizedBox(height: isSmallScreen ? 16 : 24),
-          // Pontuação principal
+          SizedBox(height: isSmallScreen ? 14 : 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
                 '$correctAnswers',
                 style: TextStyle(
-                  fontSize: isSmallScreen ? 48 : 64,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF10B981),
+                  fontSize: isSmallScreen ? 46 : 60,
+                  fontWeight: FontWeight.w800,
+                  color: _performanceColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               Text(
                 '/$totalQuestions',
                 style: TextStyle(
-                  fontSize: isSmallScreen ? 24 : 32,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey[400],
+                  fontSize: isSmallScreen ? 22 : 28,
+                  fontWeight: FontWeight.w700,
+                  color: nb.mutedInk,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
-          
-          const SizedBox(height: 8),
-          
+          const SizedBox(height: 6),
           Text(
             'Respostas Corretas',
             style: TextStyle(
-              fontSize: isSmallScreen ? 16 : 18,
-              color: Colors.grey[300],
+              fontSize: isSmallScreen ? 14 : 16,
+              color: nb.mutedInk,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          
-          SizedBox(height: isSmallScreen ? 16 : 24),
-          
-          // Linha divisória
+          const SizedBox(height: 18),
           Container(
-            height: 1,
-            color: const Color(0xFF334155),
-            margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-          ),
-          
-          SizedBox(height: isSmallScreen ? 16 : 24),
-          
-          // Pontos totais
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.stars,
-                color: const Color(0xFF6366F1),
-                size: isSmallScreen ? 24 : 32,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '$totalPoints',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 28 : 36,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            decoration: BoxDecoration(
+              color: nb.background,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: nb.border, width: 2),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const NeoIconTile(
+                  icon: Icons.stars_rounded,
+                  backgroundColor: AppColors.accentGold,
+                  size: 32,
+                  iconSize: 18,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Pts',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 16 : 20,
-                  color: Colors.grey[400],
+                const SizedBox(width: 10),
+                Text(
+                  '$totalPoints Pts',
+                  style: TextStyle(
+                    fontSize: isSmallScreen ? 22 : 26,
+                    fontWeight: FontWeight.w800,
+                    color: nb.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          
           if (args?['isSeason'] == true) ...[
-            SizedBox(height: isSmallScreen ? 16 : 24),
+            const SizedBox(height: 16),
             Builder(
               builder: (ctx) {
                 final seasonProv = Provider.of<SeasonProvider>(ctx, listen: false);
@@ -1272,34 +1243,20 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
                 final currentSeasonLevel = seasonProv.seasonData?.currentLevel ?? 1;
                 final isReplay = (levelNumber != null && levelNumber < currentSeasonLevel);
 
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.amber.shade700),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.workspace_premium_rounded, color: Colors.amber),
-                      const SizedBox(width: 8),
-                      Text(
-                        isReplay
-                            ? '+10 PTS DA TEMPORADA (TREINO)'
-                            : '+100 PTS DA TEMPORADA!',
-                        style: const TextStyle(
-                          color: Colors.amber,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
+                return NeoPill(
+                  label: isReplay
+                      ? '+10 PTS DA TEMPORADA (TREINO)'
+                      : '+100 PTS DA TEMPORADA!',
+                  icon: Icons.workspace_premium_rounded,
+                  backgroundColor: AppColors.accentGold,
+                  textColor: AppColors.onBrightInk,
+                  iconColor: AppColors.onBrightInk,
+                  fontSize: 12,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                 );
               },
             ),
           ],
-          
           Builder(
             builder: (ctx) {
               final roomProv = Provider.of<RoomProvider>(ctx, listen: false);
@@ -1307,86 +1264,42 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
               final entryFee = roomProv.currentRoom?.entryFee ?? 0;
               final coinsEarned = _results['coinsEarned'] ?? 0;
               final xpEarned = _results['xpEarned'] ?? 0;
-              
               final hasCoinReward = coinsEarned > 0;
               final hasCoinLoss = isDuelMode && coinsEarned == 0 && entryFee > 0;
-              
-              if (hasCoinReward || hasCoinLoss || xpEarned > 0) {
-                return Column(
-                  children: [
-                    SizedBox(height: isSmallScreen ? 16 : 24),
-                    Container(
-                      height: 1,
-                      color: const Color(0xFF334155),
-                      margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-                    ),
-                    SizedBox(height: isSmallScreen ? 16 : 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        if (hasCoinReward)
-                          Column(
-                            children: [
-                              const Icon(Icons.monetization_on, color: Colors.amber, size: 28),
-                              const SizedBox(height: 4),
-                              Text(
-                                '+$coinsEarned',
-                                style: const TextStyle(
-                                  color: Colors.amber,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const Text(
-                                'Moedas',
-                                style: TextStyle(color: Colors.white70, fontSize: 14),
-                              ),
-                            ],
-                          )
-                        else if (hasCoinLoss)
-                          Column(
-                            children: [
-                              const Icon(Icons.monetization_on, color: Colors.redAccent, size: 28),
-                              const SizedBox(height: 4),
-                              Text(
-                                '-$entryFee',
-                                style: const TextStyle(
-                                  color: Colors.redAccent,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const Text(
-                                'Moedas',
-                                style: TextStyle(color: Colors.white70, fontSize: 14),
-                              ),
-                            ],
-                          ),
-                        if (xpEarned > 0)
-                          Column(
-                            children: [
-                              const Icon(Icons.star, color: Colors.blueAccent, size: 28),
-                              const SizedBox(height: 4),
-                              Text(
-                                '+$xpEarned',
-                                style: const TextStyle(
-                                  color: Colors.blueAccent,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const Text(
-                                'XP',
-                                style: TextStyle(color: Colors.white70, fontSize: 14),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ],
-                );
+
+              if (!hasCoinReward && !hasCoinLoss && xpEarned <= 0) {
+                return const SizedBox.shrink();
               }
-              return const SizedBox.shrink();
+
+              return Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: NeoStatRow(
+                  backgroundColor: nb.background,
+                  items: [
+                    if (hasCoinReward)
+                      NeoStatItem(
+                        label: 'MOEDAS',
+                        value: '+$coinsEarned',
+                        icon: Icons.monetization_on_rounded,
+                        accentColor: AppColors.accentGold,
+                      )
+                    else if (hasCoinLoss)
+                      NeoStatItem(
+                        label: 'APOSTA',
+                        value: '-$entryFee',
+                        icon: Icons.monetization_on_rounded,
+                        accentColor: AppColors.accentCoral,
+                      ),
+                    if (xpEarned > 0)
+                      NeoStatItem(
+                        label: 'EXPERIÊNCIA',
+                        value: '+$xpEarned XP',
+                        icon: Icons.star_rounded,
+                        accentColor: AppColors.accentSky,
+                      ),
+                  ],
+                ),
+              );
             },
           ),
         ],
@@ -1395,73 +1308,110 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
   }
 
   Widget _buildBossResultSection(bool isSmallScreen) {
-    final bool victory = _results['victory'] == true;
-    final int livesRemaining = _results['bossLivesRemaining'] ?? 0;
-    final bool checkpointReverted = _results['checkpointReverted'] == true;
-    final int newLevel = _results['newCurrentLevel'] ?? 1;
+    final nb = context.nb;
+    final victory = _results['victory'] == true;
+    final livesRemaining = _results['bossLivesRemaining'] ?? 0;
+    final checkpointReverted = _results['checkpointReverted'] == true;
+    final newLevel = _results['newCurrentLevel'] ?? 1;
 
     if (victory) {
-      return Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E293B),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF10B981), width: 2),
-        ),
+      return NeoCard(
+        backgroundColor: AppColors.accentMint,
+        padding: EdgeInsets.all(isSmallScreen ? 18 : 22),
         child: const Column(
           children: [
-            Icon(Icons.military_tech, color: Color(0xFF10B981), size: 48),
-            SizedBox(height: 8),
-            Text('BOSS DERROTADO!', style: TextStyle(color: Color(0xFF10B981), fontSize: 20, fontWeight: FontWeight.bold)),
-            Text('Ganhaste recompensas especiais!', style: TextStyle(color: Colors.white70, fontSize: 14)),
+            NeoIconTile(
+              icon: Icons.military_tech_rounded,
+              backgroundColor: AppColors.accentGold,
+              size: 52,
+              iconSize: 28,
+            ),
+            SizedBox(height: 10),
+            Text(
+              'BOSS DERROTADO!',
+              style: TextStyle(
+                color: AppColors.onBrightInk,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Ganhaste recompensas especiais!',
+              style: TextStyle(
+                color: AppColors.onBrightInk,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       );
     }
 
-    // Derrota
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.redAccent, width: checkpointReverted ? 3 : 1),
-      ),
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: AppColors.accentCoral,
+      borderWidth: checkpointReverted ? 3 : 2,
+      padding: EdgeInsets.all(isSmallScreen ? 18 : 22),
       child: Column(
         children: [
-          Icon(checkpointReverted ? Icons.warning_amber_rounded : Icons.heart_broken, color: Colors.redAccent, size: 48),
-          const SizedBox(height: 8),
+          NeoIconTile(
+            icon: checkpointReverted ? Icons.warning_amber_rounded : Icons.heart_broken_rounded,
+            backgroundColor: AppColors.accentCoral,
+            size: 52,
+            iconSize: 28,
+          ),
+          const SizedBox(height: 10),
           Text(
             checkpointReverted ? 'GAME OVER NO BOSS!' : 'DERROTA!',
-            style: const TextStyle(color: Colors.redAccent, fontSize: 20, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: AppColors.accentCoral,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 8),
-          if (checkpointReverted) ...[
-            Text('Perdeste todas as vidas. Retrocedeste para o Nível $newLevel', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16)),
-          ] else ...[
-            Text('Vidas restantes: $livesRemaining', style: const TextStyle(color: Colors.white, fontSize: 16)),
+          if (checkpointReverted)
+            Text(
+              'Perdeste todas as vidas. Retrocedeste para o Nível $newLevel',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else ...[
+            Text(
+              'Vidas restantes: $livesRemaining',
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(3, (index) {
-                return Icon(
-                  index < livesRemaining ? Icons.favorite : Icons.favorite_border,
-                  color: index < livesRemaining ? Colors.redAccent : Colors.white24,
-                  size: 32,
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Icon(
+                    index < livesRemaining ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    color: index < livesRemaining ? AppColors.accentCoral : nb.mutedInk,
+                    size: 30,
+                  ),
                 );
               }),
             ),
           ],
           const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () {
-              Navigator.pushNamed(context, '/store');
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.amber),
-            icon: const Icon(Icons.store, color: Colors.black87),
-            label: const Text('Comprar Vida na Loja', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+          NeoButton(
+            label: 'Comprar Vida na Loja',
+            icon: Icons.store_rounded,
+            variant: NeoButtonVariant.gold,
+            onPressed: () => Navigator.pushNamed(context, '/store'),
           ),
         ],
       ),
@@ -1469,19 +1419,15 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
   }
 
   Widget _buildDetailedStats(bool isSmallScreen) {
+    final nb = context.nb;
     final bestStreak = _results['bestStreak'] ?? 0;
     final totalQuestions = _results['totalQuestions'] ?? 1;
     final correctAnswers = _results['correctAnswers'] ?? 0;
     final wrongAnswers = totalQuestions - correctAnswers;
-    
-    return Container(
-      width: double.infinity,
+
+    return NeoCard(
+      backgroundColor: nb.surface,
       padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF334155)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1489,145 +1435,31 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
             'Estatísticas Detalhadas',
             style: TextStyle(
               fontSize: isSmallScreen ? 16 : 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              color: nb.ink,
             ),
           ),
-          
-          SizedBox(height: isSmallScreen ? 16 : 20),
-          
-          if (isSmallScreen) ...[
-            // Layout vertical para telas pequenas
-            _buildStatItem('Acurácia', '${_accuracy.toStringAsFixed(1)}%', const Color(0xFF10B981), isSmallScreen),
-            const SizedBox(height: 12),
-            _buildStatItem('Maior Sequência', '$bestStreak', const Color(0xFFEF4444), isSmallScreen),
-            const SizedBox(height: 12),
-            _buildStatItem('Respostas Erradas', '$wrongAnswers', const Color(0xFFF59E0B), isSmallScreen),
-          ] else ...[
-            // Layout em grade para telas maiores
-            Row(
-              children: [
-                Expanded(child: _buildStatItem('Acurácia', '${_accuracy.toStringAsFixed(1)}%', const Color(0xFF10B981), isSmallScreen)),
-                const SizedBox(width: 16),
-                Expanded(child: _buildStatItem('Maior Sequência', '$bestStreak', const Color(0xFFEF4444), isSmallScreen)),
-                const SizedBox(width: 16),
-                Expanded(child: _buildStatItem('Respostas Erradas', '$wrongAnswers', const Color(0xFFF59E0B), isSmallScreen)),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, String value, Color color, bool isSmallScreen) {
-    return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: isSmallScreen ? 8 : 12,
-            height: isSmallScreen ? 8 : 12,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 12 : 14,
-                    color: Colors.grey[400],
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 16 : 18,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAccuracyChart(bool isSmallScreen) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF334155)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Desempenho',
-            style: TextStyle(
-              fontSize: isSmallScreen ? 16 : 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          
-          SizedBox(height: isSmallScreen ? 16 : 20),
-          
-          // Barra de progresso da acurácia
-          Row(
-            children: [
-              Text(
-                'Acurácia',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  color: Colors.grey[300],
-                ),
+          const SizedBox(height: 14),
+          NeoStatRow(
+            backgroundColor: nb.background,
+            items: [
+              NeoStatItem(
+                label: 'ACURÁCIA',
+                value: '${_accuracy.toStringAsFixed(1)}%',
+                icon: Icons.track_changes_rounded,
+                accentColor: AppColors.accentMint,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Container(
-                  height: isSmallScreen ? 8 : 12,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF334155),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: _accuracy / 100,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: _performanceColor,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                  ),
-                ),
+              NeoStatItem(
+                label: 'SEQUÊNCIA',
+                value: '$bestStreak',
+                icon: Icons.local_fire_department_rounded,
+                accentColor: AppColors.accentGold,
               ),
-              const SizedBox(width: 12),
-              Text(
-                '${_accuracy.toStringAsFixed(1)}%',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 14 : 16,
-                  fontWeight: FontWeight.bold,
-                  color: _performanceColor,
-                ),
+              NeoStatItem(
+                label: 'ERROS',
+                value: '$wrongAnswers',
+                icon: Icons.close_rounded,
+                accentColor: AppColors.accentCoral,
               ),
             ],
           ),
@@ -1636,159 +1468,200 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
     );
   }
 
-  Widget _buildActionButtons(bool isSmallScreen, bool isTeamMode, bool isSolo, bool isDuelMode, bool isKahootMode) {
+  Widget _buildAccuracyChart(bool isSmallScreen) {
+    final nb = context.nb;
+    return NeoCard(
+      backgroundColor: nb.surface,
+      padding: EdgeInsets.all(isSmallScreen ? 16 : 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Desempenho',
+            style: TextStyle(
+              fontSize: isSmallScreen ? 16 : 18,
+              fontWeight: FontWeight.w800,
+              color: nb.ink,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Text(
+                'Acurácia',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 13 : 15,
+                  color: nb.mutedInk,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Container(
+                  height: isSmallScreen ? 12 : 14,
+                  decoration: BoxDecoration(
+                    color: nb.background,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: nb.border, width: 2),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: (_accuracy / 100).clamp(0.0, 1.0),
+                      child: Container(color: _performanceColor),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              NeoPill(
+                label: '${_accuracy.toStringAsFixed(1)}%',
+                backgroundColor: _performanceColor,
+                textColor: AppColors.onBrightInk,
+                tabularNumbers: true,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButtons(
+    bool isSmallScreen,
+    bool isTeamMode,
+    bool isSolo,
+    bool isDuelMode,
+    bool isKahootMode,
+  ) {
     final args = ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
-    final isProgressionMode = args?['isSolo'] == true && args?['isPractice'] != true && args?['isSeason'] != true;
+    final isProgressionMode =
+        args?['isSolo'] == true && args?['isPractice'] != true && args?['isSeason'] != true;
+    final primaryLabel = _isWaitingRematchResponse
+        ? 'Aguardando...'
+        : (isProgressionMode ? 'Próximo Nível' : 'Jogar Novamente');
+
+    Future<void> onPrimaryTap() async {
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      final roomProv = Provider.of<RoomProvider>(context, listen: false);
+      final isHost = roomProv.isPlayerHost(auth.currentUser?.id ?? '');
+
+      if (isDuelMode) {
+        setState(() => _isWaitingRematchResponse = true);
+        await roomProv.sendRematchRequest(auth.currentUser?.id ?? '');
+      } else if (isHost && !isSolo) {
+        await roomProv.playAgain(auth.currentUser?.id ?? '');
+      } else {
+        _navigateBackToLobby();
+      }
+    }
+
+    void onBackToMenu() {
+      final wsProv = Provider.of<WebSocketProvider>(context, listen: false);
+      final roomProv = Provider.of<RoomProvider>(context, listen: false);
+      wsProv.disconnect();
+      roomProv.clearRoom();
+      Navigator.pushNamedAndRemoveUntil(context, '/menu', (route) => false);
+    }
 
     if (isSmallScreen) {
-      // Layout vertical para telas pequenas
       return Column(
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: CustomButton(
-              text: _isWaitingRematchResponse ? 'Aguardando...' : (isProgressionMode ? 'Próximo Nível' : 'Jogar Novamente'),
-              onPressed: _isWaitingRematchResponse ? () {} : () async {
-                final auth = Provider.of<AuthProvider>(context, listen: false);
-                final roomProv = Provider.of<RoomProvider>(context, listen: false);
-                final isHost = roomProv.isPlayerHost(auth.currentUser?.id ?? '');
-                
-                if (isDuelMode) {
-                  setState(() => _isWaitingRematchResponse = true);
-                  await roomProv.sendRematchRequest(auth.currentUser?.id ?? '');
-                } else if (isHost && !isSolo) {
-                  // O backend vai emitir RETURN_TO_LOBBY para todos
-                  await roomProv.playAgain(auth.currentUser?.id ?? '');
-                } else {
-                  // Se for solo, ou se for jogador normal (fallback), navega localmente
-                  _navigateBackToLobby();
-                }
-              },
-              isPrimary: true,
-              isLarge: true,
-            ),
+          NeoButton(
+            label: primaryLabel,
+            icon: Icons.replay_rounded,
+            variant: NeoButtonVariant.primary,
+            fullWidth: true,
+            height: 52,
+            isLoading: _isWaitingRematchResponse,
+            onPressed: _isWaitingRematchResponse ? null : onPrimaryTap,
           ),
           if (isTeamMode) ...[
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: CustomButton(
-                text: 'Detalhes das Equipas',
-                onPressed: () {
-                  _showDetailsDialog(context);
-                },
-                isPrimary: false,
-                isLarge: true,
-              ),
+            NeoButton(
+              label: 'Detalhes das Equipas',
+              icon: Icons.groups_rounded,
+              variant: NeoButtonVariant.surface,
+              fullWidth: true,
+              onPressed: () => _showDetailsDialog(context),
             ),
           ],
           if (isKahootMode) ...[
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: CustomButton(
-                text: 'Estatísticas',
-                onPressed: () {
-                  _showKahootStatsDialog(context, isSmallScreen);
-                },
-                isPrimary: false,
-                isLarge: true,
-              ),
+            NeoButton(
+              label: 'Estatísticas',
+              icon: Icons.bar_chart_rounded,
+              variant: NeoButtonVariant.surface,
+              fullWidth: true,
+              onPressed: () => _showKahootStatsDialog(context, isSmallScreen),
             ),
           ],
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: CustomButton(
-              text: 'Voltar ao Menu',
-              onPressed: () {
-                final wsProv = Provider.of<WebSocketProvider>(context, listen: false);
-                final roomProv = Provider.of<RoomProvider>(context, listen: false);
-                wsProv.disconnect();
-                roomProv.clearRoom();
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  '/menu',
-                  (route) => false,
-                );
-              },
-              isPrimary: false,
-              isLarge: true,
-            ),
-          ),
-        ],
-      );
-    } else {
-      // Layout horizontal para telas maiores
-      return Row(
-        children: [
-          if (isTeamMode) ...[
-            Expanded(
-              child: CustomButton(
-                text: 'Detalhes Equipas',
-                onPressed: () {
-                  _showDetailsDialog(context);
-                },
-                isPrimary: false,
-                isLarge: true,
-              ),
-            ),
-            const SizedBox(width: 16),
-          ],
-          if (isKahootMode) ...[
-            Expanded(
-              child: CustomButton(
-                text: 'Estatísticas',
-                onPressed: () {
-                  _showKahootStatsDialog(context, isSmallScreen);
-                },
-                isPrimary: false,
-                isLarge: true,
-              ),
-            ),
-            const SizedBox(width: 16),
-          ],
-          Expanded(
-            child: CustomButton(
-              text: 'Voltar ao Menu',
-              onPressed: () {
-                Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  '/menu',
-                  (route) => false,
-                );
-              },
-              isPrimary: false,
-              isLarge: true,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            flex: 2,
-            child: CustomButton(
-              text: _isWaitingRematchResponse ? 'Aguardando...' : (isProgressionMode ? 'Próximo Nível' : 'Jogar Novamente'),
-              onPressed: _isWaitingRematchResponse ? () {} : () async {
-                final auth = Provider.of<AuthProvider>(context, listen: false);
-                final roomProv = Provider.of<RoomProvider>(context, listen: false);
-                final isHost = roomProv.isPlayerHost(auth.currentUser?.id ?? '');
-                
-                if (isDuelMode) {
-                  setState(() => _isWaitingRematchResponse = true);
-                  await roomProv.sendRematchRequest(auth.currentUser?.id ?? '');
-                } else if (isHost && !isSolo) {
-                  // O backend vai emitir RETURN_TO_LOBBY para todos
-                  await roomProv.playAgain(auth.currentUser?.id ?? '');
-                } else {
-                  _navigateBackToLobby();
-                }
-              },
-              isPrimary: true,
-              isLarge: true,
-            ),
+          NeoButton(
+            label: 'Voltar ao Menu',
+            icon: Icons.home_rounded,
+            variant: NeoButtonVariant.surface,
+            fullWidth: true,
+            onPressed: onBackToMenu,
           ),
         ],
       );
     }
+
+    return Row(
+      children: [
+        if (isTeamMode) ...[
+          Expanded(
+            child: NeoButton(
+              label: 'Detalhes Equipas',
+              icon: Icons.groups_rounded,
+              variant: NeoButtonVariant.surface,
+              fullWidth: true,
+              height: 52,
+              onPressed: () => _showDetailsDialog(context),
+            ),
+          ),
+          const SizedBox(width: 14),
+        ],
+        if (isKahootMode) ...[
+          Expanded(
+            child: NeoButton(
+              label: 'Estatísticas',
+              icon: Icons.bar_chart_rounded,
+              variant: NeoButtonVariant.surface,
+              fullWidth: true,
+              height: 52,
+              onPressed: () => _showKahootStatsDialog(context, isSmallScreen),
+            ),
+          ),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: NeoButton(
+            label: 'Voltar ao Menu',
+            icon: Icons.home_rounded,
+            variant: NeoButtonVariant.surface,
+            fullWidth: true,
+            height: 52,
+            onPressed: onBackToMenu,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          flex: 2,
+          child: NeoButton(
+            label: primaryLabel,
+            icon: Icons.replay_rounded,
+            variant: NeoButtonVariant.primary,
+            fullWidth: true,
+            height: 52,
+            isLoading: _isWaitingRematchResponse,
+            onPressed: _isWaitingRematchResponse ? null : onPrimaryTap,
+          ),
+        ),
+      ],
+    );
   }
 
   void _showDetailsDialog(BuildContext context) {
@@ -1804,13 +1677,17 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
     showDialog(
       context: context,
       builder: (ctx) {
+        final nb = ctx.nb;
         return Dialog(
-          backgroundColor: const Color(0xFF0F172A),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          backgroundColor: nb.background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: nb.border, width: 2),
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1818,19 +1695,23 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'As Tuas Estatísticas',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: nb.ink,
+                        ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white),
+                        icon: Icon(Icons.close_rounded, color: nb.ink),
                         onPressed: () => Navigator.pop(ctx),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   _buildDetailedStats(isSmallScreen),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   _buildAccuracyChart(isSmallScreen),
                 ],
               ),

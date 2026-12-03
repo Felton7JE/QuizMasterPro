@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../models/friend_model.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/neo_brutal_theme.dart';
+import '../../../utils/format_utils.dart';
+import '../../../widgets/neo/neo_widgets.dart';
 import '../../../widgets/profile/cosmetic_avatar.dart';
 
 class FriendRequestCard extends StatelessWidget {
@@ -17,52 +20,73 @@ class FriendRequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          CosmeticAvatar(
-            radius: 24,
-            avatarUrl: request.avatar,
-            username: request.username,
-            isVip: false,
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final nb = context.nb;
+    final displayName = FormatUtils.formatPublicUsername(request.username);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: NeoCard(
+        padding: const EdgeInsets.all(12),
+        backgroundColor: nb.surface,
+        child: Row(
+          children: [
+            CosmeticAvatar(
+              radius: 24,
+              avatarUrl: request.avatar,
+              username: displayName,
+              isVip: false,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayName,
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15.5,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Nível ${request.level} • Quer ser teu amigo',
+                    style: TextStyle(
+                      color: nb.mutedInk,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  request.username,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                NeoIconTile(
+                  icon: Icons.check_rounded,
+                  backgroundColor: AppColors.accentMint,
+                  iconColor: AppColors.onBrightInk,
+                  size: 38,
+                  iconSize: 20,
+                  onTap: onAccept,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Nível ${request.level} • Quer ser teu amigo',
-                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                const SizedBox(width: 8),
+                NeoIconTile(
+                  icon: Icons.close_rounded,
+                  backgroundColor: AppColors.error,
+                  iconColor: Colors.white,
+                  size: 38,
+                  iconSize: 20,
+                  onTap: onReject,
                 ),
               ],
             ),
-          ),
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.check_circle, color: Colors.greenAccent, size: 28),
-                onPressed: onAccept,
-              ),
-              IconButton(
-                icon: const Icon(Icons.cancel, color: Colors.redAccent, size: 28),
-                onPressed: onReject,
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

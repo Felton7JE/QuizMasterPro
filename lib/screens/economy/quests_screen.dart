@@ -5,8 +5,11 @@ import '../../providers/economy/store_provider.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../models/mission_model.dart';
 import '../../models/title_model.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
 import '../../utils/snackbar_utils.dart';
 import '../../widgets/economy/reward_claim_dialog.dart';
+import '../../widgets/neo/neo_widgets.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 
 class QuestsScreen extends StatefulWidget {
@@ -28,55 +31,78 @@ class _QuestsScreenState extends State<QuestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     return DefaultTabController(
       length: 4,
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF0F172A),
-          elevation: 0,
-          title: const Text(
-            'Desafios & Títulos',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-          iconTheme: const IconThemeData(color: Colors.white),
-          bottom: const TabBar(
-            indicatorColor: Colors.indigoAccent,
-            labelColor: Colors.indigoAccent,
-            unselectedLabelColor: Colors.grey,
-            isScrollable: false,
-            tabs: [
-              Tab(text: 'Diárias'),
-              Tab(text: 'Mensais'),
-              Tab(text: 'Conquistas'),
-              Tab(text: 'Títulos'),
-            ],
+      child: NeoScaffold(
+        appBar: NeoAppBar(
+          title: 'Desafios & Títulos',
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(48),
+            child: Container(
+              decoration: BoxDecoration(
+                color: nb.surface,
+                border: Border(
+                  top: BorderSide(color: nb.divider, width: 1.5),
+                  bottom: BorderSide(color: nb.border, width: 2),
+                ),
+              ),
+              child: TabBar(
+                indicatorColor: AppColors.accentPink,
+                indicatorWeight: 3,
+                labelColor: nb.ink,
+                unselectedLabelColor: nb.mutedInk,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                isScrollable: false,
+                tabs: const [
+                  Tab(text: 'Diárias'),
+                  Tab(text: 'Mensais'),
+                  Tab(text: 'Conquistas'),
+                  Tab(text: 'Títulos'),
+                ],
+              ),
+            ),
           ),
         ),
         body: Consumer<MissionProvider>(
           builder: (context, missionProvider, child) {
             if (missionProvider.isLoading && missionProvider.missions.isEmpty) {
-              return const Center(child: LoadingLogo(size: 60));
+              return const Center(child: LoadingLogo(size: 56));
             }
 
             if (missionProvider.error != null && missionProvider.missions.isEmpty) {
               return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error_outline, color: Colors.red, size: 48),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Erro ao carregar missões:\n${missionProvider.error}',
-                      style: const TextStyle(color: Colors.white),
-                      textAlign: TextAlign.center,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: NeoCard(
+                    backgroundColor: nb.surface,
+                    borderColor: AppColors.accentCoral,
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const NeoIconTile(
+                          icon: Icons.error_outline_rounded,
+                          backgroundColor: AppColors.accentCoral,
+                          size: 52,
+                          iconSize: 28,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Erro ao carregar missões:\n${missionProvider.error}',
+                          style: TextStyle(color: nb.ink, fontWeight: FontWeight.w700),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        NeoButton(
+                          label: 'Tentar Novamente',
+                          icon: Icons.refresh_rounded,
+                          onPressed: () => missionProvider.fetchMissions(),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => missionProvider.fetchMissions(),
-                      child: const Text('Tentar Novamente'),
-                    ),
-                  ],
+                  ),
                 ),
               );
             }
@@ -100,219 +126,186 @@ class _QuestsScreenState extends State<QuestsScreen> {
   }
 
   Widget _buildMissionList(List<MissionModel> missions) {
+    final nb = context.nb;
     if (missions.isEmpty) {
-      return const Center(
-        child: Text(
-          'Nenhum desafio nesta categoria.',
-          style: TextStyle(color: Colors.white),
+      return Center(
+        child: NeoCard(
+          backgroundColor: nb.surface,
+          child: Text(
+            'Nenhum desafio nesta categoria.',
+            style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w700),
+          ),
         ),
       );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.all(16),
       itemCount: missions.length,
       itemBuilder: (context, index) {
-        final mission = missions[index];
         return Padding(
-          padding: const EdgeInsets.only(bottom: 16.0),
-          child: _buildQuestCard(context, mission),
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _buildQuestCard(context, missions[index]),
         );
       },
     );
   }
 
   Widget _buildQuestCard(BuildContext context, MissionModel mission) {
-    double percent = mission.currentValue / mission.targetValue;
-    if (percent > 1.0) percent = 1.0;
+    final nb = context.nb;
+    final rawPercent = mission.targetValue > 0 ? (mission.currentValue / mission.targetValue) : 0.0;
+    final percent = rawPercent.clamp(0.0, 1.0);
+    final canClaim = mission.isCompleted && !mission.rewardClaimed;
 
-    return Container(
+    return NeoCard(
+      backgroundColor: nb.surface,
+      borderColor: canClaim ? AppColors.accentGold : nb.border,
+      borderWidth: canClaim ? 2.5 : 2,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: mission.isCompleted && !mission.rewardClaimed 
-              ? Colors.amber 
-              : const Color(0xFF334155),
-          width: 2,
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Text(
                   mission.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
                   ),
                 ),
               ),
-              Expanded(
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (mission.rewardCoins > 0)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('🪙 ', style: TextStyle(fontSize: 14)),
-                          Text(
-                            '+${mission.rewardCoins}',
-                            style: const TextStyle(
-                              color: Colors.amber,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ],
-                      ),
-                    if (mission.rewardItemName != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.5)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              mission.rewardItemType == 'EMOTE' || mission.rewardItemType == 'EMOJI'
-                                  ? (mission.rewardItemValue ?? '✨')
-                                  : '💬',
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                mission.rewardItemName!,
-                                style: const TextStyle(
-                                  color: Color(0xFF818CF8),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              )
+              const SizedBox(width: 8),
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (mission.rewardCoins > 0)
+                    NeoPill(
+                      label: '+${mission.rewardCoins}',
+                      icon: Icons.monetization_on_rounded,
+                      backgroundColor: AppColors.accentGold,
+                      textColor: AppColors.onBrightInk,
+                      iconColor: AppColors.onBrightInk,
+                      tabularNumbers: true,
+                    ),
+                  if (mission.rewardItemName != null)
+                    NeoPill(
+                      label:
+                          '${mission.rewardItemType == 'EMOTE' || mission.rewardItemType == 'EMOJI' ? (mission.rewardItemValue ?? '✨') : '💬'} ${mission.rewardItemName!}',
+                      backgroundColor: AppColors.accentSky,
+                      textColor: AppColors.onBrightInk,
+                    ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             mission.description,
-            style: const TextStyle(color: Colors.grey, fontSize: 14),
+            style: TextStyle(color: nb.mutedInk, fontSize: 13, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: percent,
-                    minHeight: 10,
-                    backgroundColor: const Color(0xFF0F172A),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      mission.isCompleted ? Colors.greenAccent : const Color(0xFF6366F1),
+                child: Container(
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: nb.background,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: nb.border, width: 1.5),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: percent,
+                      child: Container(
+                        color: mission.isCompleted ? AppColors.accentMint : AppColors.accentPink,
+                      ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Text(
                 '${mission.currentValue}/${mission.targetValue}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          if (mission.isCompleted && !mission.rewardClaimed)
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.amber,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                onPressed: () async {
-                  final provider = context.read<MissionProvider>();
-                  bool success = await provider.claimReward(mission.id);
-                  if (success) {
-                    if (context.mounted) {
-                      context.read<StoreProvider>().loadAllData();
-                      RewardClaimDialog.show(
-                        context,
-                        RewardItemData(
-                          title: 'Missão Concluída!',
-                          subtitle: mission.title,
-                          coins: mission.rewardCoins,
-                          itemName: mission.rewardItemName,
-                          itemIcon: mission.rewardItemType == 'EMOTE' || mission.rewardItemType == 'EMOJI'
-                              ? (mission.rewardItemValue ?? '✨')
-                              : '💬',
-                          mainIcon: Icons.emoji_events_rounded,
-                          mainColor: Colors.amber,
-                        ),
-                      );
-                    }
-                  } else {
-                    if (context.mounted) {
-                      AppSnackBar.showError(context, 'Erro ao coletar recompensa: ${provider.error}');
-                    }
+          if (canClaim) ...[
+            const SizedBox(height: 14),
+            NeoButton(
+              label: 'Coletar Recompensa',
+              icon: Icons.card_giftcard_rounded,
+              variant: NeoButtonVariant.gold,
+              fullWidth: true,
+              height: 46,
+              onPressed: () async {
+                final provider = context.read<MissionProvider>();
+                final success = await provider.claimReward(mission.id);
+                if (success) {
+                  if (context.mounted) {
+                    context.read<StoreProvider>().loadAllData();
+                    RewardClaimDialog.show(
+                      context,
+                      RewardItemData(
+                        title: 'Missão Concluída!',
+                        subtitle: mission.title,
+                        coins: mission.rewardCoins,
+                        itemName: mission.rewardItemName,
+                        itemIcon: mission.rewardItemType == 'EMOTE' ||
+                                mission.rewardItemType == 'EMOJI'
+                            ? (mission.rewardItemValue ?? '✨')
+                            : '💬',
+                        mainIcon: Icons.emoji_events_rounded,
+                        mainColor: AppColors.accentGold,
+                      ),
+                    );
                   }
-                },
-                child: const Text(
-                  'Coletar Recompensa',
-                  style: TextStyle(
-                    color: Colors.black,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
+                } else if (context.mounted) {
+                  AppSnackBar.showError(
+                    context,
+                    'Erro ao coletar recompensa: ${provider.error}',
+                  );
+                }
+              },
+            ),
+          ] else if (mission.isCompleted && mission.rewardClaimed) ...[
+            const SizedBox(height: 12),
+            const Align(
+              alignment: Alignment.centerRight,
+              child: NeoPill(
+                label: 'COLETADO',
+                icon: Icons.check_circle_rounded,
+                backgroundColor: AppColors.accentMint,
+                textColor: AppColors.onBrightInk,
+                iconColor: AppColors.onBrightInk,
               ),
             ),
-          if (mission.isCompleted && mission.rewardClaimed)
-            const Center(
-              child: Text(
-                'Coletado',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+          ],
         ],
       ),
     );
   }
 
   Widget _buildTitlesTab(BuildContext context) {
+    final nb = context.nb;
     return Consumer2<StoreProvider, AuthProvider>(
       builder: (context, storeProv, authProv, child) {
         if (storeProv.isLoading && storeProv.availableTitles.isEmpty) {
-          return const Center(child: LoadingLogo(size: 60));
+          return const Center(child: LoadingLogo(size: 56));
         }
 
         final allTitles = storeProv.availableTitles;
@@ -320,144 +313,125 @@ class _QuestsScreenState extends State<QuestsScreen> {
         final activeTitleId = authProv.currentUser?.activeTitleId;
 
         if (allTitles.isEmpty && earnedTitles.isEmpty) {
-          return const Center(
-            child: Text(
-              'Nenhum título disponível.',
-              style: TextStyle(color: Colors.white70, fontSize: 16),
+          return Center(
+            child: NeoCard(
+              backgroundColor: nb.surface,
+              child: Text(
+                'Nenhum título disponível.',
+                style: TextStyle(color: nb.mutedInk, fontSize: 15, fontWeight: FontWeight.w700),
+              ),
             ),
           );
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(16),
           itemCount: allTitles.isNotEmpty ? allTitles.length : earnedTitles.length,
           itemBuilder: (context, index) {
             final TitleModel title = allTitles.isNotEmpty ? allTitles[index] : earnedTitles[index];
-            final bool isUnlocked = earnedTitles.any((t) => t.id == title.id);
-            final bool isEquipped = activeTitleId == title.id;
+            final isUnlocked = earnedTitles.any((t) => t.id == title.id);
+            final isEquipped = activeTitleId == title.id;
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isEquipped
-                      ? const Color(0xFFFFD700)
-                      : isUnlocked
-                          ? const Color(0xFF6366F1)
-                          : const Color(0xFF334155),
-                  width: isEquipped ? 2 : 1.5,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: isEquipped
-                          ? const Color(0xFFFFD700).withValues(alpha: 0.15)
-                          : isUnlocked
-                              ? const Color(0xFF6366F1).withValues(alpha: 0.15)
-                              : Colors.white.withValues(alpha: 0.05),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      isEquipped
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: NeoCard(
+                backgroundColor: nb.surface,
+                borderColor: isEquipped
+                    ? AppColors.accentGold
+                    : isUnlocked
+                        ? AppColors.accentSky
+                        : nb.border,
+                borderWidth: isEquipped ? 2.5 : 2,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    NeoIconTile(
+                      icon: isEquipped
                           ? Icons.military_tech_rounded
                           : isUnlocked
                               ? Icons.emoji_events_rounded
                               : Icons.lock_outline_rounded,
-                      color: isEquipped
-                          ? const Color(0xFFFFD700)
+                      backgroundColor: isEquipped
+                          ? AppColors.accentGold
                           : isUnlocked
-                              ? const Color(0xFF818CF8)
-                              : Colors.grey,
-                      size: 24,
+                              ? AppColors.accentSky
+                              : nb.surfaceAlt,
+                      iconColor: (isEquipped || isUnlocked) ? AppColors.onBrightInk : nb.mutedInk,
+                      size: 44,
+                      iconSize: 22,
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title.name,
-                          style: TextStyle(
-                            color: isUnlocked ? Colors.white : Colors.grey,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          title.description.isNotEmpty
-                              ? title.description
-                              : 'Conquiste para desbloquear',
-                          style: TextStyle(
-                            color: isUnlocked ? Colors.white70 : Colors.white38,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  if (isEquipped)
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFFD700),
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () async {
-                        final ok = await storeProv.unequipTitle();
-                        if (context.mounted && ok) {
-                          AppSnackBar.showInfo(context, 'Título desequipado!');
-                        }
-                      },
-                      child: const Text('Equipado', style: TextStyle(fontWeight: FontWeight.bold)),
-                    )
-                  else if (isUnlocked)
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () async {
-                        final ok = await storeProv.equipTitle(title);
-                        if (context.mounted && ok) {
-                          RewardClaimDialog.show(
-                            context,
-                            RewardItemData(
-                              title: 'Título Equipado!',
-                              subtitle: 'Agora estás usando o título "${title.name}"!',
-                              mainIcon: Icons.military_tech_rounded,
-                              mainColor: const Color(0xFF6366F1),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title.name,
+                            style: TextStyle(
+                              color: isUnlocked ? nb.ink : nb.mutedInk,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
                             ),
-                          );
-                        }
-                      },
-                      child: const Text('Equipar'),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        'Bloqueado',
-                        style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            title.description.isNotEmpty
+                                ? title.description
+                                : 'Conquiste para desbloquear',
+                            style: TextStyle(
+                              color: nb.mutedInk,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                    const SizedBox(width: 10),
+                    if (isEquipped)
+                      NeoButton(
+                        label: 'Equipado',
+                        height: 38,
+                        fontSize: 12,
+                        variant: NeoButtonVariant.gold,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        onPressed: () async {
+                          final ok = await storeProv.unequipTitle();
+                          if (context.mounted && ok) {
+                            AppSnackBar.showInfo(context, 'Título desequipado!');
+                          }
+                        },
+                      )
+                    else if (isUnlocked)
+                      NeoButton(
+                        label: 'Equipar',
+                        height: 38,
+                        fontSize: 12,
+                        variant: NeoButtonVariant.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        onPressed: () async {
+                          final ok = await storeProv.equipTitle(title);
+                          if (context.mounted && ok) {
+                            RewardClaimDialog.show(
+                              context,
+                              RewardItemData(
+                                title: 'Título Equipado!',
+                                subtitle: 'Agora estás usando o título "${title.name}"!',
+                                mainIcon: Icons.military_tech_rounded,
+                                mainColor: AppColors.accentGold,
+                              ),
+                            );
+                          }
+                        },
+                      )
+                    else
+                      NeoPill(
+                        label: 'Bloqueado',
+                        backgroundColor: nb.surfaceAlt,
+                        textColor: nb.mutedInk,
+                      ),
+                  ],
+                ),
               ),
             );
           },

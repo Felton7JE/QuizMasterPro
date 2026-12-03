@@ -1,7 +1,12 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/app_audio_service.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../neo/neo_button.dart';
+import '../neo/neo_card.dart';
+import '../neo/neo_icon_tile.dart';
+import '../neo/neo_pill.dart';
 
 /// Item de recompensa para exibir no dialog animado.
 class RewardItemData {
@@ -10,7 +15,7 @@ class RewardItemData {
   final int coins;
   final int crystals;
   final String? itemName;
-  final String? itemIcon; // Emoji ou ícone em texto
+  final String? itemIcon;
   final IconData? mainIcon;
   final Color? mainColor;
 
@@ -26,7 +31,7 @@ class RewardItemData {
   });
 }
 
-/// Dialog animado de celebração ao coletar missões, títulos ou prêmios.
+/// Dialog editorial de celebração ao coletar missões, títulos ou prêmios.
 class RewardClaimDialog extends StatefulWidget {
   final RewardItemData reward;
 
@@ -36,15 +41,16 @@ class RewardClaimDialog extends StatefulWidget {
   });
 
   static Future<void> show(BuildContext context, RewardItemData reward) async {
-    // Tocar efeito sonoro de recompensa
-    final audio = context.read<AppAudioService>();
-    audio.playSfxPurchase();
-    audio.triggerVibration(heavy: true);
+    try {
+      final audio = context.read<AppAudioService>();
+      audio.playSfxPurchase();
+      audio.triggerVibration(heavy: true);
+    } catch (_) {}
 
     await showDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black87,
+      barrierColor: Colors.black.withValues(alpha: 0.7),
       builder: (ctx) => RewardClaimDialog(reward: reward),
     );
   }
@@ -54,259 +60,115 @@ class RewardClaimDialog extends StatefulWidget {
 }
 
 class _RewardClaimDialogState extends State<RewardClaimDialog>
-    with TickerProviderStateMixin {
-  late AnimationController _mainAnimController;
-  late AnimationController _raysAnimController;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _fadeAnimation;
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scaleAnim;
 
   @override
   void initState() {
     super.initState();
-
-    _mainAnimController = AnimationController(
+    _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 360),
     );
-
-    _raysAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 12),
-    )..repeat();
-
-    _scaleAnimation = CurvedAnimation(
-      parent: _mainAnimController,
-      curve: Curves.elasticOut,
-    );
-
-    _fadeAnimation = CurvedAnimation(
-      parent: _mainAnimController,
-      curve: Curves.easeIn,
-    );
-
-    _mainAnimController.forward();
+    _scaleAnim = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
+    _controller.forward();
   }
 
   @override
   void dispose() {
-    _mainAnimController.dispose();
-    _raysAnimController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final nb = context.nb;
     final reward = widget.reward;
-    final primaryColor = reward.mainColor ?? const Color(0xFFFFD700);
+    final accent = reward.mainColor ?? AppColors.accentGold;
 
     return ScaleTransition(
-      scale: _scaleAnimation,
-      child: FadeTransition(
-        opacity: _fadeAnimation,
-        child: Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
+      scale: _scaleAnim,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: NeoCard(
+          backgroundColor: nb.surface,
+          borderRadius: 24,
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Rotação de Raios de Brilho em Fundo
-              AnimatedBuilder(
-                animation: _raysAnimController,
-                builder: (context, child) {
-                  return Transform.rotate(
-                    angle: _raysAnimController.value * 2 * math.pi,
-                    child: Container(
-                      width: 320,
-                      height: 320,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            primaryColor.withValues(alpha: 0.35),
-                            primaryColor.withValues(alpha: 0.10),
-                            Colors.transparent,
-                          ],
-                          stops: const [0.0, 0.5, 1.0],
-                        ),
-                      ),
-                    ),
-                  );
-                },
+              NeoIconTile(
+                icon: reward.mainIcon ?? Icons.emoji_events_rounded,
+                backgroundColor: accent,
+                size: 64,
+                iconSize: 34,
+                borderRadius: 18,
               ),
-
-              // Container Principal do Card
-              Container(
-                constraints: const BoxConstraints(maxWidth: 340),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xFF1E293B),
-                      Color(0xFF0F172A),
-                    ],
+              const SizedBox(height: 16),
+              Text(
+                reward.title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: nb.ink,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              if (reward.subtitle != null && reward.subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  reward.subtitle!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: nb.mutedInk,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
                   ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: primaryColor, width: 2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: primaryColor.withValues(alpha: 0.4),
-                      blurRadius: 24,
-                      spreadRadius: 4,
-                    ),
-                  ],
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(height: 12),
-
-                    // Ícone Central do Prêmio
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: primaryColor.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: primaryColor, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: primaryColor.withValues(alpha: 0.5),
-                            blurRadius: 16,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Icon(
-                          reward.mainIcon ?? Icons.military_tech_rounded,
-                          color: primaryColor,
-                          size: 44,
-                        ),
-                      ),
+              ],
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (reward.coins > 0)
+                    NeoPill(
+                      label: '+${reward.coins} Moedas',
+                      icon: Icons.monetization_on_rounded,
+                      backgroundColor: AppColors.accentGold,
+                      textColor: AppColors.onBrightInk,
+                      iconColor: AppColors.onBrightInk,
+                      fontSize: 13,
+                      tabularNumbers: true,
                     ),
-                    const SizedBox(height: 16),
-
-                    // Título da Recompensa
-                    Text(
-                      reward.title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
+                  if (reward.crystals > 0)
+                    NeoPill(
+                      label: '+${reward.crystals} Cristais',
+                      icon: Icons.diamond_rounded,
+                      backgroundColor: AppColors.accentSky,
+                      textColor: AppColors.onBrightInk,
+                      iconColor: AppColors.onBrightInk,
+                      fontSize: 13,
+                      tabularNumbers: true,
                     ),
-
-                    if (reward.subtitle != null && reward.subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        reward.subtitle!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-
-                    const SizedBox(height: 20),
-
-                    // Lista de Prêmios (Moedas, Cristais, Itens)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          if (reward.coins > 0)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text('🪙', style: TextStyle(fontSize: 22)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '+${reward.coins}',
-                                  style: const TextStyle(
-                                    color: Color(0xFFFFD700),
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          if (reward.crystals > 0)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text('💎', style: TextStyle(fontSize: 22)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '+${reward.crystals}',
-                                  style: const TextStyle(
-                                    color: Color(0xFF38BDF8),
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          if (reward.itemName != null)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(reward.itemIcon ?? '🎁', style: const TextStyle(fontSize: 22)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  reward.itemName!,
-                                  style: const TextStyle(
-                                    color: Color(0xFFA855F7),
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
+                  if (reward.itemName != null)
+                    NeoPill(
+                      label: '${reward.itemIcon ?? '🎁'} ${reward.itemName!}',
+                      backgroundColor: nb.pillPink,
+                      textColor: nb.ink,
+                      fontSize: 13,
                     ),
-
-                    const SizedBox(height: 24),
-
-                    // Botão de Confirmação
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryColor,
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          elevation: 4,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                        child: const Text(
-                          'Incrível!',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              NeoButton(
+                fullWidth: true,
+                variant: NeoButtonVariant.gold,
+                label: 'INCRÍVEL!',
+                onPressed: () => Navigator.of(context).pop(),
               ),
             ],
           ),

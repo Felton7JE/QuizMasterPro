@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 
 class ApiService {
+  static const Duration _defaultTimeout = Duration(seconds: 35);
   static String get baseUrl => AppConfig.baseUrl;
   static String? token;
   
@@ -54,7 +56,7 @@ class ApiService {
       debugPrint('🟡 DEBUG ApiService: Headers: $_headers');
       debugPrint('🟡 DEBUG ApiService: Token presente? ${token != null}');
       
-      final response = await _client.get(uri, headers: _headers);
+      final response = await _client.get(uri, headers: _headers).timeout(_defaultTimeout);
       
       // ignore: avoid_print
       debugPrint('🟡 DEBUG ApiService: Status Code: ${response.statusCode}');
@@ -62,6 +64,10 @@ class ApiService {
       debugPrint('🟡 DEBUG ApiService: Response Body: ${response.body}');
       
       return _handleResponse(response);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('Tempo limite excedido ao conectar ao servidor');
     } on SocketException catch (e) {
       // ignore: avoid_print
       debugPrint('❌ ERRO ApiService: SocketException - $e');
@@ -98,12 +104,16 @@ class ApiService {
       final uri = Uri.parse('$baseUrl$endpoint');
       debugPrint('🟡 DEBUG ApiService: URI completa: $uri');
       
-      final response = await _client.get(uri, headers: _headers);
+      final response = await _client.get(uri, headers: _headers).timeout(_defaultTimeout);
       
       debugPrint('🟡 DEBUG ApiService: Status Code: ${response.statusCode}');
       debugPrint('🟡 DEBUG ApiService: Response Body: ${response.body}');
       
       return _handleListResponse(response);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('Tempo limite excedido ao conectar ao servidor');
     } on SocketException {
       throw ApiException('Sem conexão com a internet');
     } on HttpException {
@@ -126,13 +136,17 @@ class ApiService {
         uri,
         headers: _headers,
         body: body != null ? jsonEncode(body) : null,
-      );
+      ).timeout(_defaultTimeout);
       
       debugPrint('🟡 DEBUG ApiService: Headers enviados no POST: $_headers');
       debugPrint('🟡 DEBUG ApiService: Status Code: ${response.statusCode}');
       debugPrint('🟡 DEBUG ApiService: Response Body: ${response.body}');
       
       return _handleResponse(response);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('Tempo limite excedido ao conectar ao servidor');
     } on SocketException {
       debugPrint('🔴 DEBUG ApiService: SocketException - Sem conexão com a internet');
       throw ApiException('Sem conexão com a internet');
@@ -158,12 +172,16 @@ class ApiService {
         uri,
         headers: _headers,
         body: body != null ? jsonEncode(body) : null,
-      );
+      ).timeout(_defaultTimeout);
       
       debugPrint('🟡 DEBUG ApiService: Status Code: ${response.statusCode}');
       debugPrint('🟡 DEBUG ApiService: Response Body: ${response.body}');
       
       return _handleListResponse(response);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('Tempo limite excedido ao conectar ao servidor');
     } on SocketException {
       debugPrint('🔴 DEBUG ApiService: SocketException - Sem conexão com a internet');
       throw ApiException('Sem conexão com a internet');
@@ -184,9 +202,13 @@ class ApiService {
         uri,
         headers: _headers,
         body: jsonEncode(body),
-      );
+      ).timeout(_defaultTimeout);
       
       return _handleResponse(response);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('Tempo limite excedido ao conectar ao servidor');
     } on SocketException {
       throw ApiException('Sem conexão com a internet');
     } on HttpException {
@@ -199,9 +221,13 @@ class ApiService {
   Future<Map<String, dynamic>> delete(String endpoint) async {
     try {
       final uri = Uri.parse('$baseUrl$endpoint');
-      final response = await _client.delete(uri, headers: _headers);
+      final response = await _client.delete(uri, headers: _headers).timeout(_defaultTimeout);
       
       return _handleResponse(response);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('Tempo limite excedido ao conectar ao servidor');
     } on SocketException {
       throw ApiException('Sem conexão com a internet');
     } on HttpException {

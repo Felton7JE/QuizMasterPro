@@ -208,6 +208,60 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<Map<String, dynamic>> convertCrystalsToCoins(int crystals) async {
+    if (_currentUser == null) {
+      return {'success': false, 'message': 'Tens de ter sessão iniciada.'};
+    }
+    try {
+      final res = await _authService.convertCrystalsToCoins(_currentUser!.id, crystals);
+      if (res['user'] is Map<String, dynamic>) {
+        _currentUser = UserModel.fromJson(res['user']);
+        notifyListeners();
+      } else {
+        await refreshUser();
+      }
+      return res;
+    } catch (e) {
+      return {'success': false, 'message': e.toString().replaceAll('Exception: ', '')};
+    }
+  }
+
+  Future<Map<String, dynamic>> claimEnergyAdReward() async {
+    if (_currentUser == null) {
+      return {'success': false, 'message': 'Tens de ter sessão iniciada.'};
+    }
+    try {
+      final res = await _authService.claimEnergyAdReward(_currentUser!.id);
+      if (res['user'] is Map<String, dynamic>) {
+        _currentUser = UserModel.fromJson(res['user']);
+        notifyListeners();
+      } else {
+        await refreshUser();
+      }
+      return res;
+    } catch (e) {
+      return {'success': false, 'message': e.toString().replaceAll('Exception: ', '')};
+    }
+  }
+
+  Future<Map<String, dynamic>> claimStudyAiAdReward() async {
+    if (_currentUser == null) {
+      return {'success': false, 'message': 'Tens de ter sessão iniciada.'};
+    }
+    try {
+      final res = await _authService.claimStudyAiAdReward(_currentUser!.id);
+      if (res['user'] is Map<String, dynamic>) {
+        _currentUser = UserModel.fromJson(res['user']);
+        notifyListeners();
+      } else {
+        await refreshUser();
+      }
+      return res;
+    } catch (e) {
+      return {'success': false, 'message': e.toString().replaceAll('Exception: ', '')};
+    }
+  }
+
   Future<String?> applyReferralCode(String referralCode) async {
     if (_currentUser == null) return 'Tens de ter sessão iniciada.';
     _setLoading(true);
