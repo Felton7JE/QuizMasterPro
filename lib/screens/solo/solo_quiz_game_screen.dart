@@ -61,6 +61,10 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
   bool _hasAnswered = false;
   bool _isSubmittingAnswer = false;
   bool _botAnsweredThisTurn = false;
+  int _turnId = 0; // identifica a ronda atual (evita callbacks de rondas antigas)
+  int _botPlannedDelayMs = 0; // tempo de "reação" planeado para o bot nesta ronda
+  DateTime _turnStartedAt = DateTime.now();
+  final math.Random _botRandom = math.Random();
   bool? _botWasCorrectThisTurn;
   bool _playerDamagedThisTurn = false;
 
@@ -288,37 +292,66 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
     });
 
     // Simulação do BOT / CHEFE (Delay aleatório)
+    _turnId++;
+    _turnStartedAt = DateTime.now();
     if (_gameData != null) {
-      final random = math.Random();
       final minMs = _gameData!.botMinDelayMs;
       final maxMs = _gameData!.botMaxDelayMs;
-      final delayMs = minMs + random.nextInt(math.max(1, maxMs - minMs));
+      _botPlannedDelayMs = minMs + _botRandom.nextInt(math.max(1, maxMs - minMs));
 
-      _botThinkingTimer = Timer(Duration(milliseconds: delayMs), () {
-        if (!mounted || _botAnsweredThisTurn) return;
-
-        final isCorrect = random.nextDouble() <= _gameData!.botAccuracyRate;
-        final isGoldenLast = (_currentQuestionIndex == _gameData!.questions.length - 1);
-        final multiplier = isGoldenLast ? 2 : 1;
-
-        // Bónus de velocidade do BOT
-        final botSpeedBonus = (_timeRemaining * 20) * multiplier;
-        final basePoints = 100 * multiplier;
-        final pointsEarned = isCorrect ? (basePoints + botSpeedBonus) : 0;
-
-        if (isCorrect && _gameData!.isBossLevel) {
-          _shakeController.forward(from: 0.0);
-        }
-
-        setState(() {
-          _botAnsweredThisTurn = true;
-          _botWasCorrectThisTurn = isCorrect;
-          if (isCorrect) {
-            _botScore += pointsEarned;
-          }
-        });
-      });
+      final turnId = _turnId;
+      final plannedDelay = _botPlannedDelayMs;
+      _botThinkingTimer = Timer(
+        Duration(milliseconds: plannedDelay),
+        () => _resolveBotAnswer(turnId, plannedDelay),
+      );
     }
+  }
+
+  /// Resolve a resposta do bot. O bónus de velocidade é calculado a partir do
+  /// tempo de reação planeado (e não do cronómetro do jogador), por isso o
+  /// resultado é o mesmo quer o jogador responda antes ou depois do bot.
+  void _resolveBotAnswer(int turnId, int plannedDelayMs) {
+    if (!mounted || turnId != _turnId || _botAnsweredThisTurn || _gameData == null) return;
+
+    final isCorrect = _botRandom.nextDouble() <= _gameData!.botAccuracyRate;
+    final isGoldenLast = (_currentQuestionIndex == _gameData!.questions.length - 1);
+    final multiplier = isGoldenLast ? 2 : 1;
+
+    final simulatedRemainingSec =
+        (_questionTimeSeconds - plannedDelayMs / 1000).clamp(0, _questionTimeSeconds).floor();
+    final botSpeedBonus = (simulatedRemainingSec * 20) * multiplier;
+    final basePoints = 100 * multiplier;
+    final pointsEarned = isCorrect ? (basePoints + botSpeedBonus) : 0;
+
+    if (isCorrect && _gameData!.isBossLevel) {
+      _shakeController.forward(from: 0.0);
+    }
+
+    setState(() {
+      _botAnsweredThisTurn = true;
+      _botWasCorrectThisTurn = isCorrect;
+      if (isCorrect) {
+        _botScore += pointsEarned;
+      }
+    });
+  }
+
+  /// Chamado quando o jogador responde: em vez de cancelar o bot, garante que
+  /// ele responde ainda dentro da janela de feedback (antes da próxima pergunta).
+  void _ensureBotAnswersThisTurn() {
+    if (_botAnsweredThisTurn || _gameData == null) return;
+    _botThinkingTimer?.cancel();
+
+    final elapsedMs = DateTime.now().difference(_turnStartedAt).inMilliseconds;
+    final remainingMs = (_botPlannedDelayMs - elapsedMs).clamp(300, 1500).toInt();
+
+    final turnId = _turnId;
+    final plannedDelay = _botPlannedDelayMs;
+    _botThinkingTimer = Timer(
+      Duration(milliseconds: remainingMs),
+      () => _resolveBotAnswer(turnId, plannedDelay),
+    );
   }
 
   Future<void> _submitPlayerAnswer(int optionIndex) async {
@@ -330,7 +363,7 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
 
     _questionTimer?.cancel();
     _timerAnimController.stop();
-    _botThinkingTimer?.cancel();
+    _ensureBotAnswersThisTurn(); // antes: _botThinkingTimer?.cancel() (causa do bug)
 
     final currentQuestion = _gameData!.questions[_currentQuestionIndex];
     
@@ -395,8 +428,9 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
       'wasCorrect': isCorrect,
     });
 
-    // Avançar para a próxima pergunta após 2.5s
-    Future.delayed(const Duration(milliseconds: 2500), () {
+    // Avançar para a próxima pergunta (2.5s; só 1.5s na última, antes do fim do jogo)
+    final isLastQuestion = _currentQuestionIndex >= _gameData!.questions.length - 1;
+    Future.delayed(Duration(milliseconds: isLastQuestion ? 1500 : 2500), () {
       if (!mounted) return;
       if (_currentQuestionIndex < _gameData!.questions.length - 1) {
         setState(() => _currentQuestionIndex++);
@@ -427,9 +461,8 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
       return;
     }
 
-    final isVip = context.read<AuthProvider>().currentUser?.isVip ?? false;
-    await context.read<AdService>().showInterstitialAfterMatch(isVip: isVip);
-    if (!mounted) return;
+    // O anúncio é mostrado ao fechar o diálogo (botão "VOLTAR AO MAPA"),
+    // para não atrasar a apresentação dos resultados.
     _showResultsDialog(response);
   }
 
@@ -545,8 +578,11 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                 label: 'VOLTAR AO MAPA',
                 icon: Icons.map_rounded,
                 fullWidth: true,
-                onPressed: () {
+                onPressed: () async {
                   Navigator.pop(ctx);
+                  final isVip = context.read<AuthProvider>().currentUser?.isVip ?? false;
+                  await context.read<AdService>().showInterstitialAfterMatch(isVip: isVip);
+                  if (!mounted) return;
                   Navigator.pop(context);
                 },
               ),

@@ -279,7 +279,7 @@ class _SoloMapScreenState extends State<SoloMapScreen> with SingleTickerProvider
       final bool isFirstVisual = visualIndex == 0;
       const double overlap = 80.0;
       // Altura do chunk baseada na altura fixa por nó × 10 níveis
-      const double chunkHeight = _nodeHeight * 10;
+      const double chunkHeight = _nodeHeight * 10 + 80; // 80px extra para o topo do chunk (espaço para o fundo transbordar)
       final double layoutHeight = isFirstVisual ? chunkHeight : chunkHeight - overlap;
 
       // SOLUÇÃO MESTRA: O Gradiente de Sobreposição no Fundo
@@ -331,7 +331,7 @@ class _SoloMapScreenState extends State<SoloMapScreen> with SingleTickerProvider
             Widget nodeContent = _buildLevelNode(context, level, isCurrent);
             if (expectedLevelNumber == 1) {
               nodeContent = Transform.translate(
-                offset: const Offset(0, -35),
+                offset: const Offset(0, 0),
                 child: nodeContent,
               );
             }

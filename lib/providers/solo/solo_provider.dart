@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:async'; // para unawaited
 import '../../services/solo_service.dart';
 import '../core/auth_provider.dart';
+
 
 class SoloProvider with ChangeNotifier {
   final SoloService _soloService;
@@ -70,12 +72,9 @@ class SoloProvider with ChangeNotifier {
       );
 
       // Recarregar o mapa para refletir alterações de progresso/estrelas/vidas
-      try {
-        await fetchMapProgress();
-      } catch (e) {
+      unawaited(fetchMapProgress().catchError((e) {
         debugPrint('Erro ao atualizar mapa no finishLevel: $e');
-      }
-
+      }));
       return response;
     } catch (e) {
       _error = e.toString();

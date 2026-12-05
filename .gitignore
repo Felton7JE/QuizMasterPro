@@ -25,8 +25,11 @@ migrate_working_dir/
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.claude/
 .flutter-plugins
 .flutter-plugins-dependencies
+.fvm/
+.fvmrc
 .pub-cache/
 .pub/
 /build/
