@@ -69,7 +69,7 @@ class BasicInfoSection extends StatelessWidget {
               decoration: const InputDecoration(
                 labelText: 'Máximo de Jogadores',
               ),
-              items: [2, 4, 6, 8, 12, 20].map((int value) {
+              items: [4, 6, 8, 10, 12, 14, 16].map((int value) {
                 return DropdownMenuItem<int>(
                   value: value,
                   child: Text('$value jogadores'),

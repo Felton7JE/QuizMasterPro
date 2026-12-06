@@ -32,7 +32,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   String _selectedCategory = '';
   String _selectedDifficulty = 'medium';
   String _selectedConnection = 'online';
-  int _maxPlayers = 16;
+  int _maxPlayers = 8;
   int _questionTime = 15;
   int _questionCount = 10;
   bool _allowSpectators = true;

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/neo_brutal_theme.dart';
-import '../../widgets/core/app_bottom_nav_bar.dart';
+//import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/neo/neo_button.dart';
 import '../../widgets/neo/neo_scaffold.dart';
 import '../menu/widgets/game_mode_card.dart';
@@ -15,7 +15,7 @@ class OnlineModesScreen extends StatelessWidget {
     final crossAxisCount = width > 600 ? 2 : 1;
 
     return NeoScaffold(
-      bottomNavigationBar: const AppBottomNavBar(),
+      //bottomNavigationBar: const AppBottomNavBar(),
       appBar: const NeoAppBar(title: 'Modos Online'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
@@ -60,8 +60,8 @@ class OnlineModesScreen extends StatelessWidget {
                 GameModeCard(
                   icon: Icons.group_rounded,
                   title: 'Modo Equipa',
-                  description: 'Equipas de até 4 jogadores em várias categorias.',
-                  players: '2-8',
+                  description: 'Equipas de até 16 jogadores em várias categorias.',
+                  players: '4-16',
                   duration: '15-30m',
                   categories: 'Livre',
                   badge: 'Popular',
