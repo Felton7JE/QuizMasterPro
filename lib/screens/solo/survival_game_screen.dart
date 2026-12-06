@@ -122,18 +122,30 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
     });
 
     String correctText = "";
-    final rawId = question['id'];
-    int? parsedId;
-    if (rawId is int) parsedId = rawId;
-    else if (rawId != null) parsedId = int.tryParse(rawId.toString());
+    final List<dynamic> options = question['options'] ?? [];
+    final dynamic rawCorrect = question['correctAnswer'];
 
-    if (parsedId != null) {
-      try {
-         final soloService = Provider.of<SoloService>(context, listen: false);
-         correctText = await soloService.getCorrectAnswerText(parsedId);
-         question['correctAnswer'] = correctText; // Update it so UI highlights green!
-      } catch (e) {
-         // handle error
+    if (rawCorrect is int && rawCorrect >= 0 && rawCorrect < options.length) {
+      correctText = options[rawCorrect].toString();
+    } else if (rawCorrect is String && rawCorrect.isNotEmpty) {
+      correctText = rawCorrect;
+    } else {
+      final rawId = question['id'];
+      int? parsedId;
+      if (rawId is int) {
+        parsedId = rawId;
+      } else if (rawId != null) {
+        parsedId = int.tryParse(rawId.toString());
+      }
+
+      if (parsedId != null) {
+        try {
+          final soloService = Provider.of<SoloService>(context, listen: false);
+          correctText = await soloService.getCorrectAnswerText(parsedId);
+          question['correctAnswer'] = correctText;
+        } catch (e) {
+          // handle error
+        }
       }
     }
 

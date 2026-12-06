@@ -398,6 +398,13 @@ class _KahootGameScreenState extends State<KahootGameScreen>
         _pendingLeaderboard = null;
       }
     });
+
+    // Se o jogador não respondeu a tempo, submete timeout (-1) para o servidor
+    // registar e revelar o gabarito oficial (anti-cheat Multiplayer)
+    if (!_hasAnswered && _currentQuestion != null) {
+      _hasAnswered = true;
+      _submitAnswer(-1);
+    }
     // O backend enviará o NEXT_QUESTION após os 4 segundos de revelação
   }
 
@@ -441,6 +448,9 @@ class _KahootGameScreenState extends State<KahootGameScreen>
 
         if (lastAns?.correctAnswer != null) {
           _currentQuestion!['correctAnswer'] = lastAns!.correctAnswer;
+          if (_showCorrectAnswer && mounted) {
+            setState(() {});
+          }
         }
 
         if (isCorrect) {

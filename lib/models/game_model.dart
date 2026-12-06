@@ -101,7 +101,7 @@ class QuestionModel {
       id: json['id'],
       question: questionText,
       options: List<String>.from(json['options'] ?? []),
-      correctAnswer: json['correctAnswer'] ?? 0,
+      correctAnswer: json['correctAnswer'] ?? -1,
       category: categoryStr,
       difficulty: Difficulty.fromString(json['difficulty'] ?? 'MEDIUM'),
       explanation: json['explanation'],

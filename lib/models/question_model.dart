@@ -33,7 +33,7 @@ class QuestionData {
         // Backend now returns questionText instead of question
         question: json['questionText'] ?? json['question'] ?? json['text'] ?? '',
         options: List<String>.from(json['options'] ?? const []),
-        correctAnswer: json['correctAnswer'] ?? json['correct_index'] ?? 0,
+        correctAnswer: json['correctAnswer'] ?? json['correct_index'] ?? -1,
         // Backend returns Category object instead of just string
         category: (json['category'] is Map) 
             ? (json['category']['name'] ?? json['category']['displayName'] ?? '') 

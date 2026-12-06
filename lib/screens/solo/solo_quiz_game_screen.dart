@@ -343,8 +343,10 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
     if (_botAnsweredThisTurn || _gameData == null) return;
     _botThinkingTimer?.cancel();
 
+    final isLastQuestion = _currentQuestionIndex >= _gameData!.questions.length - 1;
+    final maxDelayMs = isLastQuestion ? 1000 : 1500;
     final elapsedMs = DateTime.now().difference(_turnStartedAt).inMilliseconds;
-    final remainingMs = (_botPlannedDelayMs - elapsedMs).clamp(300, 1500).toInt();
+    final remainingMs = (_botPlannedDelayMs - elapsedMs).clamp(300, maxDelayMs).toInt();
 
     final turnId = _turnId;
     final plannedDelay = _botPlannedDelayMs;
@@ -442,6 +444,12 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
   }
 
   Future<void> _finishGame() async {
+    // Garantia final: se o bot ainda não resolveu a última rodada, resolve antes de enviar o placar
+    if (!_botAnsweredThisTurn && _gameData != null) {
+      _botThinkingTimer?.cancel();
+      _resolveBotAnswer(_turnId, _botPlannedDelayMs);
+    }
+
     setState(() => _isLoading = true);
     final soloProv = context.read<SoloProvider>();
     final response = await soloProv.finishLevel(

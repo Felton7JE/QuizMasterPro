@@ -73,6 +73,7 @@ import './screens/modes/study_modes_screen.dart';
 import './screens/auth/onboarding_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const MeuQuizApp());
 }
 
@@ -129,6 +130,7 @@ class MeuQuizApp extends StatelessWidget {
           create: (_) => AssetManagerService()..initialize(),
         ),
         ChangeNotifierProvider<AdService>(
+          lazy: false,
           create: (_) => AdService()..initialize(),
         ),
         
@@ -138,6 +140,7 @@ class MeuQuizApp extends StatelessWidget {
           update: (_, authService, previous) => previous ?? AuthProvider(authService),
         ),
         ChangeNotifierProxyProvider2<ApiService, AuthProvider, BillingService>(
+          lazy: false,
           create: (context) => BillingService(
             context.read<ApiService>(),
             context.read<AuthProvider>(),
