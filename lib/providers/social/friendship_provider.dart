@@ -171,4 +171,17 @@ class FriendshipProvider extends ChangeNotifier {
       throw Exception(_error);
     }
   }
+
+  void clear() {
+    _friends = [];
+    _pendingRequests = [];
+    _sentRequests = [];
+    _searchResults = [];
+    _currentUserId = null;
+    _isLoadingFriends = false;
+    _isLoadingRequests = false;
+    _isLoadingSearch = false;
+    _error = null;
+    notifyListeners();
+  }
 }

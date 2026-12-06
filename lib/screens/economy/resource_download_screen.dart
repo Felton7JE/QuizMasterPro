@@ -20,6 +20,9 @@ class ResourceDownloadScreen extends StatefulWidget {
 }
 
 class _ResourceDownloadScreenState extends State<ResourceDownloadScreen> {
+  bool _checking = true;
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
@@ -29,6 +32,7 @@ class _ResourceDownloadScreenState extends State<ResourceDownloadScreen> {
   }
 
   Future<void> _startDownloadProcess() async {
+    if (mounted) setState(() { _checking = true; _failed = false; });
     try {
       final authProvider = context.read<AuthProvider>();
       final storeService = context.read<StoreService>();
@@ -41,11 +45,22 @@ class _ResourceDownloadScreenState extends State<ResourceDownloadScreen> {
       }
 
       // Fetch all items from the store to extract image URLs
-      final items = await storeService.getAvailableItems(userId);
+      final seasonFuture = () async {
+        try {
+          return await context.read<SeasonService>().getSeasonProgress(userIdStr!).timeout(const Duration(seconds: 20));
+        } catch (e) {
+          debugPrint('Error fetching season assets: $e');
+          return null;
+        }
+      }();
+      final items = await storeService.getAvailableItems(userId).timeout(const Duration(seconds: 25));
       
-      // Filter out items that are images
+      // Filter out items that are images (Avatares, Banners e Molduras)
       final urlsSet = items
-          .where((item) => (item.type == 'AVATAR' || item.type == 'BANNER'))
+          .where((item) =>
+              item.type == 'AVATAR' ||
+              item.type == 'BANNER' ||
+              item.type == 'PROFILE_FRAME')
           .map((item) => ApiConfig.resolveAssetUrl(item.value))
           .where((url) => url != null && url.startsWith('http'))
           .cast<String>()
@@ -54,8 +69,7 @@ class _ResourceDownloadScreenState extends State<ResourceDownloadScreen> {
       // Fetch season progress to get season pass and season map assets
       try {
         if (!mounted) return;
-        final seasonService = context.read<SeasonService>();
-        final season = await seasonService.getSeasonProgress(userIdStr!);
+        final season = await seasonFuture;
         if (season != null) {
           final bannerUrl = ApiService.resolveImageUrl(season.bannerUrl);
           if (bannerUrl != null && bannerUrl.startsWith('http')) {
@@ -100,6 +114,7 @@ class _ResourceDownloadScreenState extends State<ResourceDownloadScreen> {
       final assetManager = context.read<AssetManagerService>();
       final missingUrls = await assetManager.getMissingUrls(urlsSet.toList());
 
+      if (mounted) setState(() => _checking = false);
       if (missingUrls.isNotEmpty) {
         final proceed = await showDialog<bool>(
           context: context,
@@ -151,7 +166,7 @@ class _ResourceDownloadScreenState extends State<ResourceDownloadScreen> {
       }
     } catch (e) {
       debugPrint("Error fetching assets: $e");
-      widget.onDownloadComplete();
+      if (mounted) setState(() { _checking = false; _failed = true; });
     }
   }
 
@@ -161,6 +176,32 @@ class _ResourceDownloadScreenState extends State<ResourceDownloadScreen> {
     return NeoScaffold(
       body: Consumer<AssetManagerService>(
         builder: (context, assetManager, child) {
+          if (_checking || _failed) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: NeoCard(
+                  backgroundColor: nb.surface,
+                  padding: const EdgeInsets.all(26),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_checking) const CircularProgressIndicator(),
+                      if (_failed) const Icon(Icons.wifi_off_rounded, size: 48),
+                      const SizedBox(height: 18),
+                      Text(_checking ? 'A verificar recursos...' : 'Sem ligação ou servidor lento.', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: nb.ink)),
+                      if (_failed) ...[
+                        const SizedBox(height: 18),
+                        NeoButton(label: 'Tentar de novo', icon: Icons.refresh_rounded, fullWidth: true, onPressed: _startDownloadProcess),
+                        const SizedBox(height: 10),
+                        TextButton(onPressed: widget.onDownloadComplete, child: Text('Continuar mesmo assim', style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w700))),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
           if (!assetManager.isDownloading && assetManager.progress == 1.0) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               widget.onDownloadComplete();

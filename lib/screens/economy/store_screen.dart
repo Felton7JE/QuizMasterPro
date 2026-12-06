@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/core/meu_quiz_logo_text.dart';
 import '../../providers/economy/store_provider.dart';
 import '../../providers/core/auth_provider.dart';
@@ -75,11 +76,19 @@ class _StoreScreenState extends State<StoreScreen>
     final isSmallScreen = screenWidth < 600;
 
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(activeIndex: 2),
       appBar: NeoAppBar(
         titleWidget: MeuQuizLogoText(
           fontSize: isSmallScreen ? 18 : 20,
         ),
         actions: [
+          IconButton(
+            tooltip: 'Baixar Recursos',
+            icon: Icon(Icons.download_for_offline_rounded, color: nb.ink),
+            onPressed: () {
+              Navigator.pushNamed(context, '/resource-download');
+            },
+          ),
           _CoinsWidget(coins: coins),
           const SizedBox(width: 8),
           const CrystalBalanceChip(),

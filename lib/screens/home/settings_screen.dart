@@ -6,7 +6,9 @@ import '../../services/api_service.dart';
 import '../../services/app_audio_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../utils/session_reset_helper.dart';
 import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/neo/neo_widgets.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -163,6 +165,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         variant: NeoButtonVariant.danger,
                         onPressed: () async {
                           Navigator.of(ctx).pop();
+                          await SessionResetHelper.clearAllUserCaches(context);
+                          if (!mounted) return;
                           await context.read<AuthProvider>().logout();
                           if (mounted) {
                             Navigator.of(context).pushNamedAndRemoveUntil(
@@ -240,6 +244,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           final authProvider = context.read<AuthProvider>();
                           final success = await authProvider.deleteAccount();
                           if (mounted && success) {
+                            await SessionResetHelper.clearAllUserCaches(context);
+                            if (!mounted) return;
                             Navigator.of(context).pushNamedAndRemoveUntil(
                                 '/login', (route) => false);
                           } else if (mounted) {
@@ -607,6 +613,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final themeProvider = context.watch<ThemeProvider>();
 
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: const NeoAppBar(title: 'Configurações'),
       body: ListView(
         padding: const EdgeInsets.all(16),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import '../../providers/economy/mission_provider.dart';
 import '../../providers/economy/store_provider.dart';
@@ -35,8 +36,19 @@ class _QuestsScreenState extends State<QuestsScreen> {
     return DefaultTabController(
       length: 4,
       child: NeoScaffold(
+        bottomNavigationBar: const AppBottomNavBar(activeIndex: 3),
         appBar: NeoAppBar(
           title: 'Desafios & Títulos',
+          actions: [
+            IconButton(
+              tooltip: 'Atualizar',
+              icon: Icon(Icons.refresh_rounded, color: nb.ink),
+              onPressed: () {
+                context.read<MissionProvider>().fetchMissions();
+                context.read<StoreProvider>().loadAllData();
+              },
+            ),
+          ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(48),
             child: Container(
@@ -139,15 +151,24 @@ class _QuestsScreenState extends State<QuestsScreen> {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: missions.length,
-      itemBuilder: (context, index) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: _buildQuestCard(context, missions[index]),
-        );
+    return RefreshIndicator(
+      onRefresh: () async {
+        await Future.wait([
+          context.read<MissionProvider>().fetchMissions(),
+          context.read<StoreProvider>().loadAllData(),
+        ]);
       },
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: missions.length,
+        itemBuilder: (context, index) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _buildQuestCard(context, missions[index]),
+          );
+        },
+      ),
     );
   }
 

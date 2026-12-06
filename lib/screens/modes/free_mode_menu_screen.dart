@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/neo/neo_widgets.dart';
 import '../solo/solo_setup_screen.dart';
 
@@ -11,6 +12,7 @@ class FreeModeMenuScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final nb = context.nb;
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: const NeoAppBar(title: 'Modo Livre'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),

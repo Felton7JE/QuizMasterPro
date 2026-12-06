@@ -8,11 +8,11 @@ import '../../services/app_audio_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
 import '../../utils/loading_helper.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/core/app_logo_text.dart';
 import '../../widgets/core/exit_confirm_scope.dart';
 import '../../widgets/neo/neo_widgets.dart';
 import '../../widgets/profile/cosmetic_avatar.dart';
-import '../menu/widgets/quick_action_card.dart';
 import '../menu/widgets/recent_activity_section.dart';
 import '../menu/widgets/user_gamification_header.dart';
 import '../menu/widgets/welcome_section.dart';
@@ -89,13 +89,25 @@ class _MenuScreenState extends State<MenuScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             onTap: themeProvider.toggleTheme,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           IconButton(
-            icon: Icon(Icons.people_alt_rounded, color: nb.ink, size: 22),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            icon: Icon(Icons.people_alt_rounded, color: nb.ink, size: 21),
             tooltip: 'Amigos',
             onPressed: () =>
                 Navigator.pushNamed(context, '/social', arguments: 0),
           ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            icon: Icon(Icons.settings_rounded, color: nb.ink, size: 21),
+            tooltip: 'Configurações',
+            onPressed: () => Navigator.pushNamed(context, '/settings'),
+          ),
+          const SizedBox(width: 4),
           Consumer<AuthProvider>(
             builder: (context, authProvider, child) {
               final user = authProvider.currentUser;
@@ -134,13 +146,12 @@ class _MenuScreenState extends State<MenuScreen> {
             const SizedBox(height: 22),
             _buildModesBentoGrid(context, nb),
             const SizedBox(height: 22),
-            _buildQuickActionsGrid(context, nb),
-            const SizedBox(height: 22),
             const RecentActivitySection(),
           ],
         ),
       ),
-      bottomNavigationBar: _NeoBottomBar(
+      bottomNavigationBar: AppBottomNavBar(
+        activeIndex: 0,
         onOpenStore: () => _openStore(context),
       ),
     );
@@ -247,161 +258,6 @@ class _MenuScreenState extends State<MenuScreen> {
           },
         ),
       ],
-    );
-  }
-
-  Widget _buildQuickActionsGrid(BuildContext context, NeoBrutalTheme nb) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Ações Rápidas',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w900,
-            color: nb.ink,
-          ),
-        ),
-        const SizedBox(height: 10),
-        GridView.count(
-          crossAxisCount: MediaQuery.of(context).size.width > 600 ? 4 : 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.55,
-          children: const [
-            QuickActionCard(
-              icon: Icons.assignment_turned_in_rounded,
-              title: 'Missões',
-              description: 'Prêmios diários',
-              route: '/quests',
-            ),
-            QuickActionCard(
-              icon: Icons.storefront_rounded,
-              title: 'Loja',
-              description: 'Selos & Cristais',
-              route: '/store',
-            ),
-            QuickActionCard(
-              icon: Icons.emoji_events_rounded,
-              title: 'Ranking',
-              description: 'Pódio global',
-              route: '/ranking',
-            ),
-            QuickActionCard(
-              icon: Icons.settings_rounded,
-              title: 'Ajustes',
-              description: 'Tema & Áudio',
-              route: '/settings',
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _NeoBottomBar extends StatelessWidget {
-  final VoidCallback onOpenStore;
-
-  const _NeoBottomBar({required this.onOpenStore});
-
-  @override
-  Widget build(BuildContext context) {
-    final nb = context.nb;
-    return Container(
-      decoration: BoxDecoration(
-        color: nb.surface,
-        border: Border(top: BorderSide(color: nb.border, width: 2)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              _BottomItem(
-                icon: Icons.home_rounded,
-                label: 'Início',
-                isActive: true,
-                onTap: () {},
-              ),
-              _BottomItem(
-                icon: Icons.map_rounded,
-                label: 'Jornada',
-                onTap: () => Navigator.pushNamed(context, '/solo-map'),
-              ),
-              _BottomItem(
-                icon: Icons.leaderboard_rounded,
-                label: 'Ranking',
-                onTap: () => Navigator.pushNamed(context, '/ranking'),
-              ),
-              _BottomItem(
-                icon: Icons.storefront_rounded,
-                label: 'Loja',
-                onTap: onOpenStore,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  const _BottomItem({
-    required this.icon,
-    required this.label,
-    this.isActive = false,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final nb = context.nb;
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: isActive
-              ? BoxDecoration(
-                  color: nb.pillPink,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: nb.border, width: 1.5),
-                  boxShadow: nb.pillShadow(),
-                )
-              : null,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: isActive ? nb.ink : nb.mutedInk,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isActive ? FontWeight.w900 : FontWeight.w700,
-                  color: isActive ? nb.ink : nb.mutedInk,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
@@ -558,6 +559,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
     final studyProvider = context.watch<StudyQuizProvider>();
 
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: NeoAppBar(
         titleWidget: Row(
           mainAxisSize: MainAxisSize.min,

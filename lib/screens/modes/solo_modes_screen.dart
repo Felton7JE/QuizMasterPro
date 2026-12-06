@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/neo/neo_scaffold.dart';
 import '../menu/widgets/game_mode_card.dart';
 
@@ -13,6 +14,7 @@ class SoloModesScreen extends StatelessWidget {
     final crossAxisCount = width > 600 ? 2 : 1;
 
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: const NeoAppBar(title: 'Modos Solo'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),

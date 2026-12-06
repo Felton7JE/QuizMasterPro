@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../providers/economy/season_provider.dart';
@@ -377,6 +378,7 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
     final data = seasonProv.seasonData;
 
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: NeoAppBar(title: data?.name ?? 'Passe de Temporada'),
       body: seasonProv.isLoading
           ? const Center(child: LoadingLogo(size: 56))

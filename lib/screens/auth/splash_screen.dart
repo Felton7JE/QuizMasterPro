@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../utils/session_reset_helper.dart';
 import '../../widgets/core/animated_splash.dart';
 import '../../widgets/neo/neo_scaffold.dart';
 
@@ -31,6 +32,10 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (isLoggedIn) {
       final currentUser = authProvider.currentUser;
+      if (currentUser != null) {
+        await SessionResetHelper.bindActiveUser(context, currentUser.id);
+      }
+      if (!mounted) return;
       final prefs = await SharedPreferences.getInstance();
       final hasSeenTutorial = prefs.getBool('has_seen_tutorial') ?? false;
       if (!mounted) return;

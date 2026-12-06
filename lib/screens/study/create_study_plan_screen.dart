@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../services/study_quiz_service.dart';
@@ -63,6 +64,7 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
   Widget build(BuildContext context) {
     final nb = context.nb;
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: const NeoAppBar(title: 'Novo Plano de Estudo'),
       body: _isGenerating
           ? _buildLoading(context)

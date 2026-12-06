@@ -307,4 +307,13 @@ class StudyQuizProvider with ChangeNotifier {
     await _service.deleteQuiz(quizId);
     await loadQuizzes();
   }
+
+  void clear() {
+    _quizzes = [];
+    _isLoading = false;
+    _isGenerating = false;
+    _error = null;
+    StudyQuizService.activeUserId = null;
+    notifyListeners();
+  }
 }

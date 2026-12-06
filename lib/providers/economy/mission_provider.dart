@@ -76,4 +76,11 @@ class MissionProvider with ChangeNotifier {
       notifyListeners();
     }
   }
+
+  void clear() {
+    _missions = [];
+    _isLoading = false;
+    _error = null;
+    notifyListeners();
+  }
 }

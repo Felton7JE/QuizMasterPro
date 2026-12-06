@@ -62,4 +62,11 @@ class SeasonProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  void clear() {
+    seasonData = null;
+    isLoading = false;
+    error = null;
+    notifyListeners();
+  }
 }

@@ -11,6 +11,13 @@ import './api_service.dart';
 
 class StudyQuizService {
   static const String _storageKey = 'saved_study_quizzes_v2';
+  static String? activeUserId;
+
+  String get _currentStorageKey =>
+      (activeUserId != null && activeUserId!.isNotEmpty)
+          ? '${_storageKey}_user_$activeUserId'
+          : _storageKey;
+
   final http.Client _client;
 
   StudyQuizService({http.Client? client}) : _client = client ?? http.Client();
@@ -285,7 +292,7 @@ class StudyQuizService {
       if (score > currentBest) {
         list[idx] = existing.copyWith(bestScore: score);
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_storageKey, CustomStudyQuiz.encodeList(list));
+        await prefs.setString(_currentStorageKey, CustomStudyQuiz.encodeList(list));
       }
     }
 
@@ -431,7 +438,7 @@ class StudyQuizService {
   Future<List<CustomStudyQuiz>> getSavedQuizzes() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final data = prefs.getString(_storageKey);
+      final data = prefs.getString(_currentStorageKey);
       if (data == null || data.isEmpty) return [];
       return CustomStudyQuiz.decodeList(data);
     } catch (_) {
@@ -451,7 +458,7 @@ class StudyQuizService {
         list.insert(0, quiz);
       }
 
-      await prefs.setString(_storageKey, CustomStudyQuiz.encodeList(list));
+      await prefs.setString(_currentStorageKey, CustomStudyQuiz.encodeList(list));
     } catch (_) {}
   }
 
@@ -460,7 +467,14 @@ class StudyQuizService {
       final prefs = await SharedPreferences.getInstance();
       final list = await getSavedQuizzes();
       list.removeWhere((q) => q.id == id);
-      await prefs.setString(_storageKey, CustomStudyQuiz.encodeList(list));
+      await prefs.setString(_currentStorageKey, CustomStudyQuiz.encodeList(list));
+    } catch (_) {}
+  }
+
+  static Future<void> clearLegacyStorage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_storageKey);
     } catch (_) {}
   }
 

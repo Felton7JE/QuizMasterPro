@@ -82,4 +82,11 @@ class SoloProvider with ChangeNotifier {
       return null;
     }
   }
+
+  void clear() {
+    _mapData = null;
+    _isLoadingMap = false;
+    _error = null;
+    notifyListeners();
+  }
 }

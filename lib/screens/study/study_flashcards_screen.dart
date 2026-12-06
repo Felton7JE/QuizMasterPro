@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import '../../models/study_quiz_model.dart';
 import '../../providers/study/study_quiz_provider.dart';
@@ -106,6 +107,7 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
     final masteredCount = flashcards.where((f) => f.isMastered).length;
 
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: NeoAppBar(
         titleWidget: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

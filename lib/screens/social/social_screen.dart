@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
-import '../../../providers/core/auth_provider.dart';
-import '../../../providers/social/friendship_provider.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/neo_brutal_theme.dart';
-import '../../../utils/format_utils.dart';
-import '../../../utils/snackbar_utils.dart';
-import '../../../widgets/neo/neo_widgets.dart';
-import '../../../widgets/profile/cosmetic_avatar.dart';
+import '../../providers/core/auth_provider.dart';
+import '../../providers/social/friendship_provider.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
+import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
+import '../../widgets/neo/neo_widgets.dart';
+import '../../widgets/profile/cosmetic_avatar.dart';
 import './widgets/friend_card.dart';
 import './widgets/friend_request_card.dart';
 
@@ -102,6 +103,7 @@ class _SocialScreenState extends State<SocialScreen>
     final nb = context.nb;
 
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: NeoAppBar(
         title: 'Social',
         bottom: TabBar(

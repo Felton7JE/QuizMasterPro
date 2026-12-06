@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import '../../services/study_quiz_service.dart';
@@ -211,6 +212,7 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
     final nb = context.nb;
     return NeoScaffold(
       showGrid: false,
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: NeoAppBar(title: widget.fileName),
       body: Stack(
         children: [

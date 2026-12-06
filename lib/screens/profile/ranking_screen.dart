@@ -10,6 +10,7 @@ import '../../services/solo_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
 import '../../utils/format_utils.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/core/app_logo_text.dart';
 import '../../widgets/economy/vip_badge_widget.dart';
 import '../../widgets/neo/neo_widgets.dart';
@@ -137,6 +138,7 @@ class _RankingScreenState extends State<RankingScreen> {
     final isSmallScreen = screenWidth < 600;
 
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(activeIndex: 1),
       appBar: NeoAppBar(
         titleWidget: AppLogoText(fontSize: isSmallScreen ? 18 : 20),
         actions: [

@@ -15,6 +15,7 @@ import '../../theme/neo_brutal_theme.dart';
 import '../../utils/format_utils.dart';
 import '../../utils/responsive_utils.dart';
 import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/economy/vip_badge_widget.dart';
 import '../../widgets/neo/neo_widgets.dart';
 import '../../widgets/profile/cosmetic_avatar.dart';
@@ -280,15 +281,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final nb = context.nb;
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: NeoAppBar(
         title: 'Meu Perfil',
         actions: [
-          NeoIconTile(
+          NeoPill(
+            label: 'Configurações',
             icon: Icons.settings_rounded,
             backgroundColor: nb.surface,
             iconColor: nb.ink,
-            size: 38,
-            iconSize: 20,
+            textColor: nb.ink,
+            fontSize: 12,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             onTap: () => Navigator.pushNamed(context, '/settings'),
           ),
         ],

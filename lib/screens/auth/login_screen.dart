@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../utils/session_reset_helper.dart';
 import '../../utils/snackbar_utils.dart';
 import '../../widgets/core/meu_quiz_logo_text.dart';
 import '../../widgets/neo/neo_widgets.dart';
@@ -23,6 +24,12 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     if (success) {
       final currentUser = authProvider.currentUser;
+      await SessionResetHelper.clearAllUserCaches(context, resetTutorialFlag: false);
+      if (!mounted) return;
+      if (currentUser != null) {
+        await SessionResetHelper.bindActiveUser(context, currentUser.id);
+      }
+      if (!mounted) return;
       final prefs = await SharedPreferences.getInstance();
       final hasSeenTutorial = prefs.getBool('has_seen_tutorial') ?? false;
       if (!mounted) return;

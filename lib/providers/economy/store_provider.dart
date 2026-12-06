@@ -384,6 +384,16 @@ class StoreProvider with ChangeNotifier {
     }
   }
 
+  void clear() {
+    _availableItems = [];
+    _purchasedItems = [];
+    _availableTitles = [];
+    _earnedTitles = [];
+    _isLoading = false;
+    _error = null;
+    notifyListeners();
+  }
+
   void _setLoading(bool value) {
     _isLoading = value;
     notifyListeners();

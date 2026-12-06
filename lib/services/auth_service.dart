@@ -92,6 +92,9 @@ class AuthService {
 
   Future<void> deleteAccount(String userId) async {
     await _apiService.delete('/api/users/$userId');
+    try {
+      await _googleSignIn.disconnect();
+    } catch (_) {}
     await _googleSignIn.signOut();
     ApiService.token = null;
   }
@@ -140,6 +143,9 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    try {
+      await _googleSignIn.disconnect();
+    } catch (_) {}
     await _googleSignIn.signOut();
     ApiService.token = null;
     // Implementar logout se necessário no backend

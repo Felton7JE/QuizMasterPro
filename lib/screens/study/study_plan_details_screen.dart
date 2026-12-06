@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import '../../models/study_plan_model.dart';
 import '../../services/study_quiz_service.dart';
@@ -130,6 +131,7 @@ class _StudyPlanDetailsScreenState extends State<StudyPlanDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return NeoScaffold(
+      bottomNavigationBar: const AppBottomNavBar(),
       appBar: const NeoAppBar(title: 'Roteiro do Plano'),
       body: _buildBody(context),
     );
