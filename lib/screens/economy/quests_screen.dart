@@ -38,6 +38,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
       child: NeoScaffold(
         bottomNavigationBar: const AppBottomNavBar(activeIndex: 3),
         appBar: NeoAppBar(
+          showBack: false,
           title: 'Desafios & Títulos',
           actions: [
             IconButton(

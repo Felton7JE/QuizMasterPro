@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 
 class ApiService {
-  static const Duration _defaultTimeout = Duration(seconds: 35);
+  static const Duration _defaultTimeout = Duration(seconds: 20);
   static String get baseUrl => AppConfig.baseUrl;
   static String? token;
   
