@@ -57,22 +57,9 @@ class RoomService {
   }
 
   Future<void> setPlayerTeam(String roomCode, String playerId, TeamColor team) async {
-    // Mapeia TeamColor para o enum do backend (A, B)
-    String backendTeam;
-    switch (team) {
-      case TeamColor.RED:
-        backendTeam = 'A';
-        break;
-      case TeamColor.BLUE:
-        backendTeam = 'B';
-        break;
-      default:
-        backendTeam = 'A'; // Fallback para equipe A
-        break;
-    }
-    
+    // Mapeia TeamColor para o enum do backend (A..F)
     final body = {
-      'team': backendTeam,
+      'team': team.backendCode,
     };
     await _apiService.post('/api/rooms/$roomCode/players/$playerId/team', body);
   }

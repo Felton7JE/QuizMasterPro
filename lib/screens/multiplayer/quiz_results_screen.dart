@@ -660,39 +660,50 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
       return const SizedBox.shrink();
     }
 
-    var redScore = 0;
-    var blueScore = 0;
-    for (final entry in _finalLeaderboard) {
-      if (entry.team == TeamColor.RED) {
-        redScore += entry.score;
-      } else if (entry.team == TeamColor.BLUE) {
-        blueScore += entry.score;
+    Color colorForTeam(TeamColor t) {
+      switch (t) {
+        case TeamColor.RED:
+          return AppColors.accentCoral;
+        case TeamColor.BLUE:
+          return AppColors.accentSky;
+        case TeamColor.GREEN:
+          return AppColors.accentMint;
+        case TeamColor.YELLOW:
+          return AppColors.accentGold;
+        case TeamColor.PURPLE:
+          return const Color(0xFF9B5DE5);
+        case TeamColor.ORANGE:
+          return const Color(0xFFFF8C42);
       }
     }
 
-    if (redScore == 0 && blueScore == 0) {
+    final Map<TeamColor, int> teamScores = {};
+    for (final entry in _finalLeaderboard) {
+      if (entry.team != null) {
+        teamScores[entry.team!] = (teamScores[entry.team!] ?? 0) + entry.score;
+      }
+    }
+
+    if (teamScores.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    String winnerText;
-    Color winnerColor;
-    TeamColor? winningTeam;
-    if (redScore > blueScore) {
-      winnerText = 'Vitória da Equipa VERMELHA!';
-      winnerColor = AppColors.accentCoral;
-      winningTeam = TeamColor.RED;
-    } else if (blueScore > redScore) {
-      winnerText = 'Vitória da Equipa AZUL!';
-      winnerColor = AppColors.accentSky;
-      winningTeam = TeamColor.BLUE;
-    } else {
-      winnerText = 'Empate!';
-      winnerColor = AppColors.accentGold;
-      winningTeam = null;
+    final sortedTeams = teamScores.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final topScore = sortedTeams.first.value;
+    final totalScore = sortedTeams.fold<int>(0, (sum, e) => sum + e.value);
+    if (totalScore == 0) {
+      return const SizedBox.shrink();
     }
 
-    final total = (redScore + blueScore).toDouble();
-    final redPercentage = total > 0 ? redScore / total : 0.5;
+    final isDraw = sortedTeams.length > 1 && sortedTeams[1].value == topScore;
+    final TeamColor? winningTeam = isDraw ? null : sortedTeams.first.key;
+    final String winnerText = isDraw
+        ? 'Empate!'
+        : 'Vitória da ${winningTeam!.displayName.toUpperCase()}!';
+    final Color winnerColor =
+        isDraw ? AppColors.accentGold : colorForTeam(winningTeam!);
+
     final winningMembers = winningTeam != null
         ? _finalLeaderboard.where((e) => e.team == winningTeam).toList()
         : <LeaderboardEntry>[];
@@ -747,31 +758,21 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
             ),
           ],
           const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              NeoPill(
-                label: '$redScore PTS',
-                backgroundColor: AppColors.accentCoral,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: sortedTeams.asMap().entries.map((item) {
+              final rank = item.key + 1;
+              final team = item.value.key;
+              final score = item.value.value;
+              return NeoPill(
+                label: '${rank}º ${team.displayName.replaceFirst('Equipa ', '')}: $score PTS',
+                backgroundColor: colorForTeam(team),
                 textColor: AppColors.onBrightInk,
                 tabularNumbers: true,
-              ),
-              Text(
-                'VS',
-                style: TextStyle(
-                  color: nb.ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              NeoPill(
-                label: '$blueScore PTS',
-                backgroundColor: AppColors.accentSky,
-                textColor: AppColors.onBrightInk,
-                tabularNumbers: true,
-              ),
-            ],
+              );
+            }).toList(),
           ),
           const SizedBox(height: 12),
           Container(
@@ -783,16 +784,13 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: Row(
-                children: [
-                  Expanded(
-                    flex: (redPercentage * 100).round().clamp(1, 99),
-                    child: Container(color: AppColors.accentCoral),
-                  ),
-                  Expanded(
-                    flex: ((1 - redPercentage) * 100).round().clamp(1, 99),
-                    child: Container(color: AppColors.accentSky),
-                  ),
-                ],
+                children: sortedTeams.map((entry) {
+                  final flex = ((entry.value / totalScore) * 100).round().clamp(1, 100);
+                  return Expanded(
+                    flex: flex,
+                    child: Container(color: colorForTeam(entry.key)),
+                  );
+                }).toList(),
               ),
             ),
           ),

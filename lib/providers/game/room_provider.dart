@@ -32,6 +32,7 @@ class RoomProvider extends ChangeNotifier {
     required GameMode gameMode,
     required Difficulty difficulty,
     required int maxPlayers,
+    int teamCount = 2,
     required int questionTime,
     required int questionCount,
     required List<int> categoryIds, // MUDANÇA: De List<String> para List<int>
@@ -63,6 +64,7 @@ class RoomProvider extends ChangeNotifier {
         gameMode: gameMode,
         difficulty: difficulty,
         maxPlayers: maxPlayers,
+        teamCount: teamCount,
         questionTime: questionTime,
         questionCount: questionCount,
         categoryIds: categoryIds, // MUDANÇA

@@ -64,26 +64,42 @@ enum RoomStatus {
 }
 
 enum TeamColor { 
-  RED('RED'), 
-  BLUE('BLUE'), 
-  GREEN('GREEN'), 
-  YELLOW('YELLOW');
+  RED('RED', 'A', 'Equipa Vermelha'), 
+  BLUE('BLUE', 'B', 'Equipa Azul'), 
+  GREEN('GREEN', 'C', 'Equipa Verde'), 
+  YELLOW('YELLOW', 'D', 'Equipa Amarela'),
+  PURPLE('PURPLE', 'E', 'Equipa Roxa'),
+  ORANGE('ORANGE', 'F', 'Equipa Laranja');
   
-  const TeamColor(this.value);
+  const TeamColor(this.value, this.backendCode, this.displayName);
   final String value;
+  final String backendCode;
+  final String displayName;
+  
+  static List<TeamColor> activeTeams(int teamCount) {
+    final count = teamCount.clamp(2, TeamColor.values.length);
+    return TeamColor.values.sublist(0, count);
+  }
   
   static TeamColor fromString(String value) {
-    // Mapeia valores do backend (A, B) para valores do frontend
-    switch (value) {
+    // Mapeia valores do backend (A..F) para valores do frontend
+    switch (value.toUpperCase()) {
       case 'A':
         return TeamColor.RED;
       case 'B':
         return TeamColor.BLUE;
+      case 'C':
+        return TeamColor.GREEN;
+      case 'D':
+        return TeamColor.YELLOW;
+      case 'E':
+        return TeamColor.PURPLE;
+      case 'F':
+        return TeamColor.ORANGE;
       default:
-        // Para valores que já são do frontend ou desconhecidos
         return TeamColor.values.firstWhere(
-          (e) => e.value == value, 
-          orElse: () => TeamColor.RED, // Fallback para RED
+          (e) => e.value == value.toUpperCase(), 
+          orElse: () => TeamColor.RED,
         );
     }
   }
@@ -112,6 +128,7 @@ class RoomModel {
   final GameMode gameMode;
   final Difficulty difficulty;
   final int maxPlayers;
+  final int teamCount;
   final int questionTime;
   final int questionCount;
   final List<String> categories;
@@ -142,6 +159,7 @@ class RoomModel {
     required this.gameMode,
     required this.difficulty,
     required this.maxPlayers,
+    this.teamCount = 2,
     required this.questionTime,
     required this.questionCount,
     required this.categories,
@@ -184,6 +202,7 @@ class RoomModel {
       gameMode: GameMode.fromString(json['gameMode'] ?? 'TEAM'),
       difficulty: Difficulty.fromString(json['difficulty'] ?? 'MEDIUM'),
       maxPlayers: json['maxPlayers'] ?? 4,
+      teamCount: (json['teamCount'] as num?)?.toInt() ?? 2,
       questionTime: json['questionTime'] ?? 30,
       questionCount: json['questionCount'] ?? 10,
       categories: json['categories'] != null 
@@ -228,6 +247,7 @@ class RoomModel {
       'gameMode': gameMode.value,
       'difficulty': difficulty.value,
       'maxPlayers': maxPlayers,
+      'teamCount': teamCount,
       'questionTime': questionTime,
       'questionCount': questionCount,
       'categories': categories,
@@ -257,6 +277,7 @@ class CreateRoomRequest {
   final GameMode gameMode;
   final Difficulty difficulty;
   final int maxPlayers;
+  final int teamCount;
   final int questionTime;
   final int questionCount;
   final List<int> categoryIds; // MUDANÇA: De List<String> categories para List<int> categoryIds
@@ -275,6 +296,7 @@ class CreateRoomRequest {
     required this.gameMode,
     required this.difficulty,
     required this.maxPlayers,
+    this.teamCount = 2,
     required this.questionTime,
     required this.questionCount,
     required this.categoryIds, // MUDANÇA
@@ -295,6 +317,7 @@ class CreateRoomRequest {
       'gameMode': gameMode.value,
       'difficulty': difficulty.value,
       'maxPlayers': maxPlayers,
+      'teamCount': teamCount,
       'questionTime': questionTime,
       'questionCount': questionCount,
       'categoryIds': categoryIds, // MUDANÇA: Enviar IDs em vez de strings

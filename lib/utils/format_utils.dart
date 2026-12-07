@@ -75,6 +75,10 @@ class FormatUtils {
         return 'Verde';
       case TeamColor.YELLOW:
         return 'Amarelo';
+      case TeamColor.PURPLE:
+        return 'Roxo';
+      case TeamColor.ORANGE:
+        return 'Laranja';
     }
   }
 

@@ -33,6 +33,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   String _selectedDifficulty = 'medium';
   String _selectedConnection = 'online';
   int _maxPlayers = 8;
+  int _teamCount = 2;
   int _questionTime = 15;
   int _questionCount = 10;
   bool _allowSpectators = true;
@@ -163,6 +164,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                     : GameMode.CLASSIC)),
         difficulty: _mapDifficultyToApi(_selectedDifficulty),
         maxPlayers: _selectedMode == 'duel' ? 2 : _maxPlayers,
+        teamCount: _selectedMode == 'team' ? _teamCount : 2,
         questionTime: _questionTime,
         questionCount: _questionCount,
         categoryIds: categoryIds,
@@ -258,7 +260,19 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                 roomNameController: _roomNameController,
                 passwordController: _passwordController,
                 maxPlayers: _maxPlayers,
+                teamCount: _teamCount,
                 selectedMode: _selectedMode,
+                onTeamCountChanged: (val) {
+                  if (val != null) {
+                    setState(() {
+                      _teamCount = val;
+                      final opts = BasicInfoSection.playerOptionsFor(_selectedMode, _teamCount);
+                      if (!opts.contains(_maxPlayers)) {
+                        _maxPlayers = opts.first;
+                      }
+                    });
+                  }
+                },
                 onMaxPlayersChanged: (val) {
                   if (val != null) setState(() => _maxPlayers = val);
                 },

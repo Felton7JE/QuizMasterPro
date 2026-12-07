@@ -222,27 +222,24 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
       if (unassignedPlayers.isEmpty) return;
 
-      // Conta quantos jogadores tem em cada equipe
-      final teamACounts = _currentRoom!.players
-          .where((player) => player.team == TeamColor.RED)
-          .length;
-      
-      final teamBCounts = _currentRoom!.players
-          .where((player) => player.team == TeamColor.BLUE)
-          .length;
+      // Conta quantos jogadores tem em cada equipa ativa (2..6)
+      final activeTeams = TeamColor.activeTeams(_currentRoom!.teamCount);
 
       // Verifica se o usuário atual está na lista de não atribuídos
       final currentPlayerInRoom = _currentRoom!.players
           .where((player) => player.userId == currentUser.id)
           .firstOrNull;
 
-  if (currentPlayerInRoom != null && currentPlayerInRoom.team == null) {
-        // Atribui o jogador atual para a equipe com menos membros
-        TeamColor assignedTeam;
-        if (teamACounts <= teamBCounts) {
-          assignedTeam = TeamColor.RED;
-        } else {
-          assignedTeam = TeamColor.BLUE;
+      if (currentPlayerInRoom != null && currentPlayerInRoom.team == null) {
+        // Atribui o jogador atual para a equipa com menos membros
+        TeamColor assignedTeam = activeTeams.first;
+        int minCount = 1 << 30;
+        for (final t in activeTeams) {
+          final count = _currentRoom!.players.where((p) => p.team == t).length;
+          if (count < minCount) {
+            minCount = count;
+            assignedTeam = t;
+          }
         }
 
         if (!mounted) return;
@@ -542,39 +539,26 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
       final players = _currentRoom!.players;
       final roomCategories = List<String>.from(_currentRoom!.categories);
-      
-      final teamRedPlayers = players.where((p) => p.team == TeamColor.RED).toList();
-      final teamBluePlayers = players.where((p) => p.team == TeamColor.BLUE).toList();
-
-      // Cria listas de disciplinas disponíveis para cada equipe
-      var availableCategoriesForRed = List<String>.from(roomCategories);
-      var availableCategoriesForBlue = List<String>.from(roomCategories);
-      availableCategoriesForRed.shuffle();
-      availableCategoriesForBlue.shuffle();
+      final activeTeams = TeamColor.activeTeams(_currentRoom!.teamCount);
 
       List<Future> assignmentFutures = [];
 
-      // Atribui para a equipe vermelha
-      for (var player in teamRedPlayers) {
-        if (availableCategoriesForRed.isNotEmpty) {
-          final categoryToAssign = availableCategoriesForRed.removeAt(0);
-          final categoryId = _getCategoryIdFromName(categoryToAssign);
-          
-          assignmentFutures.add(
-            roomProvider.assignCategoryToPlayer(int.parse(player.userId), categoryId)
-          );
-        }
-      }
-
-      // Atribui para a equipe azul
-      for (var player in teamBluePlayers) {
-        if (availableCategoriesForBlue.isNotEmpty) {
-          final categoryToAssign = availableCategoriesForBlue.removeAt(0);
-          final categoryId = _getCategoryIdFromName(categoryToAssign);
-          
-          assignmentFutures.add(
-            roomProvider.assignCategoryToPlayer(int.parse(player.userId), categoryId)
-          );
+      // Distribui disciplinas de forma independente para cada equipa ativa
+      for (final team in activeTeams) {
+        final teamPlayers = players.where((p) => p.team == team).toList();
+        final availableCategories = List<String>.from(roomCategories)..shuffle();
+        for (final player in teamPlayers) {
+          if (availableCategories.isEmpty && roomCategories.isNotEmpty) {
+            availableCategories.addAll(roomCategories);
+            availableCategories.shuffle();
+          }
+          if (availableCategories.isNotEmpty) {
+            final categoryToAssign = availableCategories.removeAt(0);
+            final categoryId = _getCategoryIdFromName(categoryToAssign);
+            assignmentFutures.add(
+              roomProvider.assignCategoryToPlayer(int.parse(player.userId), categoryId)
+            );
+          }
         }
       }
 
@@ -885,22 +869,25 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         Color teamIndicatorColor = nb.mutedInk;
         String teamText = 'Sem equipe';
         if (player.team != null) {
+          teamText = player.team!.displayName;
           switch (player.team!) {
             case TeamColor.RED:
               teamIndicatorColor = AppColors.accentCoral;
-              teamText = 'Equipe Vermelha';
               break;
             case TeamColor.BLUE:
               teamIndicatorColor = AppColors.accentSky;
-              teamText = 'Equipe Azul';
               break;
             case TeamColor.GREEN:
               teamIndicatorColor = AppColors.accentMint;
-              teamText = 'Equipe Verde';
               break;
             case TeamColor.YELLOW:
               teamIndicatorColor = AppColors.accentGold;
-              teamText = 'Equipe Amarela';
+              break;
+            case TeamColor.PURPLE:
+              teamIndicatorColor = const Color(0xFF9B5DE5);
+              break;
+            case TeamColor.ORANGE:
+              teamIndicatorColor = const Color(0xFFFF8C42);
               break;
           }
         }
@@ -1048,10 +1035,25 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         final isSmallScreen = screenWidth < 600;
         final players = _currentRoom?.players ?? [];
         final isChooseMode = _currentRoom?.assignmentType == 'CHOOSE';
-
+        final activeTeams = TeamColor.activeTeams(_currentRoom?.teamCount ?? 2);
         final unassignedPlayers = players.where((p) => p.team == null).toList();
-        final teamRed = players.where((p) => p.team == TeamColor.RED).toList();
-        final teamBlue = players.where((p) => p.team == TeamColor.BLUE).toList();
+
+        Color colorForTeam(TeamColor t) {
+          switch (t) {
+            case TeamColor.RED:
+              return AppColors.accentCoral;
+            case TeamColor.BLUE:
+              return AppColors.accentSky;
+            case TeamColor.GREEN:
+              return AppColors.accentMint;
+            case TeamColor.YELLOW:
+              return AppColors.accentGold;
+            case TeamColor.PURPLE:
+              return const Color(0xFF9B5DE5);
+            case TeamColor.ORANGE:
+              return const Color(0xFFFF8C42);
+          }
+        }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1070,7 +1072,7 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Formação de Equipes',
+                        'Formação de Equipes (${activeTeams.length} equipas)',
                         style: TextStyle(
                           fontSize: isSmallScreen ? 16 : 18,
                           fontWeight: FontWeight.w800,
@@ -1096,46 +1098,37 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
               _buildUnassignedSection(unassignedPlayers),
               const SizedBox(height: 16),
             ],
-            if (isSmallScreen) ...[
-              _buildTeamSection(
-                'Equipe Vermelha',
-                teamRed,
-                AppColors.accentCoral,
-                TeamColor.RED,
-                isChooseMode,
-              ),
-              const SizedBox(height: 14),
-              _buildTeamSection(
-                'Equipe Azul',
-                teamBlue,
-                AppColors.accentSky,
-                TeamColor.BLUE,
-                isChooseMode,
-              ),
-            ] else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
+            if (isSmallScreen)
+              ...activeTeams.map((team) {
+                final teamPlayers = players.where((p) => p.team == team).toList();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _buildTeamSection(
+                    team.displayName,
+                    teamPlayers,
+                    colorForTeam(team),
+                    team,
+                    isChooseMode,
+                  ),
+                );
+              })
+            else
+              Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: activeTeams.map((team) {
+                  final teamPlayers = players.where((p) => p.team == team).toList();
+                  return SizedBox(
+                    width: (screenWidth - 64) / 2,
                     child: _buildTeamSection(
-                      'Equipe Vermelha',
-                      teamRed,
-                      AppColors.accentCoral,
-                      TeamColor.RED,
+                      team.displayName,
+                      teamPlayers,
+                      colorForTeam(team),
+                      team,
                       isChooseMode,
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _buildTeamSection(
-                      'Equipe Azul',
-                      teamBlue,
-                      AppColors.accentSky,
-                      TeamColor.BLUE,
-                      isChooseMode,
-                    ),
-                  ),
-                ],
+                  );
+                }).toList(),
               ),
             if (_isAutoAssigning) ...[
               const SizedBox(height: 14),
@@ -1453,28 +1446,26 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
               ),
               if (showTeamButtons && isCurrentUser) ...[
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: NeoButton(
-                        label: 'Vermelho',
-                        height: 38,
-                        fontSize: 12,
-                        variant: NeoButtonVariant.danger,
-                        onPressed: () => _selectTeam(TeamColor.RED),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: NeoButton(
-                        label: 'Azul',
-                        height: 38,
-                        fontSize: 12,
-                        variant: NeoButtonVariant.sky,
-                        onPressed: () => _selectTeam(TeamColor.BLUE),
-                      ),
-                    ),
-                  ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: TeamColor.activeTeams(_currentRoom?.teamCount ?? 2).map((team) {
+                    final variant = switch (team) {
+                      TeamColor.RED => NeoButtonVariant.danger,
+                      TeamColor.BLUE => NeoButtonVariant.sky,
+                      TeamColor.GREEN => NeoButtonVariant.mint,
+                      TeamColor.YELLOW => NeoButtonVariant.gold,
+                      _ => NeoButtonVariant.primary,
+                    };
+                    return NeoButton(
+                      label: team.displayName.replaceFirst('Equipa ', ''),
+                      height: 36,
+                      fontSize: 12,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      variant: variant,
+                      onPressed: () => _selectTeam(team),
+                    );
+                  }).toList(),
                 ),
               ],
             ],
