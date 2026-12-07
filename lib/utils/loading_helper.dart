@@ -26,9 +26,22 @@ class LoadingHelper {
       // 2. Fetch data
       await fetchData();
 
-      // 3. Extract and precache images
+      // 3. Extract and precache images (ignorar emojis, frases e chaves que não são imagens)
       if (context.mounted) {
-        final urls = extractImageUrls().where((url) => url != null && url.isNotEmpty).cast<String>().toList();
+        final urls = extractImageUrls()
+            .where((url) {
+              if (url == null || url.isEmpty) return false;
+              final lower = url.toLowerCase();
+              return lower.startsWith('http://') ||
+                  lower.startsWith('https://') ||
+                  lower.endsWith('.png') ||
+                  lower.endsWith('.jpg') ||
+                  lower.endsWith('.jpeg') ||
+                  lower.endsWith('.webp') ||
+                  lower.endsWith('.gif');
+            })
+            .cast<String>()
+            .toList();
         final precacheFutures = urls.map((url) {
           final resolved = ApiService.resolveImageUrl(url);
           if (resolved != null) {

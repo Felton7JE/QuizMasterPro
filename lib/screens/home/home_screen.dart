@@ -70,7 +70,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Desafie Seus Amigos no Quiz Definitivo',
+                      'Desafie Seus Amigos no Meu Quiz +',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: isSmallScreen ? 26 : 38,

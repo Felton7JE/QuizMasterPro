@@ -78,21 +78,28 @@ class _StoreScreenState extends State<StoreScreen>
     return NeoScaffold(
       bottomNavigationBar: const AppBottomNavBar(activeIndex: 2),
       appBar: NeoAppBar(
-        titleWidget: MeuQuizLogoText(
-          fontSize: isSmallScreen ? 18 : 20,
+        titleWidget: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: MeuQuizLogoText(
+            fontSize: isSmallScreen ? 16 : 20,
+          ),
         ),
         actions: [
           IconButton(
             tooltip: 'Baixar Recursos',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            iconSize: 20,
             icon: Icon(Icons.download_for_offline_rounded, color: nb.ink),
             onPressed: () {
               Navigator.pushNamed(context, '/resource-download');
             },
           ),
           _CoinsWidget(coins: coins),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           const CrystalBalanceChip(),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
@@ -2073,30 +2080,35 @@ class _StoreActionButton extends StatelessWidget {
                 color: fgColor,
               ),
             )
-          : Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isCrystals
-                      ? Icons.diamond_rounded
-                      : Icons.monetization_on_rounded,
-                  color: fgColor,
-                  size: 14,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  showCurrencyWord
-                      ? '${item.price} ${isCrystals ? 'cristais' : 'moedas'}'
-                      : '${item.price}',
-                  style: TextStyle(
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isCrystals
+                        ? Icons.diamond_rounded
+                        : Icons.monetization_on_rounded,
                     color: fgColor,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12.5,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    size: 14,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  Text(
+                    showCurrencyWord
+                        ? '${item.price} ${isCrystals ? 'cristais' : 'moedas'}'
+                        : '${item.price}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: fgColor,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12.5,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
             );
     }
 
