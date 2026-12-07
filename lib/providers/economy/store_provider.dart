@@ -104,7 +104,7 @@ class StoreProvider with ChangeNotifier {
     if (!_authProvider.isAuthenticated) return false;
     final user = _authProvider.currentUser!;
     if (item.currencyType == 'CRYSTALS') {
-      if ((user.crystals ?? 0) < item.price) {
+      if (user.crystals < item.price) {
         _error = 'Cristais insuficientes';
         notifyListeners();
         return false;
@@ -123,13 +123,13 @@ class StoreProvider with ChangeNotifier {
     // ─── 1. Guardar estado anterior para rollback ───────────────────────
     final previousAvailable = List<StoreItem>.from(_availableItems);
     final previousPurchased = List<StoreItem>.from(_purchasedItems);
-    final previousCoins = item.currencyType == 'CRYSTALS' ? (user.crystals ?? 0) : user.coins;
+    final previousCoins = item.currencyType == 'CRYSTALS' ? user.crystals : user.coins;
 
     // ─── 2. Optimistic Update — UI actualiza IMEDIATAMENTE ─────────────
     _availableItems = _availableItems.where((i) => i.id != item.id).toList();
     _purchasedItems = [..._purchasedItems, item];
     if (item.currencyType == 'CRYSTALS') {
-      _authProvider.updateUserCrystals((user.crystals ?? 0) - item.price);
+      _authProvider.updateUserCrystals(user.crystals - item.price);
     } else {
       _authProvider.updateUserCoins(user.coins - item.price);
     }

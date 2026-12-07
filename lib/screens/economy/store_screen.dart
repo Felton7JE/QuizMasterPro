@@ -78,6 +78,7 @@ class _StoreScreenState extends State<StoreScreen>
     return NeoScaffold(
       bottomNavigationBar: const AppBottomNavBar(activeIndex: 2),
       appBar: NeoAppBar(
+        showBack: false,
         titleWidget: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,

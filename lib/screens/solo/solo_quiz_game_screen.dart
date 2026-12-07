@@ -74,7 +74,7 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
 
   final List<Map<String, dynamic>> _answeredQuestions = [];
   bool _vibrationEnabled = true;
-  bool _timerSfxPlayed = false; // Evita repetir o som de timer
+  // bool _timerSfxPlayed = false; // Evita repetir o som de timer
 
   @override
   void initState() {

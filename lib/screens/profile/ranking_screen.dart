@@ -140,17 +140,8 @@ class _RankingScreenState extends State<RankingScreen> {
     return NeoScaffold(
       bottomNavigationBar: const AppBottomNavBar(activeIndex: 1),
       appBar: NeoAppBar(
+        showBack: false,
         titleWidget: AppLogoText(fontSize: isSmallScreen ? 18 : 20),
-        actions: [
-          NeoPill(
-            label: isSmallScreen ? 'Menu' : 'Voltar ao Menu',
-            icon: Icons.home_rounded,
-            backgroundColor: nb.surface,
-            textColor: nb.ink,
-            iconColor: AppColors.accentPink,
-            onTap: () => Navigator.pushNamed(context, '/menu'),
-          ),
-        ],
       ),
       body: _isLoading
           ? const Center(child: LoadingLogo(size: 60))

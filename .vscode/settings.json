@@ -1,4 +1,5 @@
 {
   "java.configuration.updateBuildConfiguration": "interactive",
-  "dart.flutterSdkPath": ".fvm/versions/3.44.7"
+  "dart.flutterSdkPath": ".fvm/versions/3.44.7",
+  "java.compile.nullAnalysis.mode": "automatic"
 }

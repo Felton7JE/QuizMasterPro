@@ -160,7 +160,7 @@ class GameConfigSection extends StatelessWidget {
                     decoration: const InputDecoration(
                       labelText: 'Jogadores por Equipa',
                     ),
-                    items: [2, 3, 4]
+                    items: [2, 3, 4, 5, 6, 7, 8]
                         .map((v) => DropdownMenuItem(
                               value: v,
                               child: Text('$v jogadores'),
