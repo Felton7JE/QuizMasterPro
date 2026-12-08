@@ -88,45 +88,33 @@ class StudyQuizProvider with ChangeNotifier {
     }
   }
 
-  /// Gera um novo quiz a partir do upload de arquivo PDF
-  Future<CustomStudyQuiz?> generateQuizFromPdf({
-    required Uint8List fileBytes,
-    required String fileName,
-    required String title,
-    required int questionCount,
-    required String difficulty,
-    String? topic,
-    required AuthProvider authProvider,
-  }) async {
+  String? _validateCanGenerate(AuthProvider authProvider) {
     final user = authProvider.currentUser;
     if (user == null) {
-      _error = 'Tens de ter sessão iniciada para gerar quizzes com IA.';
-      notifyListeners();
-      return null;
+      return 'Tens de ter sessão iniciada para gerar quizzes com IA.';
     }
-
-    final isVip = user.isVip;
-
-    // 1. Verificação de Limite Diário (Free 5 / VIP 10)
     if (hasReachedDailyLimit(user)) {
-      _error = 'Atingiste o teu limite diário de ${getMaxDailyQuizzes(user)} quizzes de IA para hoje. O contador zera à meia-noite (00:00).';
-      notifyListeners();
-      return null;
+      return 'Atingiste o teu limite diário de ${getMaxDailyQuizzes(user)} quizzes de IA para hoje. O contador zera à meia-noite (00:00).';
     }
-
-    // 2. Verificação de Cooldown (Free 6 min / VIP 3 min)
     final remainingCooldown = getRemainingSecondsCooldown(user);
     if (remainingCooldown > 0) {
-      _error = 'Intervalo de segurança ativo! Aguarda ${formatCooldownTime(remainingCooldown)} min para gerar o próximo quiz.';
-      notifyListeners();
-      return null;
+      return 'Intervalo de segurança ativo! Aguarda ${formatCooldownTime(remainingCooldown)} min para gerar o próximo quiz.';
     }
-
-    // 3. Verificação de Ticket de Anúncio ou Cristais (Free: ticket grátis ou 5 cristais / VIP: Grátis 0 cristais)
     final hasFreeTicket = user.freeAiQuizTickets > 0 &&
         user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
-    if (!isVip && !hasFreeTicket && user.crystals < generationCostCrystals) {
-      _error = 'Contas gratuitas necessitam de $generationCostCrystals Cristais 🔮 (ou 2 anúncios premiados) por quiz gerado.';
+    if (!user.isVip && !hasFreeTicket && user.crystals < generationCostCrystals) {
+      return 'Contas gratuitas necessitam de $generationCostCrystals Cristais 🔮 (ou 2 anúncios premiados) por quiz gerado.';
+    }
+    return null;
+  }
+
+  Future<CustomStudyQuiz?> _executeGeneration(
+    AuthProvider authProvider,
+    Future<CustomStudyQuiz> Function(String userId) generator,
+  ) async {
+    final validationError = _validateCanGenerate(authProvider);
+    if (validationError != null) {
+      _error = validationError;
       notifyListeners();
       return null;
     }
@@ -136,17 +124,7 @@ class StudyQuizProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final quiz = await _service.generateQuizFromPdf(
-        fileBytes: fileBytes,
-        fileName: fileName,
-        title: title,
-        questionCount: questionCount,
-        difficulty: difficulty,
-        topic: topic,
-        userId: user.id,
-      );
-
-      // Atualiza os dados do usuário para sincronizar cristais e contadores de IA
+      final quiz = await generator(authProvider.currentUser!.id);
       await authProvider.refreshUser();
       await loadQuizzes();
       return quiz;
@@ -159,6 +137,30 @@ class StudyQuizProvider with ChangeNotifier {
     }
   }
 
+  /// Gera um novo quiz a partir do upload de arquivo PDF
+  Future<CustomStudyQuiz?> generateQuizFromPdf({
+    required Uint8List fileBytes,
+    required String fileName,
+    required String title,
+    required int questionCount,
+    required String difficulty,
+    String? topic,
+    required AuthProvider authProvider,
+  }) {
+    return _executeGeneration(
+      authProvider,
+      (userId) => _service.generateQuizFromPdf(
+        fileBytes: fileBytes,
+        fileName: fileName,
+        title: title,
+        questionCount: questionCount,
+        difficulty: difficulty,
+        topic: topic,
+        userId: userId,
+      ),
+    );
+  }
+
   /// Gera um novo quiz com IA por Tema Livre ou Texto colado
   Future<CustomStudyQuiz?> generateQuiz({
     required String title,
@@ -167,67 +169,22 @@ class StudyQuizProvider with ChangeNotifier {
     required String difficulty,
     String? topic,
     String? sourceFileName,
+    String? sourceType,
     required AuthProvider authProvider,
-  }) async {
-    final user = authProvider.currentUser;
-    if (user == null) {
-      _error = 'Tens de ter sessão iniciada para gerar quizzes com IA.';
-      notifyListeners();
-      return null;
-    }
-
-    final isVip = user.isVip;
-
-    // 1. Verificação de Limite Diário (Free 5 / VIP 10)
-    if (hasReachedDailyLimit(user)) {
-      _error = 'Atingiste o teu limite diário de ${getMaxDailyQuizzes(user)} quizzes de IA para hoje. O contador zera à meia-noite (00:00).';
-      notifyListeners();
-      return null;
-    }
-
-    // 2. Verificação de Cooldown (Free 6 min / VIP 3 min)
-    final remainingCooldown = getRemainingSecondsCooldown(user);
-    if (remainingCooldown > 0) {
-      _error = 'Intervalo de segurança ativo! Aguarda ${formatCooldownTime(remainingCooldown)} min para gerar o próximo quiz.';
-      notifyListeners();
-      return null;
-    }
-
-    // 3. Verificação de Ticket de Anúncio ou Cristais (Free: ticket grátis ou 5 cristais / VIP: Grátis 0 cristais)
-    final hasFreeTicket = user.freeAiQuizTickets > 0 &&
-        user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
-    if (!isVip && !hasFreeTicket && user.crystals < generationCostCrystals) {
-      _error = 'Contas gratuitas necessitam de $generationCostCrystals Cristais 🔮 (ou 2 anúncios premiados) por quiz gerado.';
-      notifyListeners();
-      return null;
-    }
-
-    _isGenerating = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      final quiz = await _service.generateQuiz(
+  }) {
+    return _executeGeneration(
+      authProvider,
+      (userId) => _service.generateQuiz(
         title: title,
         content: content,
         questionCount: questionCount,
         difficulty: difficulty,
         topic: topic,
         sourceFileName: sourceFileName,
-        userId: user.id,
-      );
-
-      // Atualiza os dados do usuário para sincronizar cristais e contadores de IA
-      await authProvider.refreshUser();
-      await loadQuizzes();
-      return quiz;
-    } catch (e) {
-      _error = e.toString().replaceAll('Exception: ', '');
-      return null;
-    } finally {
-      _isGenerating = false;
-      notifyListeners();
-    }
+        sourceType: sourceType,
+        userId: userId,
+      ),
+    );
   }
 
   /// Consome 10 de energia ao iniciar uma sessão de estudo e atualiza o estado local
@@ -273,13 +230,17 @@ class StudyQuizProvider with ChangeNotifier {
     required int score,
     required int correctCount,
     String? userId,
+    AuthProvider? authProvider,
   }) async {
-    await _service.recordScore(
+    final synced = await _service.recordScore(
       quizId: quizId,
       score: score,
       correctCount: correctCount,
       userId: userId,
     );
+    if (synced && authProvider != null) {
+      await authProvider.refreshUser();
+    }
     await loadQuizzes();
   }
 
@@ -291,7 +252,33 @@ class StudyQuizProvider with ChangeNotifier {
     final quiz = _quizzes[quizIdx];
     final updatedFlashcards = quiz.flashcards.map((f) {
       if (f.id == cardId) {
-        return f.copyWith(isMastered: !f.isMastered);
+        return f.applyReview(
+          f.isMastered ? FlashcardRating.missed : FlashcardRating.mastered,
+        );
+      }
+      return f;
+    }).toList();
+
+    final updatedQuiz = quiz.copyWith(flashcards: updatedFlashcards);
+    _quizzes[quizIdx] = updatedQuiz;
+    await _service.saveQuiz(updatedQuiz);
+    notifyListeners();
+  }
+
+  /// Aplica repetição espaçada (SM-2) e guarda o progresso ativo do flashcard
+  Future<void> rateFlashcard(
+    String quizId,
+    String cardId,
+    FlashcardRating rating, {
+    DateTime? now,
+  }) async {
+    final quizIdx = _quizzes.indexWhere((q) => q.id == quizId);
+    if (quizIdx == -1) return;
+
+    final quiz = _quizzes[quizIdx];
+    final updatedFlashcards = quiz.flashcards.map((f) {
+      if (f.id == cardId) {
+        return f.applyReview(rating, now: now);
       }
       return f;
     }).toList();

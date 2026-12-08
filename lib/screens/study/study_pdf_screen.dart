@@ -1,15 +1,17 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter/material.dart';
-import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
-import '../../services/study_quiz_service.dart';
+import '../../providers/core/auth_provider.dart';
+import '../../providers/study/study_quiz_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
 import '../../utils/snackbar_utils.dart';
+import '../../widgets/core/app_bottom_nav_bar.dart';
 import '../../widgets/core/loading_logo.dart';
 import '../../widgets/neo/neo_widgets.dart';
+import './study_guide_screen.dart';
 import './study_quiz_game_screen.dart';
 
 class StudyPdfScreen extends StatefulWidget {
@@ -29,6 +31,8 @@ class StudyPdfScreen extends StatefulWidget {
 }
 
 class _StudyPdfScreenState extends State<StudyPdfScreen> {
+  static const int _maxSelectionChars = 15000;
+
   final PdfViewerController _pdfViewerController = PdfViewerController();
   OverlayEntry? _overlayEntry;
   String? _selectedText;
@@ -88,7 +92,7 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
                     onPressed: () {
                       _hideSelectionMenu();
                       _pdfViewerController.clearSelection();
-                      _generateQuizFromSelection();
+                      _generateFromSelection(isSummary: false);
                     },
                   ),
                   Container(width: 1.5, height: 22, color: nb.border),
@@ -105,7 +109,7 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
                     onPressed: () {
                       _hideSelectionMenu();
                       _pdfViewerController.clearSelection();
-                      _generateSummaryFromSelection();
+                      _generateFromSelection(isSummary: true);
                     },
                   ),
                 ],
@@ -125,95 +129,158 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
     }
   }
 
-  Future<void> _generateQuizFromSelection() async {
-    if (_selectedText == null) return;
+  Future<void> _generateFromSelection({required bool isSummary}) async {
+    final text = _selectedText?.trim();
+    if (text == null || text.isEmpty) return;
 
-    if (_selectedText!.length > 4000) {
+    if (text.length > _maxSelectionChars) {
       AppSnackBar.showWarning(
         context,
-        'Por favor, seleciona um texto menor (máx. 4000 caracteres) para não gastar muitos créditos.',
+        'Seleciona um excerto até $_maxSelectionChars caracteres ou usa "Quiz IA" no topo para processar o PDF completo.',
       );
       return;
     }
 
+    final auth = context.read<AuthProvider>();
+    final study = context.read<StudyQuizProvider>();
+    final cleanTopic = widget.fileName.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+
     setState(() => _isLoading = true);
 
     try {
-      final studyService =
-          Provider.of<StudyQuizService>(context, listen: false);
-      final quiz = await studyService.generateQuiz(
-        title: 'Quiz de Estudo (Excerto)',
-        content: _selectedText!,
+      final quiz = await study.generateQuiz(
+        title: isSummary ? 'Resumo: $cleanTopic' : 'Quiz (Excerto): $cleanTopic',
+        content: text,
         questionCount: 5,
-        difficulty: 'MEDIO',
+        difficulty: isSummary ? 'FÁCIL' : 'MÉDIO',
+        topic: cleanTopic,
         sourceFileName: widget.fileName,
         sourceType: 'PDF_SELECTION',
+        authProvider: auth,
       );
 
       if (!mounted) return;
       setState(() => _isLoading = false);
 
+      if (quiz == null) {
+        AppSnackBar.showError(
+          context,
+          study.error ?? 'Não foi possível gerar conteúdo a partir do excerto.',
+        );
+        return;
+      }
+
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => StudyQuizGameScreen(quiz: quiz),
+          builder: (_) => isSummary
+              ? StudyGuideScreen(quiz: quiz)
+              : StudyQuizGameScreen(quiz: quiz),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      AppSnackBar.showError(context, 'Erro ao gerar quiz: $e');
+      AppSnackBar.showError(context, 'Erro ao processar excerto: $e');
     }
   }
 
-  Future<void> _generateSummaryFromSelection() async {
-    if (_selectedText == null) return;
+  Future<void> _generateFromFullPdf() async {
+    Uint8List? bytes = widget.pdfBytes;
+    if (bytes == null && !kIsWeb && widget.pdfPath != null) {
+      final file = File(widget.pdfPath!);
+      if (await file.exists()) {
+        bytes = await file.readAsBytes();
+      }
+    }
 
-    if (_selectedText!.length > 4000) {
-      AppSnackBar.showWarning(
-        context,
-        'Por favor, seleciona um texto menor (máx. 4000 caracteres) para não gastar muitos créditos.',
-      );
+    if (bytes == null || bytes.isEmpty) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          'Não foi possível ler o ficheiro PDF para envio.',
+        );
+      }
       return;
     }
+
+    if (bytes.length > 25 * 1024 * 1024) {
+      if (mounted) {
+        AppSnackBar.showWarning(
+          context,
+          'O PDF ultrapassa o limite de 25 MB do servidor.',
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    final study = context.read<StudyQuizProvider>();
+    final cleanTopic = widget.fileName.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
 
     setState(() => _isLoading = true);
 
     try {
-      final studyService =
-          Provider.of<StudyQuizService>(context, listen: false);
-      final quiz = await studyService.generateQuiz(
-        title: 'Resumo (Excerto)',
-        content: _selectedText!,
-        questionCount: 3,
-        difficulty: 'FACIL',
-        sourceFileName: widget.fileName,
-        sourceType: 'PDF_SELECTION',
+      final quiz = await study.generateQuizFromPdf(
+        fileBytes: bytes,
+        fileName: widget.fileName,
+        title: 'Estudo: $cleanTopic',
+        questionCount: 10,
+        difficulty: 'MÉDIO',
+        topic: cleanTopic,
+        authProvider: auth,
       );
 
       if (!mounted) return;
       setState(() => _isLoading = false);
 
+      if (quiz == null) {
+        AppSnackBar.showError(
+          context,
+          study.error ?? 'Não foi possível gerar o estudo do PDF.',
+        );
+        return;
+      }
+
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => StudyQuizGameScreen(quiz: quiz),
+          builder: (_) => StudyGuideScreen(quiz: quiz),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      AppSnackBar.showError(context, 'Erro ao gerar resumo: $e');
+      AppSnackBar.showError(context, 'Erro ao enviar PDF: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final nb = context.nb;
+    final canUploadFullPdf = widget.pdfBytes != null || (!kIsWeb && widget.pdfPath != null);
+
     return NeoScaffold(
       showGrid: false,
       bottomNavigationBar: const AppBottomNavBar(),
-      appBar: NeoAppBar(title: widget.fileName),
+      appBar: NeoAppBar(
+        title: widget.fileName,
+        actions: [
+          if (canUploadFullPdf)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: NeoPill(
+                label: 'Quiz IA',
+                icon: Icons.auto_awesome_rounded,
+                backgroundColor: AppColors.accentPink,
+                textColor: Colors.white,
+                iconColor: Colors.white,
+                onTap: _isLoading ? null : _generateFromFullPdf,
+              ),
+            ),
+        ],
+      ),
       body: Stack(
         children: [
           if (widget.pdfBytes != null)
@@ -223,7 +290,7 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
               onTextSelectionChanged: _showSelectionMenu,
               canShowScrollHead: false,
             )
-          else if (widget.pdfPath != null)
+          else if (!kIsWeb && widget.pdfPath != null)
             SfPdfViewer.file(
               File(widget.pdfPath!),
               controller: _pdfViewerController,

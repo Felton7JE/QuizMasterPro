@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../../models/user_model.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../providers/study/study_quiz_provider.dart';
 import '../../services/ad_service.dart';
+import '../../services/study_quiz_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
 import '../../utils/snackbar_utils.dart';
@@ -18,10 +20,13 @@ import '../../widgets/economy/crystal_balance_chip.dart';
 import '../../widgets/economy/energy_recharge_modal.dart';
 import '../../widgets/neo/neo_widgets.dart';
 import '../economy/store_screen.dart';
+import './study_doubts_screen.dart';
 import './study_flashcards_screen.dart';
+import './study_guide_screen.dart';
 import './study_pdf_screen.dart';
 import './study_plans_list_screen.dart';
 import './study_quiz_game_screen.dart';
+import './study_tutor_sheet.dart';
 
 class StudyModeScreen extends StatefulWidget {
   const StudyModeScreen({super.key});
@@ -32,10 +37,16 @@ class StudyModeScreen extends StatefulWidget {
 
 class _StudyModeScreenState extends State<StudyModeScreen>
     with SingleTickerProviderStateMixin {
+  static const int _maxTextChars = 15000;
+  static const int _maxPdfBytes = 25 * 1024 * 1024;
+
   late TabController _tabController;
   Timer? _cooldownTicker;
 
-  final List<Map<String, dynamic>> _myManuals = [];
+  List<StudyManualItem> _myManuals = [];
+  final Map<String, Uint8List> _manualBytesCache = {};
+  Uint8List? _selectedPdfBytes;
+  String? _selectedPdfName;
 
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _contentController = TextEditingController();
@@ -87,6 +98,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
+    _loadSavedManuals();
     _cooldownTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         final auth = context.read<AuthProvider>();
@@ -96,6 +108,14 @@ class _StudyModeScreenState extends State<StudyModeScreen>
         }
       }
     });
+  }
+
+  Future<void> _loadSavedManuals() async {
+    final service = context.read<StudyQuizService>();
+    final saved = await service.getSavedManuals();
+    if (mounted) {
+      setState(() => _myManuals = saved);
+    }
   }
 
   @override
@@ -117,7 +137,21 @@ class _StudyModeScreenState extends State<StudyModeScreen>
     });
   }
 
+  Future<Uint8List?> _readPlatformFileBytes(PlatformFile file) async {
+    if (file.bytes != null && file.bytes!.isNotEmpty) {
+      return file.bytes;
+    }
+    if (!kIsWeb && file.path != null) {
+      final ioFile = File(file.path!);
+      if (await ioFile.exists()) {
+        return ioFile.readAsBytes();
+      }
+    }
+    return null;
+  }
+
   Future<void> _pickManualFile() async {
+    final service = context.read<StudyQuizService>();
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -127,16 +161,21 @@ class _StudyModeScreenState extends State<StudyModeScreen>
       );
 
       if (result != null && result.files.isNotEmpty) {
-        setState(() {
-          for (var file in result.files) {
-            _myManuals.add({
-              'bytes': file.bytes,
-              'path': file.path,
-              'name': file.name,
-              'size': file.size,
-            });
+        for (final file in result.files) {
+          final id = 'manual_${DateTime.now().millisecondsSinceEpoch}_${file.name.hashCode}';
+          final item = StudyManualItem(
+            id: id,
+            name: file.name,
+            path: file.path,
+            sizeBytes: file.size,
+            addedAt: DateTime.now(),
+          );
+          if (file.bytes != null) {
+            _manualBytesCache[id] = file.bytes!;
           }
-        });
+          await service.saveManual(item);
+        }
+        await _loadSavedManuals();
 
         if (mounted) {
           AppSnackBar.showSuccess(
@@ -152,8 +191,123 @@ class _StudyModeScreenState extends State<StudyModeScreen>
     }
   }
 
-  void _removeManual(int index) {
-    setState(() => _myManuals.removeAt(index));
+  Future<void> _removeManual(int index) async {
+    final manual = _myManuals[index];
+    final service = context.read<StudyQuizService>();
+    _manualBytesCache.remove(manual.id);
+    await service.deleteManual(manual.id);
+    await _loadSavedManuals();
+  }
+
+  Future<void> _pickPdfForCreation() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.first;
+      final bytes = await _readPlatformFileBytes(file);
+      if (bytes == null || bytes.isEmpty) {
+        if (mounted) {
+          AppSnackBar.showError(context, 'Não foi possível ler o arquivo PDF selecionado.');
+        }
+        return;
+      }
+
+      if (bytes.length > _maxPdfBytes) {
+        if (mounted) {
+          AppSnackBar.showWarning(
+            context,
+            'O PDF excede o limite de 25 MB do servidor.',
+          );
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _selectedPdfBytes = bytes;
+          _selectedPdfName = file.name;
+          if (_topicController.text.trim().isEmpty) {
+            _topicController.text = file.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(context, 'Erro ao anexar PDF: $e');
+      }
+    }
+  }
+
+  Future<void> _generateQuizFromManual(StudyManualItem manual) async {
+    final auth = context.read<AuthProvider>();
+    final study = context.read<StudyQuizProvider>();
+    final user = auth.currentUser;
+    final hasFreeTicket = user != null &&
+        user.freeAiQuizTickets > 0 &&
+        user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
+
+    if (user != null &&
+        !user.isVip &&
+        !hasFreeTicket &&
+        user.crystals < StudyQuizProvider.generationCostCrystals) {
+      _showNotEnoughCrystalsDialog();
+      return;
+    }
+
+    Uint8List? bytes = _manualBytesCache[manual.id];
+    if (bytes == null && !kIsWeb && manual.path != null) {
+      final ioFile = File(manual.path!);
+      if (await ioFile.exists()) {
+        bytes = await ioFile.readAsBytes();
+      }
+    }
+
+    if (bytes == null || bytes.isEmpty) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          'Ficheiro PDF indisponível localmente. Seleciona-o novamente na aba Manuais.',
+        );
+      }
+      return;
+    }
+
+    if (bytes.length > _maxPdfBytes) {
+      if (mounted) {
+        AppSnackBar.showWarning(context, 'O PDF ultrapassa o limite de 25 MB.');
+      }
+      return;
+    }
+
+    final cleanName = manual.name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+    final quiz = await study.generateQuizFromPdf(
+      fileBytes: bytes,
+      fileName: manual.name,
+      title: 'Estudo: $cleanName',
+      questionCount: _selectedQuestionCount,
+      difficulty: _selectedDifficulty,
+      topic: cleanName,
+      authProvider: auth,
+    );
+
+    if (!mounted) return;
+    if (quiz != null) {
+      AppSnackBar.showSuccess(
+        context,
+        'Quiz "${quiz.title}" gerado com ${quiz.questionCount} perguntas!',
+      );
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => StudyGuideScreen(quiz: quiz)),
+      );
+    } else if (study.error != null) {
+      AppSnackBar.showError(context, study.error!);
+    }
   }
 
   Future<void> _handleGenerate() async {
@@ -177,18 +331,48 @@ class _StudyModeScreenState extends State<StudyModeScreen>
     final topic = _topicController.text.trim();
     final content = _contentController.text.trim();
 
+    if (_selectedPdfBytes != null && _selectedPdfName != null) {
+      final cleanPdfTopic = topic.isNotEmpty
+          ? topic
+          : _selectedPdfName!.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+      final generatedQuiz = await study.generateQuizFromPdf(
+        fileBytes: _selectedPdfBytes!,
+        fileName: _selectedPdfName!,
+        title: title.isEmpty ? 'Estudo: $cleanPdfTopic' : title,
+        questionCount: _selectedQuestionCount,
+        difficulty: _selectedDifficulty,
+        topic: cleanPdfTopic,
+        authProvider: auth,
+      );
+
+      if (generatedQuiz != null && mounted) {
+        setState(() {
+          _selectedPdfBytes = null;
+          _selectedPdfName = null;
+        });
+        AppSnackBar.showSuccess(
+          context,
+          'PDF processado! "${generatedQuiz.title}" pronto com ${generatedQuiz.questionCount} perguntas.',
+        );
+        _tabController.animateTo(1);
+      } else if (study.error != null && mounted) {
+        AppSnackBar.showError(context, study.error!);
+      }
+      return;
+    }
+
     if (content.isEmpty && topic.isEmpty) {
       AppSnackBar.showWarning(
         context,
-        'Por favor digita um tema de estudo ou cola o texto da matéria.',
+        'Anexa um PDF, digita um tema de estudo ou cola as tuas anotações.',
       );
       return;
     }
 
-    if (content.length > 4000) {
+    if (content.length > _maxTextChars) {
       AppSnackBar.showWarning(
         context,
-        'Por favor, cola um texto menor (máx. 4000 caracteres) para poupar os teus créditos.',
+        'Por favor, cola um texto menor (máx. $_maxTextChars caracteres). Para materiais grandes, anexa o PDF completo!',
       );
       return;
     }
@@ -197,7 +381,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
       title: title.isEmpty
           ? (topic.isNotEmpty ? 'Quiz: $topic' : 'Quiz de Estudo')
           : title,
-      content: content.isNotEmpty ? content : 'Estudo focado no tema: $topic',
+      content: content,
       questionCount: _selectedQuestionCount,
       difficulty: _selectedDifficulty,
       topic: topic.isNotEmpty ? topic : 'Geral',
@@ -585,7 +769,23 @@ class _StudyModeScreenState extends State<StudyModeScreen>
             ),
           ],
         ),
-        actions: const [CrystalBalanceChip()],
+        actions: [
+          NeoIconTile(
+            icon: Icons.bookmarks_rounded,
+            backgroundColor: AppColors.accentGold,
+            iconColor: AppColors.onBrightInk,
+            size: 36,
+            iconSize: 18,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const StudyDoubtsScreen()),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+          const CrystalBalanceChip(),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: AppColors.accentPink,
@@ -686,6 +886,29 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      NeoPill(
+                        label: 'Abrir Tutor Guiado (Chat)',
+                        icon: Icons.chat_bubble_outline_rounded,
+                        backgroundColor: AppColors.accentSky,
+                        textColor: AppColors.onBrightInk,
+                        iconColor: AppColors.onBrightInk,
+                        onTap: () {
+                          final topic = _topicController.text.trim().isNotEmpty
+                              ? _topicController.text.trim()
+                              : 'Qualquer Matéria';
+                          final notes = _contentController.text.trim();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StudyTutorScreen(
+                                topic: topic,
+                                contextText: notes,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -770,6 +993,74 @@ class _StudyModeScreenState extends State<StudyModeScreen>
           ),
         ),
         const SizedBox(height: 14),
+        NeoCard(
+          padding: const EdgeInsets.all(14),
+          backgroundColor: _selectedPdfBytes != null ? nb.pillGreen : nb.surface,
+          borderColor: _selectedPdfBytes != null ? AppColors.accentMint : nb.border,
+          child: Row(
+            children: [
+              NeoIconTile(
+                icon: Icons.picture_as_pdf_rounded,
+                backgroundColor: _selectedPdfBytes != null
+                    ? AppColors.accentMint
+                    : AppColors.accentCoral,
+                iconColor: AppColors.onBrightInk,
+                size: 40,
+                iconSize: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _selectedPdfName ?? 'Gerar direto de um PDF (Opcional)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: nb.ink,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _selectedPdfBytes != null
+                          ? '${(_selectedPdfBytes!.length / 1024).toStringAsFixed(1)} KB anexado • A IA lerá o documento'
+                          : 'Carrega sebentas, apostilas ou slides até 25 MB',
+                      style: TextStyle(
+                        color: nb.mutedInk,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (_selectedPdfBytes != null)
+                NeoIconTile(
+                  icon: Icons.close_rounded,
+                  backgroundColor: nb.surface,
+                  iconColor: AppColors.error,
+                  size: 34,
+                  iconSize: 18,
+                  onTap: () => setState(() {
+                    _selectedPdfBytes = null;
+                    _selectedPdfName = null;
+                  }),
+                )
+              else
+                NeoPill(
+                  label: 'Anexar PDF',
+                  backgroundColor: AppColors.accentSky,
+                  textColor: AppColors.onBrightInk,
+                  onTap: _pickPdfForCreation,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         NeoInputField(
           controller: _topicController,
           labelText: 'Tema ou Matéria',
@@ -782,7 +1073,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
           maxLines: 4,
           labelText: 'Texto / Anotações (Opcional)',
           hintText:
-              'Cole apontamentos de aula ou resumos para a IA focar neles...',
+              'Cole apontamentos de aula ou resumos (até $_maxTextChars chars)...',
         ),
       ],
     );
@@ -909,6 +1200,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _buildDoubtsShortcutCard(context),
           _buildImportSection(context),
           NeoCard(
             padding: const EdgeInsets.all(28),
@@ -954,7 +1246,12 @@ class _StudyModeScreenState extends State<StudyModeScreen>
       itemCount: provider.quizzes.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
-          return _buildImportSection(context);
+          return Column(
+            children: [
+              _buildDoubtsShortcutCard(context),
+              _buildImportSection(context),
+            ],
+          );
         }
 
         final quiz = provider.quizzes[index - 1];
@@ -1007,6 +1304,22 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                         ],
                       ),
                     ),
+                    NeoIconTile(
+                      icon: Icons.menu_book_rounded,
+                      backgroundColor: AppColors.accentSky,
+                      iconColor: AppColors.onBrightInk,
+                      size: 36,
+                      iconSize: 18,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => StudyGuideScreen(quiz: quiz),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 6),
                     if (quiz.shareCode != null) ...[
                       NeoIconTile(
                         icon: Icons.share_rounded,
@@ -1068,6 +1381,61 @@ class _StudyModeScreenState extends State<StudyModeScreen>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDoubtsShortcutCard(BuildContext context) {
+    final nb = context.nb;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: NeoCard(
+        padding: const EdgeInsets.all(14),
+        backgroundColor: nb.pillGold,
+        borderColor: AppColors.accentGold,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const StudyDoubtsScreen()),
+          );
+        },
+        child: Row(
+          children: [
+            const NeoIconTile(
+              icon: Icons.bookmarks_rounded,
+              backgroundColor: AppColors.accentGold,
+              iconColor: AppColors.onBrightInk,
+              size: 40,
+              iconSize: 20,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Caderno de Dúvidas',
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Revê e treina questões difíceis guardadas no estudo',
+                    style: TextStyle(
+                      color: nb.mutedInk,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: nb.ink),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1360,7 +1728,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                       crossAxisCount: 2,
                       crossAxisSpacing: 14,
                       mainAxisSpacing: 14,
-                      childAspectRatio: 0.74,
+                      childAspectRatio: 0.68,
                     ),
                     itemCount: _myManuals.length,
                     itemBuilder: (context, index) {
@@ -1418,7 +1786,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    manual['name'] ?? 'Documento',
+                                    manual.name,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -1429,7 +1797,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    '${((manual['size'] as int) / 1024).toStringAsFixed(1)} KB',
+                                    '${(manual.sizeBytes / 1024).toStringAsFixed(1)} KB',
                                     style: TextStyle(
                                       color: nb.mutedInk,
                                       fontSize: 11,
@@ -1437,25 +1805,41 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                                     ),
                                   ),
                                   const SizedBox(height: 8),
-                                  NeoButton(
-                                    label: 'Abrir',
-                                    variant: NeoButtonVariant.mint,
-                                    fullWidth: true,
-                                    height: 34,
-                                    fontSize: 12,
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => StudyPdfScreen(
-                                            pdfBytes:
-                                                manual['bytes'] as Uint8List?,
-                                            pdfPath: manual['path'] as String?,
-                                            fileName: manual['name'] as String,
-                                          ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: NeoButton(
+                                          label: 'Ler',
+                                          variant: NeoButtonVariant.mint,
+                                          fullWidth: true,
+                                          height: 34,
+                                          fontSize: 11.5,
+                                          onPressed: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (context) => StudyPdfScreen(
+                                                  pdfBytes: _manualBytesCache[manual.id],
+                                                  pdfPath: manual.path,
+                                                  fileName: manual.name,
+                                                ),
+                                              ),
+                                            );
+                                          },
                                         ),
-                                      );
-                                    },
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: NeoButton(
+                                          label: 'Quiz IA',
+                                          variant: NeoButtonVariant.primary,
+                                          fullWidth: true,
+                                          height: 34,
+                                          fontSize: 11.5,
+                                          onPressed: () => _generateQuizFromManual(manual),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
