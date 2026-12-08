@@ -28,7 +28,8 @@ class TeamLobbyScreen extends StatefulWidget {
   State<TeamLobbyScreen> createState() => _TeamLobbyScreenState();
 }
 
-class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderStateMixin {
+class _TeamLobbyScreenState extends State<TeamLobbyScreen>
+    with TickerProviderStateMixin {
   RoomModel? _currentRoom;
   bool _isLoading = true;
   String? _error;
@@ -36,31 +37,36 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
   bool _isAutoAssigning = false;
   bool _isStartingGame = false;
   bool _isDistributingTeams = false;
-  bool _isDistributingCategories = false; // Nova variável para distribuição de disciplinas
+  bool _isDistributingCategories =
+      false; // Nova variável para distribuição de disciplinas
   bool _isAssigningCategory = false; // Evita corrida na seleção manual
-  bool _showGameSettings = false; // Controle de visibilidade das configurações do jogo
-  
+  bool _isSelectingTeam =
+      false; // Impede múltiplos pedidos ao entrar numa equipa
+  bool _showGameSettings =
+      false; // Controle de visibilidade das configurações do jogo
+
   late AnimationController _pulseController;
   late AnimationController _slideController;
-  late Animation<Offset> _slideAnimation; // removido _pulseAnimation não utilizado
+  late Animation<Offset>
+      _slideAnimation; // removido _pulseAnimation não utilizado
 
   @override
   void initState() {
     super.initState();
-    
+
     // Animações
     _pulseController = AnimationController(
       duration: const Duration(seconds: 2),
       vsync: this,
     )..repeat(reverse: true);
-    
+
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
-    
-  // (Removido _pulseAnimation não utilizado)
-    
+
+    // (Removido _pulseAnimation não utilizado)
+
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.1),
       end: Offset.zero,
@@ -68,7 +74,7 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
       parent: _slideController,
       curve: Curves.elasticOut,
     ));
-    
+
     _loadRoomData();
     // Garante que categorias estejam carregadas antes de seleção manual
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -89,7 +95,7 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
       }
       _refreshRoomData();
     });
-    
+
     // Iniciar animação
     _slideController.forward();
   }
@@ -205,7 +211,7 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
   Future<void> _performAutoAssignment() async {
     if (_isAutoAssigning || _currentRoom == null) return;
-    
+
     setState(() {
       _isAutoAssigning = true;
     });
@@ -213,12 +219,11 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final currentUser = authProvider.currentUser;
-      
+
       if (currentUser == null) return;
 
-      final unassignedPlayers = _currentRoom!.players
-          .where((player) => player.team == null)
-          .toList();
+      final unassignedPlayers =
+          _currentRoom!.players.where((player) => player.team == null).toList();
 
       if (unassignedPlayers.isEmpty) return;
 
@@ -245,13 +250,11 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         if (!mounted) return;
         await Provider.of<RoomProvider>(context, listen: false)
             .setPlayerTeam(currentUser.id, assignedTeam);
-            
+
         if (!mounted) return;
         // Marca o jogador como pronto após atribuição automática
         await Provider.of<RoomProvider>(context, listen: false)
             .setPlayerReady(currentUser.id);
-            
-        
       }
     } catch (e) {
       if (mounted) {
@@ -267,11 +270,24 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
   }
 
   Future<void> _selectTeam(TeamColor team) async {
+    if (_isSelectingTeam) return;
+
+    final currentUser =
+        Provider.of<AuthProvider>(context, listen: false).currentUser;
+    final currentPlayer = _currentRoom?.players
+        .where((player) => player.userId == currentUser?.id)
+        .firstOrNull;
+
+    if (currentUser == null || currentPlayer?.team != null) return;
+
+    // Bloqueia imediatamente o botão, antes do primeiro pedido à API.
+    setState(() => _isSelectingTeam = true);
+
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final roomProvider = Provider.of<RoomProvider>(context, listen: false);
       final currentUser = authProvider.currentUser;
-      
+
       if (currentUser == null) {
         AppSnackBar.showError(context, 'Usuário não identificado');
         return;
@@ -279,12 +295,10 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
       // Primeiro define a equipe
       await roomProvider.setPlayerTeam(currentUser.id, team);
-      
+
       // Depois marca o jogador como pronto
       await roomProvider.setPlayerReady(currentUser.id);
-      
-      
-      
+
       if (mounted) {
         AppSnackBar.showSuccess(
           context,
@@ -292,6 +306,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         );
       }
     } catch (e) {
+      // Permite nova tentativa apenas quando o pedido falha.
+      if (mounted) setState(() => _isSelectingTeam = false);
       // Erro ao selecionar equipe - mostra na UI
       if (mounted) {
         AppSnackBar.showError(context, e.toString());
@@ -302,28 +318,28 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
   bool _isHost() {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final currentUser = authProvider.currentUser;
-    
+
     if (currentUser == null) return false;
-    
+
     final currentPlayerInRoom = _currentRoom?.players
         .where((player) => player.userId == currentUser.id)
         .firstOrNull;
-        
+
     return currentPlayerInRoom?.isHost == true;
   }
 
   Future<void> _distributeTeamsRandomly() async {
     if (_isDistributingTeams || _currentRoom == null) return;
-    
+
     try {
       setState(() {
         _isDistributingTeams = true;
       });
-      
+
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final roomProvider = Provider.of<RoomProvider>(context, listen: false);
       final currentUser = authProvider.currentUser;
-      
+
       if (currentUser == null) {
         AppSnackBar.showError(context, 'Usuário não identificado');
         return;
@@ -333,19 +349,17 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
       final currentPlayerInRoom = _currentRoom?.players
           .where((player) => player.userId == currentUser.id)
           .firstOrNull;
-      
+
       if (currentPlayerInRoom?.isHost != true) {
-        AppSnackBar.showError(context, 'Apenas o criador da sala pode distribuir as equipes');
+        AppSnackBar.showError(
+            context, 'Apenas o criador da sala pode distribuir as equipes');
         return;
       }
-
-      
 
       // Chama o backend para distribuir as equipes
       bool success = await roomProvider.distributeTeamsRandomly(currentUser.id);
 
       if (success) {
-        
         if (mounted) {
           AppSnackBar.showSuccess(
             context,
@@ -354,7 +368,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         }
       } else {
         if (mounted) {
-          AppSnackBar.showError(context, 'Erro ao distribuir equipes: ${roomProvider.error}');
+          AppSnackBar.showError(
+              context, 'Erro ao distribuir equipes: ${roomProvider.error}');
         }
       }
     } catch (e) {
@@ -383,16 +398,16 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
   Future<void> _startGame() async {
     if (_isStartingGame) return; // Evita múltiplas chamadas
-    
+
     try {
       setState(() {
         _isStartingGame = true;
       });
-      
+
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final roomProvider = Provider.of<RoomProvider>(context, listen: false);
       final currentUser = authProvider.currentUser;
-      
+
       if (currentUser == null) {
         AppSnackBar.showError(context, 'Usuário não identificado');
         return;
@@ -402,20 +417,20 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
       final currentPlayerInRoom = _currentRoom?.players
           .where((player) => player.userId == currentUser.id)
           .firstOrNull;
-      
+
       if (currentPlayerInRoom?.isHost != true) {
-        AppSnackBar.showError(context, 'Apenas o criador da sala pode iniciar o jogo');
+        AppSnackBar.showError(
+            context, 'Apenas o criador da sala pode iniciar o jogo');
         return;
       }
-
-      
 
       // Chama o backend para iniciar o jogo - O gameId deve vir da resposta
       final startGameResult = await roomProvider.startGame(currentUser.id);
 
       if (startGameResult != true) {
         if (mounted) {
-          AppSnackBar.showError(context, 'Erro ao iniciar o jogo. Tente novamente.');
+          AppSnackBar.showError(
+              context, 'Erro ao iniciar o jogo. Tente novamente.');
           setState(() {
             _isStartingGame = false;
           });
@@ -438,9 +453,10 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final roomProvider = Provider.of<RoomProvider>(context, listen: false);
-      final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
+      final categoryProvider =
+          Provider.of<CategoryProvider>(context, listen: false);
       final currentUser = authProvider.currentUser;
-      
+
       if (currentUser == null) {
         _showSnack('Usuário não identificado');
         return;
@@ -452,7 +468,12 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
       final player = _currentRoom!.players.firstWhere(
         (p) => p.userId == currentUser.id,
-        orElse: () => PlayerInRoom(userId: '', username: '', fullName: '', isHost: false, isReady: false),
+        orElse: () => PlayerInRoom(
+            userId: '',
+            username: '',
+            fullName: '',
+            isHost: false,
+            isReady: false),
       );
       if (player.userId.isEmpty) {
         _showSnack('Jogador não encontrado na sala');
@@ -462,14 +483,17 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         _showSnack('Selecione uma equipe antes da disciplina');
         return;
       }
-      if (player.assignedCategory != null && player.assignedCategory!.isNotEmpty) {
+      if (player.assignedCategory != null &&
+          player.assignedCategory!.isNotEmpty) {
         _showSnack('Você já escolheu uma disciplina');
         return;
       }
 
       // Regra: uma categoria por equipe – verifica conflitos
-      final sameTeamPlayers = _currentRoom!.players.where((p) => p.team == player.team);
-      final alreadyTaken = sameTeamPlayers.any((p) => p.assignedCategory == category);
+      final sameTeamPlayers =
+          _currentRoom!.players.where((p) => p.team == player.team);
+      final alreadyTaken =
+          sameTeamPlayers.any((p) => p.assignedCategory == category);
       if (alreadyTaken) {
         _showSnack('Sua equipe já escolheu esta disciplina');
         return;
@@ -487,11 +511,12 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         return;
       }
 
-      
-
-      final ok = await roomProvider.assignCategoryToPlayer(playerId, categoryObj.id);
+      final ok =
+          await roomProvider.assignCategoryToPlayer(playerId, categoryObj.id);
       if (ok) {
-        _showSnack('Disciplina selecionada: ${_getCategoryDisplayName(category)}', success: true);
+        _showSnack(
+            'Disciplina selecionada: ${_getCategoryDisplayName(category)}',
+            success: true);
       } else {
         _showSnack(roomProvider.error ?? 'Falha ao selecionar disciplina');
       }
@@ -528,14 +553,14 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         throw Exception('Usuário ou sala não encontrados.');
       }
 
-      final currentPlayerInRoom = _currentRoom!.players
-          .firstWhere((p) => p.userId == currentUser.id, orElse: () => throw Exception('Jogador atual não encontrado na sala.'));
+      final currentPlayerInRoom = _currentRoom!.players.firstWhere(
+          (p) => p.userId == currentUser.id,
+          orElse: () =>
+              throw Exception('Jogador atual não encontrado na sala.'));
 
       if (!currentPlayerInRoom.isHost) {
         throw Exception('Apenas o host pode distribuir as disciplinas.');
       }
-
-      
 
       final players = _currentRoom!.players;
       final roomCategories = List<String>.from(_currentRoom!.categories);
@@ -546,7 +571,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
       // Distribui disciplinas de forma independente para cada equipa ativa
       for (final team in activeTeams) {
         final teamPlayers = players.where((p) => p.team == team).toList();
-        final availableCategories = List<String>.from(roomCategories)..shuffle();
+        final availableCategories = List<String>.from(roomCategories)
+          ..shuffle();
         for (final player in teamPlayers) {
           if (availableCategories.isEmpty && roomCategories.isNotEmpty) {
             availableCategories.addAll(roomCategories);
@@ -555,9 +581,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
           if (availableCategories.isNotEmpty) {
             final categoryToAssign = availableCategories.removeAt(0);
             final categoryId = _getCategoryIdFromName(categoryToAssign);
-            assignmentFutures.add(
-              roomProvider.assignCategoryToPlayer(int.parse(player.userId), categoryId)
-            );
+            assignmentFutures.add(roomProvider.assignCategoryToPlayer(
+                int.parse(player.userId), categoryId));
           }
         }
       }
@@ -565,14 +590,12 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
       // Aguarda todas as atribuições serem concluídas
       await Future.wait(assignmentFutures);
 
-      
       if (mounted) {
         AppSnackBar.showSuccess(
           context,
           'Disciplinas distribuídas automaticamente!',
         );
       }
-
     } catch (e) {
       // Erro ao distribuir disciplinas (exibido via snackbar abaixo)
       if (mounted) {
@@ -595,7 +618,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
   int _getCategoryIdFromName(String category) {
     // MUDANÇA: Usar o CategoryProvider para obter o ID real
-    final categoryProvider = Provider.of<CategoryProvider>(context, listen: false);
+    final categoryProvider =
+        Provider.of<CategoryProvider>(context, listen: false);
     final categoryObj = categoryProvider.getCategoryByName(category);
     return categoryObj?.id ?? 1; // Fallback para ID 1 se não encontrar
   }
@@ -603,17 +627,19 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
   @override
   Widget build(BuildContext context) {
     return ExitConfirmScope(
-          title: 'Sair da sala?',
-          message: 'Se saíres agora, deixas a sala e os outros jogadores seguem sem ti.',
-          confirmLabel: 'Sair da sala',
-          icon: Icons.meeting_room_rounded,
-          onConfirm: () {
-            final auth = Provider.of<AuthProvider>(context, listen: false);
-            Provider.of<WebSocketProvider>(context, listen: false).disconnect();
-            Provider.of<RoomProvider>(context, listen: false)
-                .leaveRoom(auth.currentUser?.id ?? '');
-            Navigator.of(context).pushNamedAndRemoveUntil('/menu', (route) => false);
-          },
+      title: 'Sair da sala?',
+      message:
+          'Se saíres agora, deixas a sala e os outros jogadores seguem sem ti.',
+      confirmLabel: 'Sair da sala',
+      icon: Icons.meeting_room_rounded,
+      onConfirm: () {
+        final auth = Provider.of<AuthProvider>(context, listen: false);
+        Provider.of<WebSocketProvider>(context, listen: false).disconnect();
+        Provider.of<RoomProvider>(context, listen: false)
+            .leaveRoom(auth.currentUser?.id ?? '');
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil('/menu', (route) => false);
+      },
       child: _buildScreen(context),
     );
   }
@@ -806,7 +832,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                   fullWidth: true,
                   height: 44,
                   isLoading: _isDistributingTeams,
-                  onPressed: _isDistributingTeams ? null : _distributeTeamsRandomly,
+                  onPressed:
+                      _isDistributingTeams ? null : _distributeTeamsRandomly,
                 ),
               ],
               SizedBox(height: isSmallScreen ? 12 : 16),
@@ -847,7 +874,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                     mainAxisSpacing: 8,
                   ),
                   itemCount: players.length,
-                  itemBuilder: (context, index) => _buildConnectedPlayerTile(players[index]),
+                  itemBuilder: (context, index) =>
+                      _buildConnectedPlayerTile(players[index]),
                 ),
             ],
           ),
@@ -897,7 +925,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         final resolvedBanner = ApiConfig.resolveAssetUrl(bannerUrl);
         final hasBanner = resolvedBanner != null;
         final primaryInk = hasBanner ? Colors.white : nb.ink;
-        final displayUsername = FormatUtils.formatPublicUsername(player.username);
+        final displayUsername =
+            FormatUtils.formatPublicUsername(player.username);
 
         return Container(
           margin: const EdgeInsets.only(bottom: 8),
@@ -962,7 +991,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                             backgroundColor: AppColors.accentPink,
                             textColor: Colors.white,
                             fontSize: 10,
-                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                           ),
                         ],
                       ],
@@ -1013,10 +1043,13 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                   ],
                   NeoPill(
                     label: player.isReady ? 'PRONTO' : 'AGUARDANDO',
-                    backgroundColor: player.isReady ? AppColors.accentMint : nb.surfaceAlt,
-                    textColor: player.isReady ? AppColors.onBrightInk : nb.mutedInk,
+                    backgroundColor:
+                        player.isReady ? AppColors.accentMint : nb.surfaceAlt,
+                    textColor:
+                        player.isReady ? AppColors.onBrightInk : nb.mutedInk,
                     fontSize: 10,
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   ),
                 ],
               ),
@@ -1100,7 +1133,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
             ],
             if (isSmallScreen)
               ...activeTeams.map((team) {
-                final teamPlayers = players.where((p) => p.team == team).toList();
+                final teamPlayers =
+                    players.where((p) => p.team == team).toList();
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: _buildTeamSection(
@@ -1117,7 +1151,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                 spacing: 16,
                 runSpacing: 16,
                 children: activeTeams.map((team) {
-                  final teamPlayers = players.where((p) => p.team == team).toList();
+                  final teamPlayers =
+                      players.where((p) => p.team == team).toList();
                   return SizedBox(
                     width: (screenWidth - 64) / 2,
                     child: _buildTeamSection(
@@ -1191,7 +1226,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
               ),
               const SizedBox(height: 12),
               ...unassignedPlayers.map(
-                (player) => _buildPlayerTile(player, nb.mutedInk, showTeamButtons: true),
+                (player) => _buildPlayerTile(player, nb.mutedInk,
+                    showTeamButtons: true),
               ),
             ],
           ),
@@ -1221,6 +1257,7 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
         final isAutomaticMode = _currentRoom?.assignmentType == 'RANDOM';
         final canJoinTeam = !isAutomaticMode &&
+            !_isSelectingTeam &&
             isChooseMode &&
             currentPlayerInRoom != null &&
             currentPlayerInRoom.team == null &&
@@ -1229,7 +1266,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
         return NeoCard(
           backgroundColor: nb.surface,
-          borderColor: (isUserInThisTeam || canJoinTeam) ? teamColor : nb.border,
+          borderColor:
+              (isUserInThisTeam || canJoinTeam) ? teamColor : nb.border,
           borderWidth: (isUserInThisTeam || canJoinTeam) ? 2.5 : 2,
           onTap: canJoinTeam ? () => _selectTeam(team) : null,
           padding: EdgeInsets.all(isSmallScreen ? 14 : 16),
@@ -1245,7 +1283,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                   ),
                   const Spacer(),
                   NeoPill(
-                    label: '${players.length}/${(_currentRoom?.maxPlayers ?? 4) ~/ 2}',
+                    label:
+                        '${players.length}/${(_currentRoom?.maxPlayers ?? 4) ~/ 2}',
                     backgroundColor: nb.background,
                     textColor: nb.ink,
                     tabularNumbers: true,
@@ -1256,7 +1295,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                   decoration: BoxDecoration(
                     color: teamColor.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(10),
@@ -1287,7 +1327,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                   decoration: BoxDecoration(
                     color: AppColors.accentMint,
                     borderRadius: BorderRadius.circular(10),
@@ -1357,7 +1398,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         final resolvedBanner = ApiConfig.resolveAssetUrl(bannerUrl);
         final hasBanner = resolvedBanner != null;
         final primaryInk = hasBanner ? Colors.white : nb.ink;
-        final displayUsername = FormatUtils.formatPublicUsername(player.username);
+        final displayUsername =
+            FormatUtils.formatPublicUsername(player.username);
 
         return Container(
           margin: const EdgeInsets.only(bottom: 8),
@@ -1427,7 +1469,9 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                             'Você',
                             style: TextStyle(
                               fontSize: isSmallScreen ? 11 : 12,
-                              color: hasBanner ? AppColors.accentGold : AppColors.accentPink,
+                              color: hasBanner
+                                  ? AppColors.accentGold
+                                  : AppColors.accentPink,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -1449,7 +1493,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: TeamColor.activeTeams(_currentRoom?.teamCount ?? 2).map((team) {
+                  children: TeamColor.activeTeams(_currentRoom?.teamCount ?? 2)
+                      .map((team) {
                     final variant = switch (team) {
                       TeamColor.RED => NeoButtonVariant.danger,
                       TeamColor.BLUE => NeoButtonVariant.sky,
@@ -1497,7 +1542,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         }
 
         Future<void> addBotsAction() async {
-          final authProvider = Provider.of<AuthProvider>(context, listen: false);
+          final authProvider =
+              Provider.of<AuthProvider>(context, listen: false);
           final currentUser = authProvider.currentUser;
           if (currentUser != null) {
             await Provider.of<RoomProvider>(context, listen: false)
@@ -1512,8 +1558,12 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
             children: [
               NeoButton(
                 label: buttonText,
-                icon: buttonEnabled ? Icons.play_arrow_rounded : Icons.hourglass_top_rounded,
-                variant: buttonEnabled ? NeoButtonVariant.primary : NeoButtonVariant.surface,
+                icon: buttonEnabled
+                    ? Icons.play_arrow_rounded
+                    : Icons.hourglass_top_rounded,
+                variant: buttonEnabled
+                    ? NeoButtonVariant.primary
+                    : NeoButtonVariant.surface,
                 fullWidth: true,
                 height: 52,
                 isLoading: _isStartingGame,
@@ -1553,8 +1603,12 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
               flex: 2,
               child: NeoButton(
                 label: buttonText,
-                icon: buttonEnabled ? Icons.play_arrow_rounded : Icons.hourglass_top_rounded,
-                variant: buttonEnabled ? NeoButtonVariant.primary : NeoButtonVariant.surface,
+                icon: buttonEnabled
+                    ? Icons.play_arrow_rounded
+                    : Icons.hourglass_top_rounded,
+                variant: buttonEnabled
+                    ? NeoButtonVariant.primary
+                    : NeoButtonVariant.surface,
                 fullWidth: true,
                 height: 52,
                 isLoading: _isStartingGame,
@@ -1574,7 +1628,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
         final screenWidth = MediaQuery.of(context).size.width;
         final isSmallScreen = screenWidth < 600;
         final isManualMode =
-            _currentRoom?.categoryAssignmentMode?.toString().split('.').last == 'MANUAL';
+            _currentRoom?.categoryAssignmentMode?.toString().split('.').last ==
+                'MANUAL';
 
         return NeoCard(
           backgroundColor: nb.surface,
@@ -1678,7 +1733,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
               const SizedBox(height: 10),
               if (isSmallScreen)
                 ...stats.entries.map(
-                  (entry) => _buildCategoryStatRow(entry.key, entry.value, isSmallScreen),
+                  (entry) => _buildCategoryStatRow(
+                      entry.key, entry.value, isSmallScreen),
                 )
               else
                 GridView.builder(
@@ -1693,7 +1749,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                   itemCount: stats.length,
                   itemBuilder: (context, index) {
                     final entry = stats.entries.elementAt(index);
-                    return _buildCategoryStatRow(entry.key, entry.value, isSmallScreen);
+                    return _buildCategoryStatRow(
+                        entry.key, entry.value, isSmallScreen);
                   },
                 ),
             ],
@@ -1772,7 +1829,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
 
         if (currentUser == null) return const SizedBox.shrink();
 
-        final availableCategories = roomProvider.getAvailableCategoriesForPlayer(currentUser.id);
+        final availableCategories =
+            roomProvider.getAvailableCategoriesForPlayer(currentUser.id);
         final currentPlayer = _currentRoom?.players.firstWhere(
           (p) => p.userId == currentUser.id,
           orElse: () => PlayerInRoom(
@@ -1832,7 +1890,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                         ),
                       ),
                       Text(
-                        _getCategoryDisplayName(currentPlayer!.assignedCategory!),
+                        _getCategoryDisplayName(
+                            currentPlayer!.assignedCategory!),
                         style: TextStyle(
                           fontSize: isSmallScreen ? 14 : 16,
                           color: AppColors.onBrightInk,
@@ -2154,7 +2213,8 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
   Widget _buildGameStatusBanner(bool isSmallScreen) {
     final nb = context.nb;
     final playersCount = _currentRoom?.players.length ?? 0;
-    final readyCount = _currentRoom?.players.where((p) => p.isReady).length ?? 0;
+    final readyCount =
+        _currentRoom?.players.where((p) => p.isReady).length ?? 0;
     const minPlayers = 4;
 
     String statusText;

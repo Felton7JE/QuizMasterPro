@@ -12,15 +12,26 @@ import '../../theme/neo_brutal_theme.dart';
 class AppBottomNavBar extends StatelessWidget {
   final int activeIndex;
   final VoidCallback? onOpenStore;
+  final ValueChanged<int>? onIndexChanged;
+
+  /// Callback usado pelos ecrãs que controlam a navegação através de tabs.
+  final ValueChanged<int>? onTabTap;
 
   const AppBottomNavBar({
     super.key,
     this.activeIndex = -1,
     this.onOpenStore,
+    this.onIndexChanged,
+    this.onTabTap,
   });
 
   void _navigateTo(BuildContext context, int targetIndex, String route) {
     if (targetIndex == activeIndex) return;
+    final onTabChanged = onTabTap ?? onIndexChanged;
+    if (onTabChanged != null) {
+      onTabChanged(targetIndex);
+      return;
+    }
 
     if (targetIndex == 0) {
       Navigator.pushNamedAndRemoveUntil(context, '/menu', (r) => false);

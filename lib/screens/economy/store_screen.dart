@@ -25,7 +25,9 @@ import '../../widgets/neo/neo_widgets.dart';
 //  StoreScreen principal
 // ============================================================
 class StoreScreen extends StatefulWidget {
-  const StoreScreen({super.key});
+  final bool embedded;
+
+  const StoreScreen({super.key, this.embedded = false});
 
   @override
   State<StoreScreen> createState() => _StoreScreenState();
@@ -76,7 +78,8 @@ class _StoreScreenState extends State<StoreScreen>
     final isSmallScreen = screenWidth < 600;
 
     return NeoScaffold(
-      bottomNavigationBar: const AppBottomNavBar(activeIndex: 2),
+      bottomNavigationBar:
+          widget.embedded ? null : const AppBottomNavBar(activeIndex: 2),
       appBar: NeoAppBar(
         showBack: false,
         titleWidget: FittedBox(

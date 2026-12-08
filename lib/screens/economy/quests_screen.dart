@@ -14,7 +14,9 @@ import '../../widgets/neo/neo_widgets.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 
 class QuestsScreen extends StatefulWidget {
-  const QuestsScreen({super.key});
+  final bool embedded;
+
+  const QuestsScreen({super.key, this.embedded = false});
 
   @override
   State<QuestsScreen> createState() => _QuestsScreenState();
@@ -36,7 +38,8 @@ class _QuestsScreenState extends State<QuestsScreen> {
     return DefaultTabController(
       length: 4,
       child: NeoScaffold(
-        bottomNavigationBar: const AppBottomNavBar(activeIndex: 3),
+        bottomNavigationBar:
+            widget.embedded ? null : const AppBottomNavBar(activeIndex: 3),
         appBar: NeoAppBar(
           showBack: false,
           title: 'Desafios & Títulos',

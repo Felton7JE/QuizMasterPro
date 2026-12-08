@@ -18,7 +18,9 @@ import '../menu/widgets/user_gamification_header.dart';
 import '../menu/widgets/welcome_section.dart';
 
 class MenuScreen extends StatefulWidget {
-  const MenuScreen({super.key});
+  final bool embedded;
+
+  const MenuScreen({super.key, this.embedded = false});
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -58,6 +60,10 @@ class _MenuScreenState extends State<MenuScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return _buildScreen(context);
+    }
+
     return ExitConfirmScope(
       title: 'Sair do MeuQuiz+?',
       message: 'Tens a certeza que queres fechar a aplicação?',
@@ -150,10 +156,12 @@ class _MenuScreenState extends State<MenuScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: AppBottomNavBar(
-        activeIndex: 0,
-        onOpenStore: () => _openStore(context),
-      ),
+      bottomNavigationBar: widget.embedded
+          ? null
+          : AppBottomNavBar(
+              activeIndex: 0,
+              onOpenStore: () => _openStore(context),
+            ),
     );
   }
 

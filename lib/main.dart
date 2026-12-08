@@ -4,7 +4,7 @@ import 'package:toastification/toastification.dart';
 import 'package:quizmaster_pro/screens/multiplayer/create_room_screen.dart';
 import './screens/auth/splash_screen.dart';
 import './screens/home/home_screen.dart';
-import './screens/home/menu_screen.dart';
+import './screens/home/main_navigation_screen.dart';
 import './screens/multiplayer/team_lobby_screen.dart';
 import './screens/multiplayer/duel_lobby_screen.dart';
 import './screens/multiplayer/kahoot_lobby_screen.dart';
@@ -238,7 +238,7 @@ class MeuQuizApp extends StatelessWidget {
           '/solo_modes': (context) => const SoloModesScreen(),
           '/online_modes': (context) => const OnlineModesScreen(),
           '/study_modes': (context) => const StudyModesScreen(),
-          '/menu': (context) => const MenuScreen(),
+          '/menu': (context) => const MainNavigationScreen(),
           '/nickname_setup': (context) => const NicknameScreen(),
           '/create-room': (context) => const CreateRoomScreen(),
           '/join-room': (context) => const JoinRoomScreen(),
