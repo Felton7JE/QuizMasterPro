@@ -12,6 +12,7 @@ import '../../utils/snackbar_utils.dart';
 import '../../widgets/core/exit_confirm_scope.dart';
 import '../../widgets/neo/neo_widgets.dart';
 import './study_flashcards_screen.dart';
+import './study_tutor_sheet.dart';
 
 class StudyQuizGameScreen extends StatefulWidget {
   final CustomStudyQuiz quiz;
@@ -149,6 +150,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
       score: _score,
       correctCount: _correctCount,
       userId: auth.currentUser?.id,
+      authProvider: auth,
     );
 
     final isVip = auth.currentUser?.isVip ?? false;
@@ -472,6 +474,40 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
               height: 1.45,
             ),
           ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: NeoPill(
+              label: 'Explicar melhor com Tutor IA',
+              icon: Icons.chat_bubble_outline_rounded,
+              backgroundColor: nb.surface,
+              textColor: nb.ink,
+              iconColor: AppColors.accentPink,
+              onTap: () {
+                final selectedText = (_selectedOption != null &&
+                        _selectedOption! >= 0 &&
+                        _selectedOption! < question.options.length)
+                    ? question.options[_selectedOption!]
+                    : 'Sem resposta';
+                final correctText = (question.correctAnswer >= 0 &&
+                        question.correctAnswer < question.options.length)
+                    ? question.options[question.correctAnswer]
+                    : '';
+                final ctx = 'Questão: ${question.questionText}\n'
+                    'Resposta do aluno: $selectedText\n'
+                    'Resposta correta: $correctText\n'
+                    'Explicação base: ${question.explanation}';
+                StudyTutorSheet.show(
+                  context,
+                  topic: question.topic,
+                  contextText: ctx,
+                  initialPrompt: isCorrect
+                      ? 'Ajuda-me a aprofundar este conceito e testa o meu raciocínio.'
+                      : 'Errei esta questão. Explica-me de forma simples por que "$correctText" é a correta.',
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
@@ -590,7 +626,8 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
                           icon: Icons.check_rounded,
                           variant: NeoButtonVariant.primary,
                           fullWidth: true,
-                          onPressed: () => Navigator.pop(context),
+                          height: 48,
+                          onPressed: () => Navigator.pop(context, true),
                         ),
                       ),
                     ],

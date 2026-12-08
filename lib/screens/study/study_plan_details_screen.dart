@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import '../../models/study_plan_model.dart';
+import '../../providers/core/auth_provider.dart';
+import '../../providers/study/study_quiz_provider.dart';
 import '../../services/study_quiz_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
@@ -88,25 +90,35 @@ class _StudyPlanDetailsScreenState extends State<StudyPlanDetailsScreen> {
     );
 
     try {
-      final service = context.read<StudyQuizService>();
-      final quiz = await service.generateQuiz(
+      final auth = context.read<AuthProvider>();
+      final study = context.read<StudyQuizProvider>();
+      final quiz = await study.generateQuiz(
         title: 'Prática: ${day.title}',
-        content: '${_plan!.topic} - ${day.description}',
+        content: '${_plan!.topic} - ${day.title}: ${day.description}',
         questionCount: 5,
-        difficulty: 'MEDIO',
+        difficulty: 'MÉDIO',
         topic: _plan!.topic,
+        authProvider: auth,
       );
 
       if (mounted) {
         Navigator.pop(context);
 
-        final result = await Navigator.push(
+        if (quiz == null) {
+          AppSnackBar.showError(
+            context,
+            study.error ?? 'Não foi possível gerar o quiz deste dia.',
+          );
+          return;
+        }
+
+        final result = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
               builder: (context) => StudyQuizGameScreen(quiz: quiz)),
         );
 
-        if (result != null || !day.isCompleted) {
+        if (result == true && !day.isCompleted) {
           _markDayCompleted(day);
         }
       }
@@ -236,6 +248,17 @@ class _StudyPlanDetailsScreenState extends State<StudyPlanDetailsScreen> {
               ),
             ],
           ),
+          if (_plan!.objective.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Objetivo: ${_plan!.objective}',
+              style: TextStyle(
+                color: nb.mutedInk,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [

@@ -23,16 +23,29 @@ class CustomStudyQuestion {
 
   factory CustomStudyQuestion.fromJson(Map<String, dynamic> json) {
     final rawOptions = (json['options'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
+    final parsedCorrect = _parseCorrectAnswer(json['correctAnswer']);
+    final safeCorrect = rawOptions.isEmpty
+        ? 0
+        : parsedCorrect.clamp(0, rawOptions.length - 1);
     return CustomStudyQuestion(
       id: json['id']?.toString() ?? UniqueKey().toString(),
       questionText: json['questionText'] as String? ?? json['question'] as String? ?? '',
       options: rawOptions,
-      correctAnswer: (json['correctAnswer'] as num?)?.toInt() ?? 0,
+      correctAnswer: safeCorrect,
       explanation: json['explanation'] as String? ?? 'Sem explicação detalhada disponível.',
       hint: json['hint'] as String? ?? 'Preste atenção aos conceitos fundamentais do texto.',
       topic: json['topic'] as String? ?? 'Geral',
       difficulty: json['difficulty'] as String? ?? 'MÉDIO',
     );
+  }
+
+  static int _parseCorrectAnswer(dynamic rawValue) {
+    if (rawValue is num) return rawValue.toInt();
+    if (rawValue is String) {
+      final parsedInt = int.tryParse(rawValue.trim());
+      if (parsedInt != null) return parsedInt;
+    }
+    return 0;
   }
 
   Map<String, dynamic> toJson() {
@@ -49,12 +62,23 @@ class CustomStudyQuestion {
   }
 }
 
+enum FlashcardRating {
+  missed,
+  hard,
+  mastered,
+}
+
 class StudyFlashcard {
   final String id;
   final String front;
   final String back;
   final String topic;
   final bool isMastered;
+  final int repetitions;
+  final int intervalDays;
+  final double easeFactor;
+  final DateTime? nextReviewAt;
+  final bool needsReview;
 
   const StudyFlashcard({
     required this.id,
@@ -62,7 +86,71 @@ class StudyFlashcard {
     required this.back,
     this.topic = 'Geral',
     this.isMastered = false,
+    this.repetitions = 0,
+    this.intervalDays = 0,
+    this.easeFactor = 2.5,
+    this.nextReviewAt,
+    this.needsReview = false,
   });
+
+  bool isDue({DateTime? now}) {
+    if (needsReview) return true;
+    if (nextReviewAt == null) return !isMastered;
+    return !nextReviewAt!.isAfter(now ?? DateTime.now());
+  }
+
+  String reviewStatusLabel({DateTime? now}) {
+    if (needsReview) return 'Para rever';
+    if (isMastered && intervalDays >= 1) {
+      return intervalDays == 1 ? 'Rever em 1 dia' : 'Rever em $intervalDays dias';
+    }
+    if (isMastered) return 'Dominado';
+    return 'Novo cartão';
+  }
+
+  StudyFlashcard applyReview(FlashcardRating rating, {DateTime? now}) {
+    final timestamp = now ?? DateTime.now();
+    switch (rating) {
+      case FlashcardRating.missed:
+        return copyWith(
+          isMastered: false,
+          needsReview: true,
+          repetitions: 0,
+          intervalDays: 0,
+          easeFactor: (easeFactor - 0.20).clamp(1.3, 3.0),
+          nextReviewAt: timestamp,
+        );
+      case FlashcardRating.hard:
+        final nextInterval = repetitions == 0
+            ? 1
+            : (intervalDays * 1.2).round().clamp(1, 365);
+        return copyWith(
+          isMastered: false,
+          needsReview: true,
+          repetitions: repetitions + 1,
+          intervalDays: nextInterval,
+          easeFactor: (easeFactor - 0.10).clamp(1.3, 3.0),
+          nextReviewAt: timestamp.add(Duration(days: nextInterval)),
+        );
+      case FlashcardRating.mastered:
+        final int nextInterval;
+        if (repetitions == 0) {
+          nextInterval = 1;
+        } else if (repetitions == 1) {
+          nextInterval = 6;
+        } else {
+          nextInterval = (intervalDays * easeFactor).round().clamp(1, 365);
+        }
+        return copyWith(
+          isMastered: true,
+          needsReview: false,
+          repetitions: repetitions + 1,
+          intervalDays: nextInterval,
+          easeFactor: (easeFactor + 0.10).clamp(1.3, 3.0),
+          nextReviewAt: timestamp.add(Duration(days: nextInterval)),
+        );
+    }
+  }
 
   StudyFlashcard copyWith({
     String? id,
@@ -70,6 +158,12 @@ class StudyFlashcard {
     String? back,
     String? topic,
     bool? isMastered,
+    int? repetitions,
+    int? intervalDays,
+    double? easeFactor,
+    DateTime? nextReviewAt,
+    bool clearNextReviewAt = false,
+    bool? needsReview,
   }) {
     return StudyFlashcard(
       id: id ?? this.id,
@@ -77,6 +171,11 @@ class StudyFlashcard {
       back: back ?? this.back,
       topic: topic ?? this.topic,
       isMastered: isMastered ?? this.isMastered,
+      repetitions: repetitions ?? this.repetitions,
+      intervalDays: intervalDays ?? this.intervalDays,
+      easeFactor: easeFactor ?? this.easeFactor,
+      nextReviewAt: clearNextReviewAt ? null : (nextReviewAt ?? this.nextReviewAt),
+      needsReview: needsReview ?? this.needsReview,
     );
   }
 
@@ -87,6 +186,13 @@ class StudyFlashcard {
       back: json['back'] as String? ?? '',
       topic: json['topic'] as String? ?? 'Geral',
       isMastered: json['isMastered'] as bool? ?? false,
+      repetitions: (json['repetitions'] as num?)?.toInt() ?? 0,
+      intervalDays: (json['intervalDays'] as num?)?.toInt() ?? 0,
+      easeFactor: (json['easeFactor'] as num?)?.toDouble() ?? 2.5,
+      nextReviewAt: json['nextReviewAt'] != null
+          ? DateTime.tryParse(json['nextReviewAt'].toString())
+          : null,
+      needsReview: json['needsReview'] as bool? ?? false,
     );
   }
 
@@ -97,6 +203,11 @@ class StudyFlashcard {
       'back': back,
       'topic': topic,
       'isMastered': isMastered,
+      'repetitions': repetitions,
+      'intervalDays': intervalDays,
+      'easeFactor': easeFactor,
+      if (nextReviewAt != null) 'nextReviewAt': nextReviewAt!.toIso8601String(),
+      'needsReview': needsReview,
     };
   }
 }
@@ -237,4 +348,58 @@ class UniqueKey {
   static int _counter = 0;
   @override
   String toString() => 'q_${DateTime.now().millisecondsSinceEpoch}_${_counter++}';
+}
+
+class StudyManualItem {
+  final String id;
+  final String name;
+  final String? path;
+  final int sizeBytes;
+  final DateTime addedAt;
+
+  const StudyManualItem({
+    required this.id,
+    required this.name,
+    this.path,
+    required this.sizeBytes,
+    required this.addedAt,
+  });
+
+  factory StudyManualItem.fromJson(Map<String, dynamic> json) {
+    return StudyManualItem(
+      id: json['id']?.toString() ?? UniqueKey().toString(),
+      name: json['name'] as String? ?? 'Documento.pdf',
+      path: json['path'] as String?,
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+      addedAt: json['addedAt'] != null
+          ? DateTime.tryParse(json['addedAt'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'path': path,
+      'sizeBytes': sizeBytes,
+      'addedAt': addedAt.toIso8601String(),
+    };
+  }
+
+  static String encodeList(List<StudyManualItem> items) {
+    return jsonEncode(items.map((item) => item.toJson()).toList());
+  }
+
+  static List<StudyManualItem> decodeList(String rawJson) {
+    if (rawJson.isEmpty) return [];
+    try {
+      final list = jsonDecode(rawJson) as List<dynamic>;
+      return list
+          .map((item) => StudyManualItem.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
 }
