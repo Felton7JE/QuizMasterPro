@@ -17,7 +17,9 @@ import '../../widgets/neo/neo_widgets.dart';
 import '../../widgets/profile/cosmetic_avatar.dart';
 
 class RankingScreen extends StatefulWidget {
-  const RankingScreen({super.key});
+  final bool embedded;
+
+  const RankingScreen({super.key, this.embedded = false});
 
   @override
   State<RankingScreen> createState() => _RankingScreenState();
@@ -138,7 +140,8 @@ class _RankingScreenState extends State<RankingScreen> {
     final isSmallScreen = screenWidth < 600;
 
     return NeoScaffold(
-      bottomNavigationBar: const AppBottomNavBar(activeIndex: 1),
+      bottomNavigationBar:
+          widget.embedded ? null : const AppBottomNavBar(activeIndex: 1),
       appBar: NeoAppBar(
         showBack: false,
         titleWidget: AppLogoText(fontSize: isSmallScreen ? 18 : 20),

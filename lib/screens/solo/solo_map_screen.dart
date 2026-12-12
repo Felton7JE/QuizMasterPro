@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:provider/provider.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../providers/solo/solo_provider.dart';
@@ -114,7 +113,6 @@ class _SoloMapScreenState extends State<SoloMapScreen> with SingleTickerProvider
 
     return Scaffold(
       backgroundColor: nb.background,
-      bottomNavigationBar: const AppBottomNavBar(),
       extendBodyBehindAppBar: true,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(64),

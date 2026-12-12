@@ -108,6 +108,7 @@ class ExitConfirmScope extends StatelessWidget {
   final IconData icon;
   final Color accentColor;
   final VoidCallback? onConfirm;
+  final VoidCallback? onBack;
   final bool enabled;
 
   const ExitConfirmScope({
@@ -120,10 +121,16 @@ class ExitConfirmScope extends StatelessWidget {
     this.icon = Icons.exit_to_app_rounded,
     this.accentColor = AppColors.accentCoral,
     this.onConfirm,
+    this.onBack,
     this.enabled = true,
   });
 
   Future<void> _handleBack(BuildContext context) async {
+    if (onBack != null) {
+      onBack!();
+      return;
+    }
+
     final confirmed = await showExitConfirmDialog(
       context,
       title: title,

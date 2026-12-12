@@ -656,7 +656,7 @@ void main() {
         (WidgetTester tester) async {
       final sentEvents = <Map<dynamic, dynamic>>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockDecodedMessageHandler(SystemChannels.accessibility,
+          .setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility,
               (Object? message) async {
         if (message is Map<dynamic, dynamic>) {
           sentEvents.add(message);
@@ -665,7 +665,8 @@ void main() {
       });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockDecodedMessageHandler(SystemChannels.accessibility, null);
+            .setMockDecodedMessageHandler<Object?>(
+                SystemChannels.accessibility, null);
       });
 
       late BuildContext enabledCtx;
@@ -819,7 +820,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final announcements = <String>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockDecodedMessageHandler(SystemChannels.accessibility,
+          .setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility,
               (Object? message) async {
         if (message is Map<dynamic, dynamic> && message['type'] == 'announce') {
           final data = message['data'] as Map<dynamic, dynamic>;
@@ -829,7 +830,8 @@ void main() {
       });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockDecodedMessageHandler(SystemChannels.accessibility, null);
+            .setMockDecodedMessageHandler<Object?>(
+                SystemChannels.accessibility, null);
       });
 
       final quiz = CustomStudyQuiz.fromJson({
@@ -906,7 +908,7 @@ void main() {
         final explanationFinder = find.text('Explicação do Tutor IA');
         expect(explanationFinder, findsOneWidget);
 
-        tester.semantics.tap(find.bySemanticsLabel('Próxima Questão'));
+        tester.semantics.tap(find.semantics.byLabel('Próxima Questão'));
         await tester.pump();
 
         expect(
@@ -915,7 +917,7 @@ void main() {
           findsOneWidget,
         );
 
-        tester.semantics.tap(find.bySemanticsLabel('Opção C: 1500'));
+        tester.semantics.tap(find.semantics.byLabel('Opção C: 1500'));
         await tester.pump();
 
         tester.semantics

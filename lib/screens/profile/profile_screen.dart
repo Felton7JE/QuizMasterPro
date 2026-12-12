@@ -639,8 +639,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icons.calendar_month_rounded,
             accent: AppColors.accentGold,
             children: [
-              _buildStatCard(context, 'Nível',
-                  '${extraStats['seasonLevel'] ?? 1}', Icons.star_rounded,
+              _buildStatCard(
+                  context,
+                  'Nível',
+                  '${extraStats['seasonLevel'] ?? 1}',
+                  Icons.star_rounded,
                   AppColors.accentGold),
               _buildStatCard(
                   context,
@@ -1340,9 +1343,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Text(
                             e.name,
                             style: TextStyle(
-                              color: isEquipped
-                                  ? AppColors.onBrightInk
-                                  : nb.ink,
+                              color:
+                                  isEquipped ? AppColors.onBrightInk : nb.ink,
                               fontWeight: FontWeight.w800,
                               fontSize: 13,
                             ),
@@ -1470,8 +1472,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildHistorySection(
-      BuildContext context, AuthProvider authProvider) {
+  Widget _buildHistorySection(BuildContext context, AuthProvider authProvider) {
     final nb = context.nb;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1538,7 +1539,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                     final myResult = resultsList.firstWhere(
                       (r) =>
-                          r['userId'].toString() == authProvider.currentUser?.id,
+                          r['userId'].toString() ==
+                          authProvider.currentUser?.id,
                       orElse: () => null,
                     );
 
@@ -1731,8 +1733,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1848,9 +1850,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   padding: const EdgeInsets.all(12),
                                   backgroundColor:
                                       isMe ? nb.pillPink : nb.surfaceAlt,
-                                  borderColor: isMe
-                                      ? AppColors.accentPink
-                                      : nb.border,
+                                  borderColor:
+                                      isMe ? AppColors.accentPink : nb.border,
                                   onTap: () {
                                     if (!isMe && targetUserId > 0) {
                                       final dummyFriend = FriendModel(
