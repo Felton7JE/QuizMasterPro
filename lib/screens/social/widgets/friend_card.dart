@@ -136,21 +136,31 @@ class FriendCard extends StatelessWidget {
                 ],
               ),
             ),
-            InkWell(
+            Semantics(
+              button: true,
+              label: 'Remover $displayName dos amigos',
               onTap: () => _confirmRemove(context, displayName),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: nb.border, width: 1.5),
-                ),
-                child: const Icon(
-                  Icons.person_remove_rounded,
-                  color: AppColors.error,
-                  size: 19,
+              child: Tooltip(
+                message: 'Remover amigo',
+                child: ExcludeSemantics(
+                  child: InkWell(
+                    onTap: () => _confirmRemove(context, displayName),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: nb.border, width: 1.5),
+                      ),
+                      child: const Icon(
+                        Icons.person_remove_rounded,
+                        color: AppColors.error,
+                        size: 19,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

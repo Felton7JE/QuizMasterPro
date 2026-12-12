@@ -242,105 +242,122 @@ class _NeoToastCardState extends State<_NeoToastCard>
         offset: Offset(_shakeOffset.value, 0),
         child: child,
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: GestureDetector(
-          onTap: widget.onDismiss,
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 460),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor, width: 2),
-              boxShadow: nb.cardShadow(),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: badgeColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.onBrightInk, width: 1.6),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: AppColors.onBrightInk,
-                        offset: Offset(2, 2),
-                        blurRadius: 0,
+      child: Semantics(
+        liveRegion: true,
+        container: true,
+        child: Material(
+          color: Colors.transparent,
+          child: GestureDetector(
+            onTap: widget.onDismiss,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 460),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor, width: 2),
+                boxShadow: nb.cardShadow(),
+              ),
+              child: Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: badgeColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border:
+                            Border.all(color: AppColors.onBrightInk, width: 1.6),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: AppColors.onBrightInk,
+                            offset: Offset(2, 2),
+                            blurRadius: 0,
+                          ),
+                        ],
                       ),
-                    ],
+                      child: Icon(icon, color: AppColors.onBrightInk, size: 18),
+                    ),
                   ),
-                  child: Icon(icon, color: AppColors.onBrightInk, size: 18),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.message,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          height: 1.25,
-                        ),
-                      ),
-                      if (widget.subtitle != null &&
-                          widget.subtitle!.trim().isNotEmpty) ...[
-                        const SizedBox(height: 2),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          widget.subtitle!,
-                          maxLines: 1,
+                          widget.message,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: subColor,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                            color: textColor,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.25,
                           ),
                         ),
+                        if (widget.subtitle != null &&
+                            widget.subtitle!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: subColor,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                if (widget.actionLabel != null && widget.onAction != null) ...[
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () {
-                      widget.onDismiss();
-                      widget.onAction?.call();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: widget.kind == NeoToastKind.reward
-                            ? AppColors.accentPink
-                            : nb.surfaceAlt,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: nb.border, width: 1.5),
-                      ),
-                      child: Text(
-                        widget.actionLabel!,
-                        style: TextStyle(
-                          color: widget.kind == NeoToastKind.reward
-                              ? Colors.white
-                              : nb.ink,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
+                  if (widget.actionLabel != null && widget.onAction != null) ...[
+                    const SizedBox(width: 8),
+                    Semantics(
+                      button: true,
+                      label: widget.actionLabel!,
+                      onTap: () {
+                        widget.onDismiss();
+                        widget.onAction?.call();
+                      },
+                      child: ExcludeSemantics(
+                        child: GestureDetector(
+                          onTap: () {
+                            widget.onDismiss();
+                            widget.onAction?.call();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: widget.kind == NeoToastKind.reward
+                                  ? AppColors.accentPink
+                                  : nb.surfaceAlt,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: nb.border, width: 1.5),
+                            ),
+                            child: Text(
+                              widget.actionLabel!,
+                              style: TextStyle(
+                                color: widget.kind == NeoToastKind.reward
+                                    ? Colors.white
+                                    : nb.ink,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

@@ -9,6 +9,7 @@ import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 import '../../services/app_audio_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../utils/accessibility_utils.dart';
 import '../../utils/format_utils.dart';
 import '../../widgets/neo/neo_widgets.dart';
 
@@ -163,12 +164,17 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
       _streak++;
       context.read<AppAudioService>().playSfxCorrect();
       context.read<AppAudioService>().triggerVibration();
+      AccessibilityUtils.announce(context, 'Resposta correta!');
     } else {
       _streak = 0;
       _lives--;
       _showLivesFeedback('-1', Colors.redAccent);
       context.read<AppAudioService>().playSfxWrong();
       context.read<AppAudioService>().triggerVibration(heavy: true);
+      AccessibilityUtils.announce(
+        context,
+        'Resposta incorreta. Restam $_lives vidas.',
+      );
     }
 
     Future.delayed(const Duration(seconds: 2), () {
@@ -280,6 +286,7 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
               const Spacer(),
               NeoPill(
                 label: '${_questionTimeLeft}s',
+                semanticLabel: 'Tempo restante: $_questionTimeLeft segundos',
                 icon: Icons.timer_rounded,
                 backgroundColor: timerColor,
                 textColor: AppColors.onBrightInk,
@@ -312,23 +319,30 @@ class _SurvivalGameScreenState extends State<SurvivalGameScreen> with SingleTick
 
   Widget _buildQuestionCard(String questionText, bool isSmallScreen) {
     final nb = context.nb;
-    return NeoCard(
-      backgroundColor: nb.heroBg,
-      padding: EdgeInsets.symmetric(
-        horizontal: isSmallScreen ? 18 : 26,
-        vertical: isSmallScreen ? 20 : 28,
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        child: Text(
-          questionText,
-          style: TextStyle(
-            fontSize: isSmallScreen ? 19 : 23,
-            fontWeight: FontWeight.w800,
-            color: nb.ink,
-            height: 1.32,
+    return Semantics(
+      liveRegion: true,
+      header: true,
+      label: 'Pergunta: $questionText',
+      child: ExcludeSemantics(
+        child: NeoCard(
+          backgroundColor: nb.heroBg,
+          padding: EdgeInsets.symmetric(
+            horizontal: isSmallScreen ? 18 : 26,
+            vertical: isSmallScreen ? 20 : 28,
           ),
-          textAlign: TextAlign.center,
+          child: SizedBox(
+            width: double.infinity,
+            child: Text(
+              questionText,
+              style: TextStyle(
+                fontSize: isSmallScreen ? 19 : 23,
+                fontWeight: FontWeight.w800,
+                color: nb.ink,
+                height: 1.32,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
         ),
       ),
     );

@@ -24,6 +24,7 @@ class UserGamificationHeader extends StatelessWidget {
             children: [
               NeoPill(
                 label: '${user.currentStreak}d',
+                semanticLabel: 'Ofensiva: ${user.currentStreak} dias',
                 icon: Icons.local_fire_department_rounded,
                 backgroundColor: nb.pillGold,
                 iconColor: AppColors.accentGold,
@@ -32,6 +33,7 @@ class UserGamificationHeader extends StatelessWidget {
               const SizedBox(width: 8),
               NeoPill(
                 label: '${user.coins}',
+                semanticLabel: '${user.coins} moedas',
                 icon: Icons.monetization_on_rounded,
                 backgroundColor: nb.surface,
                 iconColor: AppColors.accentGold,
@@ -40,6 +42,7 @@ class UserGamificationHeader extends StatelessWidget {
               const SizedBox(width: 8),
               NeoPill(
                 label: '${user.crystals}',
+                semanticLabel: '${user.crystals} cristais, abrir loja',
                 icon: Icons.diamond_rounded,
                 backgroundColor: nb.pillPink,
                 iconColor: AppColors.accentPink,
@@ -49,6 +52,7 @@ class UserGamificationHeader extends StatelessWidget {
               const SizedBox(width: 8),
               NeoPill(
                 label: '${user.energy} +',
+                semanticLabel: '${user.energy} de energia, recarregar',
                 icon: Icons.bolt_rounded,
                 backgroundColor: nb.pillBlue,
                 iconColor: AppColors.accentSky,
@@ -58,6 +62,7 @@ class UserGamificationHeader extends StatelessWidget {
               const SizedBox(width: 8),
               NeoPill(
                 label: 'Nv. ${user.level}',
+                semanticLabel: 'Nível ${user.level}',
                 icon: Icons.star_rounded,
                 backgroundColor: nb.pillGreen,
                 iconColor: AppColors.accentMint,

@@ -13,6 +13,7 @@ class NeoPill extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double fontSize;
   final bool tabularNumbers;
+  final String? semanticLabel;
 
   const NeoPill({
     super.key,
@@ -25,6 +26,7 @@ class NeoPill extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     this.fontSize = 12,
     this.tabularNumbers = false,
+    this.semanticLabel,
   });
 
   @override
@@ -65,13 +67,21 @@ class NeoPill extends StatelessWidget {
       ),
     );
 
-    if (onTap == null) return pill;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap?.call();
-      },
-      child: pill,
+    final content = onTap == null
+        ? pill
+        : GestureDetector(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap?.call();
+            },
+            child: pill,
+          );
+
+    return Semantics(
+      button: onTap != null,
+      label: semanticLabel ?? label,
+      onTap: onTap,
+      child: ExcludeSemantics(child: content),
     );
   }
 }

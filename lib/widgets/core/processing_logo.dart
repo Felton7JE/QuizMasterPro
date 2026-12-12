@@ -8,12 +8,17 @@ class ProcessingLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: SvgPicture.asset(
-        'assets/original_logo_source_fixed.svg',
-        fit: BoxFit.contain,
+    return Semantics(
+      label: 'A processar',
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: SvgPicture.asset(
+            'assets/original_logo_source_fixed.svg',
+            fit: BoxFit.contain,
+          ),
+        ),
       ),
     );
   }

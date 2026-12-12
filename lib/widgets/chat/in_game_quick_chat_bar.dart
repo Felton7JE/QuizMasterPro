@@ -201,23 +201,36 @@ class _InGameQuickChatBarState extends State<InGameQuickChatBar>
       separatorBuilder: (_, __) => const SizedBox(width: 8),
       itemBuilder: (_, i) {
         final item = entries[i];
-        return GestureDetector(
+        return Semantics(
+          button: !isCoolingDown,
+          enabled: !isCoolingDown,
+          label: 'Enviar reação ${item.$1}',
           onTap: isCoolingDown
               ? null
               : () {
                   widget.onSelect(item.$1, item.$2);
                   _toggleExpanded();
                 },
-          child: Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: item.$3 ? nb.pillGold : nb.surfaceAlt,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: nb.border, width: 1.5),
+          child: ExcludeSemantics(
+            child: GestureDetector(
+              onTap: isCoolingDown
+                  ? null
+                  : () {
+                      widget.onSelect(item.$1, item.$2);
+                      _toggleExpanded();
+                    },
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: item.$3 ? nb.pillGold : nb.surfaceAlt,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: nb.border, width: 1.5),
+                ),
+                child: Text(item.$1, style: const TextStyle(fontSize: 22)),
+              ),
             ),
-            child: Text(item.$1, style: const TextStyle(fontSize: 22)),
           ),
         );
       },

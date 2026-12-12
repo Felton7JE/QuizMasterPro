@@ -786,27 +786,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final isSelected = _selectedInventoryTab == tab;
           return Padding(
             padding: const EdgeInsets.only(right: 8.0),
-            child: GestureDetector(
+            child: Semantics(
+              button: true,
+              selected: isSelected,
+              label: tab,
               onTap: () => setState(() => _selectedInventoryTab = tab),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.accentPink : nb.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: nb.border,
-                    width: isSelected ? 2 : 1.5,
-                  ),
-                  boxShadow: isSelected ? nb.pillShadow() : null,
-                ),
-                child: Text(
-                  tab,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : nb.ink,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
+              child: ExcludeSemantics(
+                child: GestureDetector(
+                  onTap: () => setState(() => _selectedInventoryTab = tab),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.accentPink : nb.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: nb.border,
+                        width: isSelected ? 2 : 1.5,
+                      ),
+                      boxShadow: isSelected ? nb.pillShadow() : null,
+                    ),
+                    child: Text(
+                      tab,
+                      style: TextStyle(
+                        color: isSelected ? Colors.white : nb.ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -841,27 +849,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 runSpacing: 8,
                 children: titles.map((t) {
                   final isEquipped = user.activeTitleId == t.id;
-                  return GestureDetector(
-                    onTap: () async {
-                      if (isEquipped) {
-                        final confirmed = await _confirmUnequip(t.name);
-                        if (!confirmed || !context.mounted) return;
-                        await storeProvider.unequipTitle();
-                        if (context.mounted) {
-                          AppSnackBar.showInfo(context, 'Título desequipado!');
-                        }
-                      } else {
-                        final confirmed =
-                            await _confirmEquip(t.name, 'TITLE', null);
-                        if (!confirmed || !context.mounted) return;
-                        await storeProvider.equipTitle(t);
-                        if (context.mounted) {
-                          AppSnackBar.showSuccess(context, 'Título equipado!');
-                        }
+                  Future<void> handleTap() async {
+                    if (isEquipped) {
+                      final confirmed = await _confirmUnequip(t.name);
+                      if (!confirmed || !context.mounted) return;
+                      await storeProvider.unequipTitle();
+                      if (context.mounted) {
+                        AppSnackBar.showInfo(context, 'Título desequipado!');
                       }
-                    },
-                    child: _buildTextChip(context, t.name,
-                        isEquipped: isEquipped),
+                    } else {
+                      final confirmed =
+                          await _confirmEquip(t.name, 'TITLE', null);
+                      if (!confirmed || !context.mounted) return;
+                      await storeProvider.equipTitle(t);
+                      if (context.mounted) {
+                        AppSnackBar.showSuccess(context, 'Título equipado!');
+                      }
+                    }
+                  }
+
+                  return Semantics(
+                    button: true,
+                    selected: isEquipped,
+                    label:
+                        '${t.name}${isEquipped ? ', equipado, tocar para desequipar' : ', tocar para equipar'}',
+                    onTap: handleTap,
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        onTap: handleTap,
+                        child: _buildTextChip(context, t.name,
+                            isEquipped: isEquipped),
+                      ),
+                    ),
                   );
                 }).toList(),
               ),
@@ -879,94 +898,106 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Row(
                 children: banners.map((banner) {
                   final isEquipped = user.activeBannerId == banner.id;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: GestureDetector(
-                      onTap: () => _handleSingleSlotCosmetic(
+                  void handleTap() => _handleSingleSlotCosmetic(
                         storeProvider: storeProvider,
                         item: banner,
                         isEquipped: isEquipped,
                         equippedMsg: 'Banner equipado!',
                         unequippedMsg: 'Banner desequipado!',
-                      ),
-                      child: SizedBox(
-                        width: 240,
-                        height: 86,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isEquipped
-                                  ? AppColors.accentMint
-                                  : nb.border,
-                              width: isEquipped ? 2.5 : 1.8,
-                            ),
-                            boxShadow: nb.pillShadow(),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                CachedNetworkImage(
-                                  imageUrl:
-                                      ApiConfig.resolveAssetUrl(banner.value) ??
-                                          '',
-                                  fit: BoxFit.cover,
-                                  httpHeaders: ApiService.token != null
-                                      ? {
-                                          'Authorization':
-                                              'Bearer ${ApiService.token}'
-                                        }
-                                      : null,
-                                  errorWidget: (_, __, ___) => Container(
-                                    color: nb.surfaceAlt,
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.broken_image_rounded,
-                                        color: nb.mutedInk,
-                                        size: 36,
-                                      ),
-                                    ),
-                                  ),
-                                  placeholder: (_, __) => const Center(
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  ),
+                      );
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Semantics(
+                      button: true,
+                      selected: isEquipped,
+                      label:
+                          'Banner ${banner.name}${isEquipped ? ', equipado, tocar para desequipar' : ', tocar para equipar'}',
+                      onTap: handleTap,
+                      child: ExcludeSemantics(
+                        child: GestureDetector(
+                          onTap: handleTap,
+                          child: SizedBox(
+                            width: 240,
+                            height: 86,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isEquipped
+                                      ? AppColors.accentMint
+                                      : nb.border,
+                                  width: isEquipped ? 2.5 : 1.8,
                                 ),
-                                Positioned(
-                                  bottom: 0,
-                                  left: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 5),
-                                    color: Colors.black.withValues(alpha: 0.68),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            banner.name,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                boxShadow: nb.pillShadow(),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    CachedNetworkImage(
+                                      imageUrl: ApiConfig.resolveAssetUrl(
+                                              banner.value) ??
+                                          '',
+                                      fit: BoxFit.cover,
+                                      httpHeaders: ApiService.token != null
+                                          ? {
+                                              'Authorization':
+                                                  'Bearer ${ApiService.token}'
+                                            }
+                                          : null,
+                                      errorWidget: (_, __, ___) => Container(
+                                        color: nb.surfaceAlt,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.broken_image_rounded,
+                                            color: nb.mutedInk,
+                                            size: 36,
                                           ),
                                         ),
-                                        if (isEquipped)
-                                          const Icon(
-                                            Icons.check_circle_rounded,
-                                            color: AppColors.accentMint,
-                                            size: 16,
-                                          ),
-                                      ],
+                                      ),
+                                      placeholder: (_, __) => const Center(
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2),
+                                      ),
                                     ),
-                                  ),
+                                    Positioned(
+                                      bottom: 0,
+                                      left: 0,
+                                      right: 0,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 5),
+                                        color:
+                                            Colors.black.withValues(alpha: 0.68),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                banner.name,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            if (isEquipped)
+                                              const Icon(
+                                                Icons.check_circle_rounded,
+                                                color: AppColors.accentMint,
+                                                size: 16,
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
@@ -991,72 +1022,84 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 runSpacing: 14,
                 children: avatars.map((a) {
                   final isEquipped = user.activeAvatarId == a.id;
-                  return GestureDetector(
-                    onTap: () => _handleSingleSlotCosmetic(
-                      storeProvider: storeProvider,
-                      item: a,
-                      isEquipped: isEquipped,
-                      equippedMsg: 'Avatar equipado!',
-                      unequippedMsg: 'Avatar desequipado!',
-                    ),
-                    child: SizedBox(
-                      width: 82,
-                      child: Column(
-                        children: [
-                          Stack(
-                            alignment: Alignment.bottomRight,
+                  void handleTap() => _handleSingleSlotCosmetic(
+                        storeProvider: storeProvider,
+                        item: a,
+                        isEquipped: isEquipped,
+                        equippedMsg: 'Avatar equipado!',
+                        unequippedMsg: 'Avatar desequipado!',
+                      );
+                  return Semantics(
+                    button: true,
+                    selected: isEquipped,
+                    label:
+                        'Avatar ${a.name}${isEquipped ? ', equipado, tocar para desequipar' : ', tocar para equipar'}',
+                    onTap: handleTap,
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        onTap: handleTap,
+                        child: SizedBox(
+                          width: 82,
+                          child: Column(
                             children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: isEquipped
-                                        ? AppColors.accentMint
-                                        : nb.border,
-                                    width: isEquipped ? 2.5 : 1.8,
+                              Stack(
+                                alignment: Alignment.bottomRight,
+                                children: [
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: isEquipped
+                                            ? AppColors.accentMint
+                                            : nb.border,
+                                        width: isEquipped ? 2.5 : 1.8,
+                                      ),
+                                    ),
+                                    child: CosmeticAvatar(
+                                      radius: 30,
+                                      avatarUrl:
+                                          a.value.isNotEmpty ? a.value : null,
+                                      username: user.username,
+                                      activeAvatarId: a.id,
+                                      isVip: false,
+                                    ),
                                   ),
-                                ),
-                                child: CosmeticAvatar(
-                                  radius: 30,
-                                  avatarUrl:
-                                      a.value.isNotEmpty ? a.value : null,
-                                  username: user.username,
-                                  activeAvatarId: a.id,
-                                  isVip: false,
-                                ),
+                                  if (isEquipped)
+                                    Container(
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: AppColors.accentMint,
+                                        border: Border.all(
+                                            color: nb.border, width: 1.5),
+                                      ),
+                                      child: const Icon(
+                                        Icons.check_rounded,
+                                        color: AppColors.onBrightInk,
+                                        size: 12,
+                                      ),
+                                    ),
+                                ],
                               ),
-                              if (isEquipped)
-                                Container(
-                                  padding: const EdgeInsets.all(2),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: AppColors.accentMint,
-                                    border: Border.all(
-                                        color: nb.border, width: 1.5),
-                                  ),
-                                  child: const Icon(
-                                    Icons.check_rounded,
-                                    color: AppColors.onBrightInk,
-                                    size: 12,
-                                  ),
+                              const SizedBox(height: 6),
+                              Text(
+                                a.name,
+                                style: TextStyle(
+                                  color: isEquipped
+                                      ? AppColors.accentPink
+                                      : nb.ink,
+                                  fontSize: 11,
+                                  fontWeight: isEquipped
+                                      ? FontWeight.w900
+                                      : FontWeight.w700,
                                 ),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            a.name,
-                            style: TextStyle(
-                              color: isEquipped ? AppColors.accentPink : nb.ink,
-                              fontSize: 11,
-                              fontWeight: isEquipped
-                                  ? FontWeight.w900
-                                  : FontWeight.w700,
-                            ),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   );
@@ -1078,60 +1121,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 runSpacing: 14,
                 children: frames.map((f) {
                   final isEquipped = user.activeFrameId == f.id;
-                  return GestureDetector(
-                    onTap: () => _handleSingleSlotCosmetic(
-                      storeProvider: storeProvider,
-                      item: f,
-                      isEquipped: isEquipped,
-                      equippedMsg: 'Moldura equipada!',
-                      unequippedMsg: 'Moldura desequipada!',
-                    ),
-                    child: SizedBox(
-                      width: 82,
-                      child: Column(
-                        children: [
-                          Stack(
-                            alignment: Alignment.bottomRight,
+                  void handleTap() => _handleSingleSlotCosmetic(
+                        storeProvider: storeProvider,
+                        item: f,
+                        isEquipped: isEquipped,
+                        equippedMsg: 'Moldura equipada!',
+                        unequippedMsg: 'Moldura desequipada!',
+                      );
+                  return Semantics(
+                    button: true,
+                    selected: isEquipped,
+                    label:
+                        'Moldura ${f.name}${isEquipped ? ', equipada, tocar para desequipar' : ', tocar para equipar'}',
+                    onTap: handleTap,
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        onTap: handleTap,
+                        child: SizedBox(
+                          width: 82,
+                          child: Column(
                             children: [
-                              CosmeticAvatar(
-                                radius: 30,
-                                avatarUrl: user.avatar,
-                                username: user.username,
-                                activeFrameId: f.id,
-                                isVip: false,
+                              Stack(
+                                alignment: Alignment.bottomRight,
+                                children: [
+                                  CosmeticAvatar(
+                                    radius: 30,
+                                    avatarUrl: user.avatar,
+                                    username: user.username,
+                                    activeFrameId: f.id,
+                                    isVip: false,
+                                  ),
+                                  if (isEquipped)
+                                    Container(
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: AppColors.accentMint,
+                                        border: Border.all(
+                                            color: nb.border, width: 1.5),
+                                      ),
+                                      child: const Icon(
+                                        Icons.check_rounded,
+                                        color: AppColors.onBrightInk,
+                                        size: 12,
+                                      ),
+                                    ),
+                                ],
                               ),
-                              if (isEquipped)
-                                Container(
-                                  padding: const EdgeInsets.all(2),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: AppColors.accentMint,
-                                    border: Border.all(
-                                        color: nb.border, width: 1.5),
-                                  ),
-                                  child: const Icon(
-                                    Icons.check_rounded,
-                                    color: AppColors.onBrightInk,
-                                    size: 12,
-                                  ),
+                              const SizedBox(height: 6),
+                              Text(
+                                f.name,
+                                style: TextStyle(
+                                  color: isEquipped
+                                      ? AppColors.accentPink
+                                      : nb.ink,
+                                  fontSize: 11,
+                                  fontWeight: isEquipped
+                                      ? FontWeight.w900
+                                      : FontWeight.w700,
                                 ),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            f.name,
-                            style: TextStyle(
-                              color: isEquipped ? AppColors.accentPink : nb.ink,
-                              fontSize: 11,
-                              fontWeight: isEquipped
-                                  ? FontWeight.w900
-                                  : FontWeight.w700,
-                            ),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   );
@@ -1155,40 +1210,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 runSpacing: 8,
                 children: phrases.map((p) {
                   final isEquipped = storeProvider.isItemEquipped(p.id);
-                  return GestureDetector(
-                    onTap: () async {
-                      if (isEquipped) {
-                        final confirmed = await _confirmUnequip(p.name);
-                        if (!confirmed || !context.mounted) return;
-                        await storeProvider.unequipSpecificItem(p);
-                        if (context.mounted) {
-                          AppSnackBar.showInfo(context, 'Frase desequipada!');
-                        }
-                      } else {
-                        if (equippedPhrases.length >= 5) {
-                          AppSnackBar.showWarning(
-                            context,
-                            'Limite de 5 frases equipadas atingido! Desequipa uma primeiro.',
-                          );
-                          return;
-                        }
-                        final confirmed =
-                            await _confirmEquip(p.name, p.type, p.value);
-                        if (!confirmed || !context.mounted) return;
-                        final ok = await storeProvider.equipItem(p);
-                        if (context.mounted) {
-                          if (ok) {
-                            AppSnackBar.showSuccess(context,
-                                'Frase equipada! (${equippedPhrases.length + 1}/5)');
-                          } else if (storeProvider.error != null) {
-                            AppSnackBar.showError(
-                                context, storeProvider.error!);
-                          }
+                  Future<void> handleTap() async {
+                    if (isEquipped) {
+                      final confirmed = await _confirmUnequip(p.name);
+                      if (!confirmed || !context.mounted) return;
+                      await storeProvider.unequipSpecificItem(p);
+                      if (context.mounted) {
+                        AppSnackBar.showInfo(context, 'Frase desequipada!');
+                      }
+                    } else {
+                      if (equippedPhrases.length >= 5) {
+                        AppSnackBar.showWarning(
+                          context,
+                          'Limite de 5 frases equipadas atingido! Desequipa uma primeiro.',
+                        );
+                        return;
+                      }
+                      final confirmed =
+                          await _confirmEquip(p.name, p.type, p.value);
+                      if (!confirmed || !context.mounted) return;
+                      final ok = await storeProvider.equipItem(p);
+                      if (context.mounted) {
+                        if (ok) {
+                          AppSnackBar.showSuccess(context,
+                              'Frase equipada! (${equippedPhrases.length + 1}/5)');
+                        } else if (storeProvider.error != null) {
+                          AppSnackBar.showError(
+                              context, storeProvider.error!);
                         }
                       }
-                    },
-                    child: _buildTextChip(context, '"${p.value}"',
-                        isEquipped: isEquipped),
+                    }
+                  }
+
+                  return Semantics(
+                    button: true,
+                    selected: isEquipped,
+                    label:
+                        'Frase ${p.value}${isEquipped ? ', equipada, tocar para desequipar' : ', tocar para equipar'}',
+                    onTap: handleTap,
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        onTap: handleTap,
+                        child: _buildTextChip(context, '"${p.value}"',
+                            isEquipped: isEquipped),
+                      ),
+                    ),
                   );
                 }).toList(),
               ),
@@ -1212,38 +1278,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 runSpacing: 10,
                 children: emotes.map((e) {
                   final isEquipped = storeProvider.isItemEquipped(e.id);
-                  return GestureDetector(
-                    onTap: () async {
-                      if (isEquipped) {
-                        final confirmed = await _confirmUnequip(e.name);
-                        if (!confirmed || !context.mounted) return;
-                        await storeProvider.unequipSpecificItem(e);
-                        if (context.mounted) {
-                          AppSnackBar.showInfo(context, 'Emoji desequipado!');
-                        }
-                      } else {
-                        if (equippedEmotes.length >= 10) {
-                          AppSnackBar.showWarning(
-                            context,
-                            'Limite de 10 emojis equipados atingido! Desequipa um primeiro.',
-                          );
-                          return;
-                        }
-                        final confirmed =
-                            await _confirmEquip(e.name, e.type, e.value);
-                        if (!confirmed || !context.mounted) return;
-                        final ok = await storeProvider.equipItem(e);
-                        if (context.mounted) {
-                          if (ok) {
-                            AppSnackBar.showSuccess(context,
-                                'Emoji equipado! (${equippedEmotes.length + 1}/10)');
-                          } else if (storeProvider.error != null) {
-                            AppSnackBar.showError(
-                                context, storeProvider.error!);
-                          }
+                  Future<void> handleTap() async {
+                    if (isEquipped) {
+                      final confirmed = await _confirmUnequip(e.name);
+                      if (!confirmed || !context.mounted) return;
+                      await storeProvider.unequipSpecificItem(e);
+                      if (context.mounted) {
+                        AppSnackBar.showInfo(context, 'Emoji desequipado!');
+                      }
+                    } else {
+                      if (equippedEmotes.length >= 10) {
+                        AppSnackBar.showWarning(
+                          context,
+                          'Limite de 10 emojis equipados atingido! Desequipa um primeiro.',
+                        );
+                        return;
+                      }
+                      final confirmed =
+                          await _confirmEquip(e.name, e.type, e.value);
+                      if (!confirmed || !context.mounted) return;
+                      final ok = await storeProvider.equipItem(e);
+                      if (context.mounted) {
+                        if (ok) {
+                          AppSnackBar.showSuccess(context,
+                              'Emoji equipado! (${equippedEmotes.length + 1}/10)');
+                        } else if (storeProvider.error != null) {
+                          AppSnackBar.showError(
+                              context, storeProvider.error!);
                         }
                       }
-                    },
+                    }
+                  }
+
+                  return Semantics(
+                    button: true,
+                    selected: isEquipped,
+                    label:
+                        'Emoji ${e.name}${isEquipped ? ', equipado, tocar para desequipar' : ', tocar para equipar'}',
+                    onTap: handleTap,
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        onTap: handleTap,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 10),
@@ -1283,7 +1358,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ),
                     ),
-                  );
+                  ),
+                ),
+              );
                 }).toList(),
               ),
             );
@@ -1669,6 +1746,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         NeoIconTile(
                           icon: Icons.close_rounded,
+                          semanticLabel: 'Fechar',
                           backgroundColor: nb.surfaceAlt,
                           iconColor: nb.ink,
                           size: 34,
@@ -1851,6 +1929,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           icon: hasPending
                                               ? Icons.hourglass_top_rounded
                                               : Icons.person_add_rounded,
+                                          semanticLabel: hasPending
+                                              ? 'Pedido pendente para $displayPlayer'
+                                              : 'Adicionar $displayPlayer aos amigos',
                                           backgroundColor: hasPending
                                               ? nb.surface
                                               : AppColors.accentSky,

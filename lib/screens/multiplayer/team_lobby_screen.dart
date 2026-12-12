@@ -1927,28 +1927,42 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 12),
-          child: InkWell(
-            onTap: () => Navigator.pushNamedAndRemoveUntil(
-              context,
-              '/menu',
-              (route) => false,
-            ),
-            borderRadius: BorderRadius.circular(11),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: nb.surface,
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: nb.border, width: 2),
-                boxShadow: nb.pillShadow(),
+          child: Builder(
+            builder: (context) {
+              void goToMenu() => Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    '/menu',
+                    (route) => false,
+                  );
+              return Semantics(
+                button: true,
+                label: 'Voltar ao menu',
+                onTap: goToMenu,
+                child: Tooltip(
+                  message: 'Voltar ao menu',
+                  child: ExcludeSemantics(
+                    child: InkWell(
+                      onTap: goToMenu,
+                  borderRadius: BorderRadius.circular(11),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: nb.surface,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: nb.border, width: 2),
+                      boxShadow: nb.pillShadow(),
+                    ),
+                    child: Icon(
+                      Icons.home_rounded,
+                      color: nb.ink,
+                      size: 20,
+                    ),
+                  ),
+                ),
               ),
-              child: Icon(
-                Icons.home_rounded,
-                color: nb.ink,
-                size: 20,
-              ),
-            ),
+              );
+            },
           ),
         ),
       ],
@@ -2125,21 +2139,31 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
                   ),
                 ),
                 const SizedBox(width: 12),
-                InkWell(
+                Semantics(
+                  button: true,
+                  label: 'Copiar código da sala',
                   onTap: _copyRoomCode,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentGold,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: nb.border, width: 2),
-                      boxShadow: nb.pillShadow(),
-                    ),
-                    child: Icon(
-                      Icons.copy_rounded,
-                      color: AppColors.onBrightInk,
-                      size: isSmallScreen ? 20 : 22,
+                  child: Tooltip(
+                    message: 'Copiar código',
+                    child: ExcludeSemantics(
+                      child: InkWell(
+                        onTap: _copyRoomCode,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.accentGold,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: nb.border, width: 2),
+                            boxShadow: nb.pillShadow(),
+                          ),
+                          child: Icon(
+                            Icons.copy_rounded,
+                            color: AppColors.onBrightInk,
+                            size: isSmallScreen ? 20 : 22,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -2233,40 +2257,52 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen> with TickerProviderSt
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
+          Semantics(
+            button: true,
+            toggled: _showGameSettings,
+            label: 'Configurações do Jogo',
             onTap: () {
               setState(() {
                 _showGameSettings = !_showGameSettings;
               });
             },
-            borderRadius: BorderRadius.circular(12),
-            child: Row(
-              children: [
-                const NeoIconTile(
-                  icon: Icons.settings_rounded,
-                  backgroundColor: AppColors.accentMint,
-                  size: 40,
-                  iconSize: 22,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Configurações do Jogo',
-                    style: TextStyle(
-                      fontSize: isSmallScreen ? 16 : 18,
-                      fontWeight: FontWeight.w800,
-                      color: nb.ink,
+            child: ExcludeSemantics(
+              child: InkWell(
+                onTap: () {
+                  setState(() {
+                    _showGameSettings = !_showGameSettings;
+                  });
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Row(
+                  children: [
+                    const NeoIconTile(
+                      icon: Icons.settings_rounded,
+                      backgroundColor: AppColors.accentMint,
+                      size: 40,
+                      iconSize: 22,
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Configurações do Jogo',
+                        style: TextStyle(
+                          fontSize: isSmallScreen ? 16 : 18,
+                          fontWeight: FontWeight.w800,
+                          color: nb.ink,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _showGameSettings
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: nb.ink,
+                      size: isSmallScreen ? 24 : 28,
+                    ),
+                  ],
                 ),
-                Icon(
-                  _showGameSettings
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  color: nb.ink,
-                  size: isSmallScreen ? 24 : 28,
-                ),
-              ],
+              ),
             ),
           ),
           if (_showGameSettings) ...[

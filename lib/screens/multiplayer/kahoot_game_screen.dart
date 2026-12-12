@@ -18,6 +18,7 @@ import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
 import '../../services/app_audio_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../utils/accessibility_utils.dart';
 import '../../utils/format_utils.dart';
 import '../../widgets/neo/neo_widgets.dart';
 
@@ -388,9 +389,17 @@ class _KahootGameScreenState extends State<KahootGameScreen>
         
         context.read<AppAudioService>().playSfxCorrect();
         context.read<AppAudioService>().triggerVibration();
+        AccessibilityUtils.announce(
+          context,
+          'Resposta correta! Mais $_pointsEarned pontos.',
+        );
       } else {
         context.read<AppAudioService>().playSfxWrong();
         context.read<AppAudioService>().triggerVibration(heavy: true);
+        AccessibilityUtils.announce(
+          context,
+          _hasAnswered ? 'Resposta incorreta.' : 'Tempo esgotado.',
+        );
       }
 
       if (_pendingLeaderboard != null) {
@@ -416,6 +425,7 @@ class _KahootGameScreenState extends State<KahootGameScreen>
       _hasAnswered = true;
       // NÃO mudamos _showCorrectAnswer para true aqui. Mantemos o suspense!
     });
+    AccessibilityUtils.announce(context, 'Resposta selecionada.');
 
     // Submeter ao backend em background
     await _submitAnswer(index);
@@ -751,6 +761,7 @@ class _KahootGameScreenState extends State<KahootGameScreen>
               const Spacer(),
               NeoPill(
                 label: '${_timeLeft}s',
+                semanticLabel: 'Tempo restante: $_timeLeft segundos',
                 icon: Icons.timer_rounded,
                 backgroundColor: timerColor,
                 textColor: AppColors.onBrightInk,
@@ -833,23 +844,31 @@ class _KahootGameScreenState extends State<KahootGameScreen>
 
   Widget _buildQuestionCard(String questionText, bool isSmallScreen) {
     final nb = context.nb;
-    return NeoCard(
-      backgroundColor: nb.heroBg,
-      padding: EdgeInsets.symmetric(
-        horizontal: isSmallScreen ? 18 : 26,
-        vertical: isSmallScreen ? 20 : 28,
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        child: Text(
-          questionText,
-          style: TextStyle(
-            fontSize: isSmallScreen ? 19 : 23,
-            fontWeight: FontWeight.w800,
-            color: nb.ink,
-            height: 1.32,
+    return Semantics(
+      liveRegion: true,
+      header: true,
+      label:
+          'Pergunta ${_questionIndex + 1} de $_totalQuestions: $questionText',
+      child: ExcludeSemantics(
+        child: NeoCard(
+          backgroundColor: nb.heroBg,
+          padding: EdgeInsets.symmetric(
+            horizontal: isSmallScreen ? 18 : 26,
+            vertical: isSmallScreen ? 20 : 28,
           ),
-          textAlign: TextAlign.center,
+          child: SizedBox(
+            width: double.infinity,
+            child: Text(
+              questionText,
+              style: TextStyle(
+                fontSize: isSmallScreen ? 19 : 23,
+                fontWeight: FontWeight.w800,
+                color: nb.ink,
+                height: 1.32,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
         ),
       ),
     );

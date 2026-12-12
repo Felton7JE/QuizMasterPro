@@ -287,24 +287,40 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  InkWell(
-                    onTap: () => Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      '/menu',
-                      (route) => false,
-                    ),
-                    borderRadius: BorderRadius.circular(11),
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: nb.background,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: nb.border, width: 2),
-                        boxShadow: nb.pillShadow(),
+                  Builder(
+                    builder: (context) {
+                      void goToMenu() => Navigator.pushNamedAndRemoveUntil(
+                            context,
+                            '/menu',
+                            (route) => false,
+                          );
+                      return Semantics(
+                        button: true,
+                        label: 'Voltar ao menu',
+                        onTap: goToMenu,
+                        child: Tooltip(
+                          message: 'Voltar ao menu',
+                          child: ExcludeSemantics(
+                            child: InkWell(
+                              onTap: goToMenu,
+                          borderRadius: BorderRadius.circular(11),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: nb.background,
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(color: nb.border, width: 2),
+                              boxShadow: nb.pillShadow(),
+                            ),
+                            child: Icon(Icons.arrow_back_rounded,
+                                color: nb.ink, size: 20),
+                          ),
+                        ),
                       ),
-                      child: Icon(Icons.arrow_back_rounded, color: nb.ink, size: 20),
                     ),
+                      );
+                    },
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -545,26 +561,41 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                 ? AppColors.accentSky
                 : nb.surfaceAlt;
 
-    return GestureDetector(
+    final phaseTitle =
+        isBoss && bossName != null ? bossName : 'Fase $levelNumber';
+    final phaseStatus = isLocked
+        ? 'bloqueada'
+        : isCurrent
+            ? (isBoss ? 'batalha atual' : 'fase atual')
+            : 'concluída';
+
+    void handleNodeTap() {
+      if (isLocked) {
+        AppSnackBar.showError(
+          context,
+          'Fase bloqueada! Passe de nível na temporada para abrir.',
+        );
+      } else {
+        _showSeasonLevelDetailsModal(
+          levelNumber: levelNumber,
+          data: data,
+          isBoss: isBoss,
+          bossName: bossName,
+          bossImageUrl: bossImageUrl,
+          reward: reward,
+          isCompleted: isCompleted,
+        );
+      }
+    }
+
+    return Semantics(
+      button: true,
+      label: '${isBoss ? 'Chefe, ' : ''}$phaseTitle, $phaseStatus',
+      onTap: handleNodeTap,
+      child: ExcludeSemantics(
+        child: GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () {
-        if (isLocked) {
-          AppSnackBar.showError(
-            context,
-            'Fase bloqueada! Passe de nível na temporada para abrir.',
-          );
-        } else {
-          _showSeasonLevelDetailsModal(
-            levelNumber: levelNumber,
-            data: data,
-            isBoss: isBoss,
-            bossName: bossName,
-            bossImageUrl: bossImageUrl,
-            reward: reward,
-            isCompleted: isCompleted,
-          );
-        }
-      },
+      onTap: handleNodeTap,
       child: AnimatedBuilder(
         animation: _animController,
         builder: (context, child) {
@@ -695,6 +726,8 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
             ),
           );
         },
+      ),
+        ),
       ),
     );
   }

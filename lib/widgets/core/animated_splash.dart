@@ -29,40 +29,45 @@ class _AnimatedSplashState extends State<AnimatedSplash> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: FittedBox(
-        fit: BoxFit.contain,
+    return Semantics(
+      label: 'Meu Quiz Mais',
+      child: ExcludeSemantics(
         child: SizedBox(
-          width: 1080,
-          height: 1080,
-          child: Stack(
-            children: [
-              // Heart group (Base + Question)
-              Positioned(
-                left: 46,
-                top: 125,
-                width: 988,
-                height: 749,
-                child: AnimatedHeart(
-                  controller: _controller,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.asset('assets/images/splash_image_1.png'),
-                      AnimatedQuestionMark(
-                        controller: _controller,
-                        child: Image.asset('assets/images/splash_image_2.png'),
+          width: widget.size,
+          height: widget.size,
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: 1080,
+              height: 1080,
+              child: Stack(
+                children: [
+                  // Heart group (Base + Question)
+                  Positioned(
+                    left: 46,
+                    top: 125,
+                    width: 988,
+                    height: 749,
+                    child: AnimatedHeart(
+                      controller: _controller,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset('assets/images/splash_image_1.png'),
+                          AnimatedQuestionMark(
+                            controller: _controller,
+                            child: Image.asset('assets/images/splash_image_2.png'),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
 
-              // Letters
-              AnimatedLetters(controller: _controller),
-            ],
+                  // Letters
+                  AnimatedLetters(controller: _controller),
+                ],
+              ),
+            ),
           ),
         ),
       ),

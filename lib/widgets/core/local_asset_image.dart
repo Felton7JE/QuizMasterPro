@@ -11,6 +11,7 @@ class LocalAssetImage extends StatefulWidget {
   final double? width;
   final double? height;
   final BoxFit fit;
+  final String? semanticLabel;
 
   const LocalAssetImage({
     super.key,
@@ -18,6 +19,7 @@ class LocalAssetImage extends StatefulWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
+    this.semanticLabel,
   });
 
   @override
@@ -85,17 +87,25 @@ class _LocalAssetImageState extends State<LocalAssetImage> {
       );
     }
 
-    if (_localPath != null) {
-      return Image.file(
-        File(_localPath!),
-        width: widget.width,
-        height: widget.height,
-        fit: widget.fit,
-        errorBuilder: (context, error, stackTrace) => _fallbackImage(),
+    final Widget imageWidget = _localPath != null
+        ? Image.file(
+            File(_localPath!),
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
+            errorBuilder: (context, error, stackTrace) => _fallbackImage(),
+          )
+        : _fallbackImage();
+
+    if (widget.semanticLabel != null) {
+      return Semantics(
+        image: true,
+        label: widget.semanticLabel,
+        child: ExcludeSemantics(child: imageWidget),
       );
     }
 
-    return _fallbackImage();
+    return ExcludeSemantics(child: imageWidget);
   }
 
   Widget _fallbackImage() {

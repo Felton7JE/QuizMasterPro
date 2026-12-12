@@ -25,6 +25,7 @@ class NeoButton extends StatefulWidget {
   final double borderRadius;
   final double fontSize;
   final EdgeInsetsGeometry? padding;
+  final String? semanticLabel;
 
   const NeoButton({
     super.key,
@@ -38,6 +39,7 @@ class NeoButton extends StatefulWidget {
     this.borderRadius = 14,
     this.fontSize = 14,
     this.padding,
+    this.semanticLabel,
   });
 
   @override
@@ -126,18 +128,28 @@ class _NeoButtonState extends State<NeoButton> {
       ),
     );
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: _enabled ? (_) => setState(() => _pressed = true) : null,
-      onTapUp: _enabled
-          ? (_) {
-              setState(() => _pressed = false);
-              HapticFeedback.lightImpact();
-              widget.onPressed?.call();
-            }
-          : null,
-      onTapCancel: _enabled ? () => setState(() => _pressed = false) : null,
-      child: button,
+    return Semantics(
+      button: true,
+      enabled: _enabled,
+      label: widget.semanticLabel ??
+          (widget.isLoading ? '${widget.label}, a carregar' : widget.label),
+      onTap: _enabled ? widget.onPressed : null,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: _enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapUp: _enabled
+              ? (_) {
+                  setState(() => _pressed = false);
+                  HapticFeedback.lightImpact();
+                  widget.onPressed?.call();
+                }
+              : null,
+          onTapCancel:
+              _enabled ? () => setState(() => _pressed = false) : null,
+          child: button,
+        ),
+      ),
     );
   }
 }

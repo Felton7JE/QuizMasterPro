@@ -101,22 +101,24 @@ class VipUsernameText extends StatelessWidget {
       );
     }
 
-    return Row(
-      mainAxisSize: mainAxisSize,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Flexible(
-          child: Text(
-            username,
-            style: baseStyle.copyWith(fontWeight: FontWeight.w900),
-            overflow: TextOverflow.ellipsis,
+    return MergeSemantics(
+      child: Row(
+        mainAxisSize: mainAxisSize,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              username,
+              style: baseStyle.copyWith(fontWeight: FontWeight.w900),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        if (showBadge) ...[
-          const SizedBox(width: 6),
-          const VipBadge(scale: 0.85),
+          if (showBadge) ...[
+            const SizedBox(width: 6),
+            const VipBadge(scale: 0.85),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

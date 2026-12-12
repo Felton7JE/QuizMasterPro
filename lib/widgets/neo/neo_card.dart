@@ -15,6 +15,7 @@ class NeoCard extends StatefulWidget {
   final double borderWidth;
   final VoidCallback? onTap;
   final bool enableHaptic;
+  final String? semanticLabel;
 
   const NeoCard({
     super.key,
@@ -27,6 +28,7 @@ class NeoCard extends StatefulWidget {
     this.borderWidth = 2,
     this.onTap,
     this.enableHaptic = true,
+    this.semanticLabel,
   });
 
   @override
@@ -66,9 +68,17 @@ class _NeoCardState extends State<NeoCard> {
       child: widget.child,
     );
 
-    if (widget.onTap == null) return card;
+    if (widget.onTap == null) {
+      if (widget.semanticLabel != null) {
+        return Semantics(
+          label: widget.semanticLabel,
+          child: ExcludeSemantics(child: card),
+        );
+      }
+      return card;
+    }
 
-    return GestureDetector(
+    final gesture = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _setPressed(true),
       onTapUp: (_) {
@@ -78,6 +88,21 @@ class _NeoCardState extends State<NeoCard> {
       },
       onTapCancel: () => _setPressed(false),
       child: card,
+    );
+
+    if (widget.semanticLabel != null) {
+      return Semantics(
+        button: true,
+        label: widget.semanticLabel,
+        onTap: widget.onTap,
+        child: ExcludeSemantics(child: gesture),
+      );
+    }
+
+    return Semantics(
+      container: true,
+      onTap: widget.onTap,
+      child: gesture,
     );
   }
 }

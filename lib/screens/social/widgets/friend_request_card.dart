@@ -68,6 +68,7 @@ class FriendRequestCard extends StatelessWidget {
               children: [
                 NeoIconTile(
                   icon: Icons.check_rounded,
+                  semanticLabel: 'Aceitar pedido de $displayName',
                   backgroundColor: AppColors.accentMint,
                   iconColor: AppColors.onBrightInk,
                   size: 38,
@@ -77,6 +78,7 @@ class FriendRequestCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 NeoIconTile(
                   icon: Icons.close_rounded,
+                  semanticLabel: 'Recusar pedido de $displayName',
                   backgroundColor: AppColors.error,
                   iconColor: Colors.white,
                   size: 38,

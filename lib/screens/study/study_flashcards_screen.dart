@@ -232,6 +232,7 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
         actions: [
           NeoIconTile(
             icon: Icons.menu_book_rounded,
+            semanticLabel: 'Ver resumo',
             backgroundColor: AppColors.accentGold,
             iconColor: AppColors.onBrightInk,
             size: 38,
@@ -373,9 +374,12 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
                     return Padding(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 22, vertical: 8),
-                      child: GestureDetector(
+                      child: Semantics(
+                        container: true,
                         onTap: _flipCard,
-                        child: AnimatedBuilder(
+                        child: GestureDetector(
+                          onTap: _flipCard,
+                          child: AnimatedBuilder(
                           animation: _flipAnimation,
                           builder: (context, child) {
                             final angle = _flipAnimation.value * math.pi;
@@ -398,14 +402,15 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
                                         currentQuiz,
                                       ),
                                     )
-                                  : _buildFrontCard(
-                                      context,
-                                      card,
-                                      studyProvider,
-                                      currentQuiz,
-                                    ),
-                            );
-                          },
+                                    : _buildFrontCard(
+                                        context,
+                                        card,
+                                        studyProvider,
+                                        currentQuiz,
+                                      ),
+                              );
+                            },
+                          ),
                         ),
                       ),
                     );
@@ -480,6 +485,9 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
                     children: [
                       NeoIconTile(
                         icon: Icons.arrow_back_ios_new_rounded,
+                        semanticLabel: safeIndex > 0
+                            ? 'Cartão anterior'
+                            : 'Cartão anterior indisponível',
                         backgroundColor:
                             safeIndex > 0 ? nb.surface : nb.surfaceAlt,
                         iconColor: safeIndex > 0 ? nb.ink : nb.mutedInk,
@@ -495,6 +503,9 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
                       ),
                       NeoIconTile(
                         icon: Icons.arrow_forward_ios_rounded,
+                        semanticLabel: safeIndex < visibleCards.length - 1
+                            ? 'Próximo cartão'
+                            : 'Próximo cartão indisponível',
                         backgroundColor: safeIndex < visibleCards.length - 1
                             ? nb.surface
                             : nb.surfaceAlt,
@@ -753,6 +764,9 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
                 icon: card.isMastered
                     ? Icons.star_rounded
                     : Icons.star_border_rounded,
+                semanticLabel: card.isMastered
+                    ? 'Desmarcar como dominado'
+                    : 'Marcar como dominado',
                 backgroundColor:
                     card.isMastered ? AppColors.accentGold : nb.surface,
                 iconColor:

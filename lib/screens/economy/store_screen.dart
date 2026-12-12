@@ -8,7 +8,6 @@ import '../../providers/economy/store_provider.dart';
 import '../../providers/core/auth_provider.dart';
 import '../../services/billing_service.dart';
 import '../../models/store_item.dart';
-import '../../models/title_model.dart';
 import '../../models/user_model.dart';
 import '../../config/cosmetics_config.dart';
 import '../../config/api_config.dart';
@@ -40,7 +39,7 @@ class _StoreScreenState extends State<StoreScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -122,7 +121,6 @@ class _StoreScreenState extends State<StoreScreen>
               unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               tabs: const [
                 Tab(text: 'Cosméticos'),
-                Tab(text: 'Títulos'),
                 Tab(text: 'Cristais & VIP'),
               ],
             ),
@@ -137,7 +135,6 @@ class _StoreScreenState extends State<StoreScreen>
             controller: _tabController,
             children: [
               _buildCosmeticsTab(store),
-              _buildTitlesTab(store),
               _buildCrystalsAndVipTab(context, store),
             ],
           );
@@ -553,52 +550,6 @@ class _StoreScreenState extends State<StoreScreen>
     );
   }
 
-  Widget _buildTitlesTab(StoreProvider store) {
-    final nb = context.nb;
-    return CustomScrollView(
-      slivers: [
-        if (store.earnedTitles.isNotEmpty) ...[
-          _buildSectionHeader('Meus Títulos', Icons.workspace_premium_rounded, AppColors.accentGold),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (ctx, i) => _TitleCard(
-                  title: store.earnedTitles[i],
-                  isEarned: true,
-                  store: store,
-                  onEquip: () => _handleEquipTitle(store.earnedTitles[i], store),
-                ),
-                childCount: store.earnedTitles.length,
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 12)),
-        ],
-        _buildSectionHeader('Títulos a Conquistar', Icons.lock_outline_rounded, nb.surfaceAlt),
-        if (store.availableTitles.isEmpty)
-          const SliverToBoxAdapter(
-            child: _EmptyState(message: 'Todos os títulos foram conquistados!'),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (ctx, i) => _TitleCard(
-                  title: store.availableTitles[i],
-                  isEarned: false,
-                  store: store,
-                ),
-                childCount: store.availableTitles.length,
-              ),
-            ),
-          ),
-        const SliverToBoxAdapter(child: SizedBox(height: 32)),
-      ],
-    );
-  }
-
   Widget _buildSectionHeader(
     String title,
     IconData icon,
@@ -954,14 +905,6 @@ class _StoreScreenState extends State<StoreScreen>
       AppSnackBar.showSuccess(context, '${item.name} usado com sucesso!');
     } else {
       AppSnackBar.showError(context, store.error ?? 'Erro ao usar item.');
-    }
-  }
-
-  Future<void> _handleEquipTitle(TitleModel title, StoreProvider store) async {
-    final success = await store.equipTitle(title);
-    if (!mounted) return;
-    if (success) {
-      AppSnackBar.showReward(context, 'Título "${title.name}" equipado!');
     }
   }
 
@@ -1897,37 +1840,48 @@ class _CategoryChip extends StatelessWidget {
     final nb = context.nb;
     final fg = isSelected ? _contrastInkOn(activeColor) : nb.ink;
 
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
       onTap: () {
         HapticFeedback.selectionClick();
         onTap();
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: isSelected ? activeColor : nb.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: nb.border,
-            width: isSelected ? 2 : 1.5,
-          ),
-          boxShadow: isSelected ? nb.pillShadow() : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: fg, size: 16),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: fg,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: isSelected ? activeColor : nb.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: nb.border,
+                width: isSelected ? 2 : 1.5,
               ),
+              boxShadow: isSelected ? nb.pillShadow() : null,
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: fg, size: 16),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -2114,28 +2068,51 @@ class _StoreActionButton extends StatelessWidget {
     }
 
     final isDisabled = tapHandler == null;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: tapHandler == null
-            ? null
-            : () {
-                HapticFeedback.lightImpact();
-                tapHandler!();
-              },
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
-          decoration: BoxDecoration(
-            color: bgColor,
+    final String actionSemanticLabel;
+    if (onConsume != null && isPurchased) {
+      actionSemanticLabel = '${consumeLabel ?? 'Usar'} ${item.name}';
+    } else if (isPurchased) {
+      actionSemanticLabel = isActive
+          ? '${item.name}, $equippedLabel'
+          : 'Equipar ${item.name}';
+    } else if (isBuying) {
+      actionSemanticLabel = 'A comprar ${item.name}';
+    } else {
+      final isCrystals = item.currencyType == 'CRYSTALS';
+      actionSemanticLabel =
+          'Comprar ${item.name} por ${item.price} ${isCrystals ? 'cristais' : 'moedas'}';
+    }
+
+    return Semantics(
+      button: true,
+      enabled: !isDisabled,
+      label: actionSemanticLabel,
+      onTap: tapHandler,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: tapHandler == null
+                ? null
+                : () {
+                    HapticFeedback.lightImpact();
+                    tapHandler!();
+                  },
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isDisabled ? nb.divider : nb.border,
-              width: 1.8,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isDisabled ? nb.divider : nb.border,
+                  width: 1.8,
+                ),
+                boxShadow: isDisabled ? null : nb.buttonShadow(),
+              ),
+              child: content,
             ),
-            boxShadow: isDisabled ? null : nb.buttonShadow(),
           ),
-          child: content,
         ),
       ),
     );
@@ -2529,151 +2506,6 @@ class _EmoteCardState extends State<_EmoteCard> {
               onBuy: _buy,
               equipColor: AppColors.accentGold,
               compact: true,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================
-//  Card de Título
-// ============================================================
-class _TitleCard extends StatelessWidget {
-  final TitleModel title;
-  final bool isEarned;
-  final StoreProvider store;
-  final VoidCallback? onEquip;
-
-  const _TitleCard({
-    required this.title,
-    required this.isEarned,
-    required this.store,
-    this.onEquip,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final nb = context.nb;
-    final authProvider = context.watch<AuthProvider>();
-    final isActive = authProvider.currentUser?.activeTitleId == title.id;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: NeoCard(
-        padding: const EdgeInsets.all(14),
-        backgroundColor: nb.surface,
-        borderColor: isActive ? AppColors.accentGold : nb.border,
-        borderWidth: isActive ? 2.5 : 2,
-        shadowColor: isActive ? AppColors.accentGold : null,
-        child: Row(
-          children: [
-            NeoIconTile(
-              icon: isEarned
-                  ? Icons.workspace_premium_rounded
-                  : Icons.lock_rounded,
-              backgroundColor: isEarned ? AppColors.accentGold : nb.surfaceAlt,
-              iconColor: isEarned ? AppColors.onBrightInk : nb.mutedInk,
-              size: 48,
-              iconSize: 22,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title.name,
-                          style: TextStyle(
-                            color: nb.ink,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      if (isActive) ...[
-                        const SizedBox(width: 6),
-                        const NeoPill(
-                          label: 'ATIVO',
-                          backgroundColor: AppColors.accentGold,
-                          textColor: AppColors.onBrightInk,
-                          padding:
-                              EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          fontSize: 9.5,
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    title.description,
-                    style: TextStyle(color: nb.mutedInk, fontSize: 12),
-                  ),
-                  const SizedBox(height: 6),
-                  _buildConditionChip(context, title),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            if (isEarned && onEquip != null)
-              NeoButton(
-                label: isActive ? 'Equipado' : 'Equipar',
-                onPressed: isActive ? null : onEquip,
-                variant:
-                    isActive ? NeoButtonVariant.surface : NeoButtonVariant.gold,
-                height: 38,
-                fontSize: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              )
-            else if (!isEarned)
-              NeoIconTile(
-                icon: Icons.lock_rounded,
-                backgroundColor: nb.surfaceAlt,
-                iconColor: nb.mutedInk,
-                size: 38,
-                iconSize: 18,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildConditionChip(BuildContext context, TitleModel title) {
-    final nb = context.nb;
-    final condMap = {
-      'GAMES_PLAYED': (
-        'Jogar ${title.conditionValue}x',
-        Icons.sports_esports_rounded
-      ),
-      'WINS': ('Vencer ${title.conditionValue}x', Icons.emoji_events_rounded),
-      'LEVEL': ('Nível ${title.conditionValue}', Icons.trending_up_rounded),
-    };
-    final cond = condMap[title.conditionType];
-    if (cond == null) return const SizedBox.shrink();
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: nb.surfaceAlt,
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: nb.divider, width: 1.2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(cond.$2, size: 11, color: nb.mutedInk),
-          const SizedBox(width: 4),
-          Text(
-            cond.$1,
-            style: TextStyle(
-              color: nb.mutedInk,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
             ),
           ),
         ],

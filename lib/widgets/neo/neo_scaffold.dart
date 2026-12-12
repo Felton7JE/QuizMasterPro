@@ -122,20 +122,30 @@ class NeoAppBar extends StatelessWidget implements PreferredSizeWidget {
       leading: (showBack && canPop)
           ? Padding(
               padding: const EdgeInsets.only(left: 12, top: 8, bottom: 8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(999),
+              child: Semantics(
+                button: true,
+                label: 'Voltar',
                 onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: nb.surface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: nb.border, width: 1.8),
-                    boxShadow: nb.pillShadow(),
-                  ),
-                  child: Icon(
-                    Icons.arrow_back_rounded,
-                    color: nb.ink,
-                    size: 20,
+                child: Tooltip(
+                  message: 'Voltar',
+                  child: ExcludeSemantics(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: nb.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: nb.border, width: 1.8),
+                          boxShadow: nb.pillShadow(),
+                        ),
+                        child: Icon(
+                          Icons.arrow_back_rounded,
+                          color: nb.ink,
+                          size: 20,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -143,15 +153,18 @@ class NeoAppBar extends StatelessWidget implements PreferredSizeWidget {
           : null,
       title: titleWidget ??
           (title != null
-              ? Text(
-                  title!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: nb.ink,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.3,
+              ? Semantics(
+                  header: true,
+                  child: Text(
+                    title!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.3,
+                    ),
                   ),
                 )
               : null),

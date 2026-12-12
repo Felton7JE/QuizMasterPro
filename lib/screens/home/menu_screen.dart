@@ -119,16 +119,23 @@ class _MenuScreenState extends State<MenuScreen> {
                   onTap: () => Navigator.pushNamed(context, '/login'),
                 );
               }
-              return InkWell(
-                borderRadius: BorderRadius.circular(14),
+              return Semantics(
+                button: true,
+                label: 'Abrir perfil de ${user.username}',
                 onTap: () => Navigator.pushNamed(context, '/profile'),
-                child: CosmeticAvatar(
-                  radius: 19,
-                  avatarUrl: user.avatar,
-                  username: user.username,
-                  activeAvatarId: user.activeAvatarId,
-                  activeFrameId: user.activeFrameId,
-                  isVip: user.isVip,
+                child: ExcludeSemantics(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.pushNamed(context, '/profile'),
+                    child: CosmeticAvatar(
+                      radius: 19,
+                      avatarUrl: user.avatar,
+                      username: user.username,
+                      activeAvatarId: user.activeAvatarId,
+                      activeFrameId: user.activeFrameId,
+                      isVip: user.isVip,
+                    ),
+                  ),
                 ),
               );
             },
@@ -215,6 +222,7 @@ class _MenuScreenState extends State<MenuScreen> {
             final (title, subtitle, icon, color, route) = modes[index];
             return NeoCard(
               onTap: () => Navigator.pushNamed(context, route),
+              semanticLabel: '$title. $subtitle',
               padding: const EdgeInsets.all(13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

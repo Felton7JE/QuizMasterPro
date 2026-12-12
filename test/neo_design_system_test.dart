@@ -185,6 +185,44 @@ void main() {
       await tester.pump();
       expect(selected, 'weekly');
     });
+
+    testWidgets('core Neo widgets expose Semantics for Android TalkBack',
+        (WidgetTester tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: NeoScaffold(
+              appBar: const NeoAppBar(title: 'Quiz Acessível'),
+              body: Column(
+                children: [
+                  NeoButton(
+                    label: 'Responder',
+                    onPressed: () {},
+                  ),
+                  const NeoAnswerOption(
+                    letter: 'A',
+                    text: 'Lisboa',
+                    state: NeoAnswerState.correct,
+                  ),
+                  const NeoPill(
+                    label: '5d',
+                    semanticLabel: 'Ofensiva: 5 dias',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(find.bySemanticsLabel('Responder'), findsOneWidget);
+        expect(find.bySemanticsLabel('Opção A: Lisboa, correta'), findsOneWidget);
+        expect(find.bySemanticsLabel('Ofensiva: 5 dias'), findsOneWidget);
+      } finally {
+        handle.dispose();
+      }
+    });
   });
 
   group('AppSnackBar tactical notifications', () {

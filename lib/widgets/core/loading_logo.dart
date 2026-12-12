@@ -55,30 +55,35 @@ class _LoadingLogoState extends State<LoadingLogo> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      // Maintain the aspect ratio of the original logo (988x749)
-      child: FittedBox(
-        fit: BoxFit.contain,
+    return Semantics(
+      label: 'A carregar',
+      child: ExcludeSemantics(
         child: SizedBox(
-          width: 988,
-          height: 749,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset('assets/images/splash_image_1.png'),
-              AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  return ClipRect(
-                    clipper: _BottomUpClipper(_clipAnimation.value),
-                    child: child,
-                  );
-                },
-                child: Image.asset('assets/images/splash_image_2.png'),
+          width: widget.size,
+          height: widget.size,
+          // Maintain the aspect ratio of the original logo (988x749)
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: 988,
+              height: 749,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset('assets/images/splash_image_1.png'),
+                  AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, child) {
+                      return ClipRect(
+                        clipper: _BottomUpClipper(_clipAnimation.value),
+                        child: child,
+                      );
+                    },
+                    child: Image.asset('assets/images/splash_image_2.png'),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

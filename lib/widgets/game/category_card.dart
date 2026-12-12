@@ -28,6 +28,7 @@ class CategoryCard extends StatelessWidget {
 
     return NeoCard(
       onTap: onTap,
+      semanticLabel: '$title. $subtitle',
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [

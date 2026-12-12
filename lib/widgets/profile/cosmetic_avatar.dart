@@ -18,6 +18,7 @@ class CosmeticAvatar extends StatelessWidget {
   final int? activeFrameId;
   final int? activeAvatarId;
   final bool isVip;
+  final String? semanticLabel;
 
   const CosmeticAvatar({
     super.key,
@@ -27,6 +28,7 @@ class CosmeticAvatar extends StatelessWidget {
     this.activeFrameId,
     this.activeAvatarId,
     this.isVip = false,
+    this.semanticLabel,
   });
 
   @override
@@ -94,18 +96,28 @@ class CosmeticAvatar extends StatelessWidget {
           : null,
     );
 
-    if (!isVip) return innerAvatar;
+    final defaultLabel = username.isNotEmpty
+        ? 'Avatar de $username${isVip ? ', VIP' : ''}'
+        : 'Avatar de jogador${isVip ? ', VIP' : ''}';
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        innerAvatar,
-        Positioned(
-          bottom: -3,
-          right: -4,
-          child: VipInlineBadge(scale: (radius / 22).clamp(0.75, 1.25)),
-        ),
-      ],
+    final avatarWidget = !isVip
+        ? innerAvatar
+        : Stack(
+            clipBehavior: Clip.none,
+            children: [
+              innerAvatar,
+              Positioned(
+                bottom: -3,
+                right: -4,
+                child: VipInlineBadge(scale: (radius / 22).clamp(0.75, 1.25)),
+              ),
+            ],
+          );
+
+    return Semantics(
+      image: true,
+      label: semanticLabel ?? defaultLabel,
+      child: ExcludeSemantics(child: avatarWidget),
     );
   }
 }

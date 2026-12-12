@@ -8,6 +8,7 @@ import '../../services/ad_service.dart';
 import '../../services/study_quiz_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../utils/accessibility_utils.dart';
 import '../../utils/snackbar_utils.dart';
 import '../../widgets/core/exit_confirm_scope.dart';
 import '../../widgets/neo/neo_widgets.dart';
@@ -93,6 +94,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
       _isAnswered = true;
       _selectedOption = -1;
     });
+    AccessibilityUtils.announce(context, 'Tempo esgotado.');
 
     _userReviewList.add({
       'question': currentQ.questionText,
@@ -119,6 +121,10 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
         _score += 100 + (_isUntimedMode ? 0 : _timeLeft * 5);
       }
     });
+    AccessibilityUtils.announce(
+      context,
+      isCorrect ? 'Resposta correta!' : 'Resposta incorreta.',
+    );
 
     _userReviewList.add({
       'question': currentQ.questionText,
@@ -184,6 +190,9 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
             icon: _isUntimedMode
                 ? Icons.hourglass_disabled_rounded
                 : Icons.timer_rounded,
+            semanticLabel: _isUntimedMode
+                ? 'Ativar cronômetro'
+                : 'Ativar modo sem tempo',
             backgroundColor:
                 _isUntimedMode ? AppColors.accentMint : nb.surface,
             iconColor: _isUntimedMode ? AppColors.onBrightInk : nb.ink,
@@ -233,6 +242,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
                       if (!_isUntimedMode)
                         NeoPill(
                           label: '${_timeLeft}s',
+                          semanticLabel: 'Tempo restante: $_timeLeft segundos',
                           icon: Icons.timer_outlined,
                           backgroundColor: _timeLeft <= 5
                               ? AppColors.error
@@ -333,16 +343,24 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
                       ),
                     ],
                     const SizedBox(height: 14),
-                    NeoCard(
-                      padding: const EdgeInsets.all(20),
-                      backgroundColor: nb.surface,
-                      child: Text(
-                        currentQ.questionText,
-                        style: TextStyle(
-                          color: nb.ink,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          height: 1.45,
+                    Semantics(
+                      liveRegion: true,
+                      header: true,
+                      label:
+                          'Pergunta ${_currentIndex + 1} de $totalQ: ${currentQ.questionText}',
+                      child: ExcludeSemantics(
+                        child: NeoCard(
+                          padding: const EdgeInsets.all(20),
+                          backgroundColor: nb.surface,
+                          child: Text(
+                            currentQ.questionText,
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              height: 1.45,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -420,95 +438,101 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
     final isCorrect = _selectedOption == question.correctAnswer;
     final isSaved = _savedDoubts.contains(_currentIndex);
 
-    return NeoCard(
-      padding: const EdgeInsets.all(16),
-      backgroundColor: isCorrect ? nb.pillGreen : nb.pillBlue,
-      borderColor: isCorrect ? AppColors.accentMint : AppColors.accentSky,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              NeoIconTile(
-                icon: Icons.psychology_rounded,
-                backgroundColor:
-                    isCorrect ? AppColors.accentMint : AppColors.accentSky,
-                iconColor: AppColors.onBrightInk,
-                size: 36,
-                iconSize: 20,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Explicação do Tutor IA',
-                  style: TextStyle(
-                    color: nb.ink,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 15,
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: NeoCard(
+        padding: const EdgeInsets.all(16),
+        backgroundColor: isCorrect ? nb.pillGreen : nb.pillBlue,
+        borderColor: isCorrect ? AppColors.accentMint : AppColors.accentSky,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                NeoIconTile(
+                  icon: Icons.psychology_rounded,
+                  backgroundColor:
+                      isCorrect ? AppColors.accentMint : AppColors.accentSky,
+                  iconColor: AppColors.onBrightInk,
+                  size: 36,
+                  iconSize: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Explicação do Tutor IA',
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
-              ),
-              NeoIconTile(
-                icon: isSaved
-                    ? Icons.bookmark_added_rounded
-                    : Icons.bookmark_add_outlined,
-                backgroundColor:
-                    isSaved ? AppColors.accentGold : nb.surface,
-                iconColor:
-                    isSaved ? AppColors.onBrightInk : AppColors.accentCoral,
-                size: 36,
-                iconSize: 18,
-                onTap: isSaved
-                    ? null
-                    : () => _saveToDoubts(question, _currentIndex),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            question.explanation,
-            style: TextStyle(
-              color: nb.ink,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              height: 1.45,
+                NeoIconTile(
+                  icon: isSaved
+                      ? Icons.bookmark_added_rounded
+                      : Icons.bookmark_add_outlined,
+                  semanticLabel:
+                      isSaved ? 'Dúvida guardada' : 'Guardar dúvida',
+                  backgroundColor:
+                      isSaved ? AppColors.accentGold : nb.surface,
+                  iconColor:
+                      isSaved ? AppColors.onBrightInk : AppColors.accentCoral,
+                  size: 36,
+                  iconSize: 18,
+                  onTap: isSaved
+                      ? null
+                      : () => _saveToDoubts(question, _currentIndex),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: NeoPill(
-              label: 'Explicar melhor com Tutor IA',
-              icon: Icons.chat_bubble_outline_rounded,
-              backgroundColor: nb.surface,
-              textColor: nb.ink,
-              iconColor: AppColors.accentPink,
-              onTap: () {
-                final selectedText = (_selectedOption != null &&
-                        _selectedOption! >= 0 &&
-                        _selectedOption! < question.options.length)
-                    ? question.options[_selectedOption!]
-                    : 'Sem resposta';
-                final correctText = (question.correctAnswer >= 0 &&
-                        question.correctAnswer < question.options.length)
-                    ? question.options[question.correctAnswer]
-                    : '';
-                final ctx = 'Questão: ${question.questionText}\n'
-                    'Resposta do aluno: $selectedText\n'
-                    'Resposta correta: $correctText\n'
-                    'Explicação base: ${question.explanation}';
-                StudyTutorSheet.show(
-                  context,
-                  topic: question.topic,
-                  contextText: ctx,
-                  initialPrompt: isCorrect
-                      ? 'Ajuda-me a aprofundar este conceito e testa o meu raciocínio.'
-                      : 'Errei esta questão. Explica-me de forma simples por que "$correctText" é a correta.',
-                );
-              },
+            const SizedBox(height: 10),
+            Text(
+              question.explanation,
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: NeoPill(
+                label: 'Explicar melhor com Tutor IA',
+                icon: Icons.chat_bubble_outline_rounded,
+                backgroundColor: nb.surface,
+                textColor: nb.ink,
+                iconColor: AppColors.accentPink,
+                onTap: () {
+                  final selectedText = (_selectedOption != null &&
+                          _selectedOption! >= 0 &&
+                          _selectedOption! < question.options.length)
+                      ? question.options[_selectedOption!]
+                      : 'Sem resposta';
+                  final correctText = (question.correctAnswer >= 0 &&
+                          question.correctAnswer < question.options.length)
+                      ? question.options[question.correctAnswer]
+                      : '';
+                  final ctx = 'Questão: ${question.questionText}\n'
+                      'Resposta do aluno: $selectedText\n'
+                      'Resposta correta: $correctText\n'
+                      'Explicação base: ${question.explanation}';
+                  StudyTutorSheet.show(
+                    context,
+                    topic: question.topic,
+                    contextText: ctx,
+                    initialPrompt: isCorrect
+                        ? 'Ajuda-me a aprofundar este conceito e testa o meu raciocínio.'
+                        : 'Errei esta questão. Explica-me de forma simples por que "$correctText" é a correta.',
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

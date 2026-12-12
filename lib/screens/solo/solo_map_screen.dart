@@ -129,24 +129,40 @@ class _SoloMapScreenState extends State<SoloMapScreen> with SingleTickerProvider
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  InkWell(
-                    onTap: () => Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      '/menu',
-                      (route) => false,
-                    ),
-                    borderRadius: BorderRadius.circular(11),
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: nb.background,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: nb.border, width: 2),
-                        boxShadow: nb.pillShadow(),
-                      ),
-                      child: Icon(Icons.arrow_back_rounded, color: nb.ink, size: 20),
-                    ),
+                  Builder(
+                    builder: (context) {
+                      void goToMenu() => Navigator.pushNamedAndRemoveUntil(
+                            context,
+                            '/menu',
+                            (route) => false,
+                          );
+                      return Semantics(
+                        button: true,
+                        label: 'Voltar ao menu',
+                        onTap: goToMenu,
+                        child: Tooltip(
+                          message: 'Voltar ao menu',
+                          child: ExcludeSemantics(
+                            child: InkWell(
+                              onTap: goToMenu,
+                              borderRadius: BorderRadius.circular(11),
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: nb.background,
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(color: nb.border, width: 2),
+                                  boxShadow: nb.pillShadow(),
+                                ),
+                                child: Icon(Icons.arrow_back_rounded,
+                                    color: nb.ink, size: 20),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -388,27 +404,43 @@ class _SoloMapScreenState extends State<SoloMapScreen> with SingleTickerProvider
     final nb = context.nb;
     final isBoss = level.isBossLevel;
     final bossImage = isBoss ? _getBossImage(level.categoryName) : null;
+    final statusLabel = !level.unlocked
+        ? 'bloqueado'
+        : isCurrent
+            ? 'atual'
+            : level.completed
+                ? 'concluído com ${level.starsCount} estrelas'
+                : 'desbloqueado';
+    final nodeSemanticLabel =
+        '${isBoss ? 'Chefe, ' : ''}Nível ${level.levelNumber}, ${level.categoryDisplayName}, $statusLabel';
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        if (level.unlocked) {
-          _showLevelDetailsModal(context, level);
+    void handleNodeTap() {
+      if (level.unlocked) {
+        _showLevelDetailsModal(context, level);
+      } else {
+        final totalStars = context.read<SoloProvider>().mapData?.totalStars ?? 0;
+        if (level.requiredStarsToUnlock > totalStars) {
+          AppSnackBar.showWarning(
+            context,
+            'Precisas de ${level.requiredStarsToUnlock} estrelas para abrir este capítulo! Tens $totalStars.',
+          );
         } else {
-          final totalStars = context.read<SoloProvider>().mapData?.totalStars ?? 0;
-          if (level.requiredStarsToUnlock > totalStars) {
-            AppSnackBar.showWarning(
-              context,
-              'Precisas de ${level.requiredStarsToUnlock} estrelas para abrir este capítulo! Tens $totalStars.',
-            );
-          } else {
-            AppSnackBar.showError(
-              context,
-              'Nível bloqueado! Completa os níveis anteriores.',
-            );
-          }
+          AppSnackBar.showError(
+            context,
+            'Nível bloqueado! Completa os níveis anteriores.',
+          );
         }
-      },
+      }
+    }
+
+    return Semantics(
+      button: true,
+      label: nodeSemanticLabel,
+      onTap: handleNodeTap,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: handleNodeTap,
       child: AnimatedBuilder(
         animation: _animController,
         builder: (context, child) {
@@ -587,6 +619,8 @@ class _SoloMapScreenState extends State<SoloMapScreen> with SingleTickerProvider
             ),
           );
         },
+      ),
+        ),
       ),
     );
   }

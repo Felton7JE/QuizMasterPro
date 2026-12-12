@@ -11,6 +11,7 @@ class NeoIconTile extends StatelessWidget {
   final double iconSize;
   final double borderRadius;
   final VoidCallback? onTap;
+  final String? semanticLabel;
 
   const NeoIconTile({
     super.key,
@@ -21,6 +22,7 @@ class NeoIconTile extends StatelessWidget {
     this.iconSize = 20,
     this.borderRadius = 11,
     this.onTap,
+    this.semanticLabel,
   });
 
   @override
@@ -43,13 +45,28 @@ class NeoIconTile extends StatelessWidget {
       child: Icon(icon, color: resolvedIconColor, size: iconSize),
     );
 
-    if (onTap == null) return tile;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: tile,
+    if (onTap == null) {
+      if (semanticLabel != null) {
+        return Semantics(
+          label: semanticLabel,
+          child: ExcludeSemantics(child: tile),
+        );
+      }
+      return ExcludeSemantics(child: tile);
+    }
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(borderRadius),
+            child: tile,
+          ),
+        ),
       ),
     );
   }

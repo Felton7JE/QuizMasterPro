@@ -321,6 +321,7 @@ class _StudyDoubtsScreenState extends State<StudyDoubtsScreen> {
                         const Spacer(),
                         NeoIconTile(
                           icon: Icons.delete_outline_rounded,
+                          semanticLabel: 'Remover dúvida',
                           backgroundColor: nb.surfaceAlt,
                           iconColor: AppColors.error,
                           size: 34,

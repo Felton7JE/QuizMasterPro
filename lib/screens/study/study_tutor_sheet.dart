@@ -80,6 +80,7 @@ class StudyTutorSheet {
                       ),
                       NeoIconTile(
                         icon: Icons.close_rounded,
+                        semanticLabel: 'Fechar',
                         backgroundColor: nb.surfaceAlt,
                         iconColor: nb.ink,
                         size: 34,
@@ -413,6 +414,8 @@ class _StudyTutorPanelState extends State<StudyTutorPanel> {
               const SizedBox(width: 8),
               NeoIconTile(
                 icon: Icons.send_rounded,
+                semanticLabel:
+                    _isSending ? 'A enviar mensagem' : 'Enviar mensagem',
                 backgroundColor: AppColors.accentPink,
                 iconColor: Colors.white,
                 size: 46,

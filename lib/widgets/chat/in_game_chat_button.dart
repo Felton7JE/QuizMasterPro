@@ -20,36 +20,46 @@ class InGameChatButton extends StatelessWidget {
     final nb = context.nb;
     final isCoolingDown = cooldownSecondsRemaining > 0;
 
-    return GestureDetector(
+    return Semantics(
+      button: !isCoolingDown,
+      enabled: !isCoolingDown,
+      label: isCoolingDown
+          ? 'Chat rápido indisponível, aguarda $cooldownSecondsRemaining segundos'
+          : 'Abrir chat rápido',
       onTap: isCoolingDown ? null : onTap,
-      child: Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          color: isCoolingDown ? nb.surfaceAlt : AppColors.accentGold,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isCoolingDown ? nb.border : AppColors.onBrightInk,
-            width: 2,
-          ),
-          boxShadow: isCoolingDown ? const [] : nb.pillShadow(),
-        ),
-        alignment: Alignment.center,
-        child: isCoolingDown
-            ? Text(
-                '${cooldownSecondsRemaining}s',
-                style: TextStyle(
-                  color: nb.mutedInk,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              )
-            : const Icon(
-                Icons.chat_bubble_rounded,
-                color: AppColors.onBrightInk,
-                size: 20,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          onTap: isCoolingDown ? null : onTap,
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: isCoolingDown ? nb.surfaceAlt : AppColors.accentGold,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isCoolingDown ? nb.border : AppColors.onBrightInk,
+                width: 2,
               ),
+              boxShadow: isCoolingDown ? const [] : nb.pillShadow(),
+            ),
+            alignment: Alignment.center,
+            child: isCoolingDown
+                ? Text(
+                    '${cooldownSecondsRemaining}s',
+                    style: TextStyle(
+                      color: nb.mutedInk,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  )
+                : const Icon(
+                    Icons.chat_bubble_rounded,
+                    color: AppColors.onBrightInk,
+                    size: 20,
+                  ),
+          ),
+        ),
       ),
     );
   }

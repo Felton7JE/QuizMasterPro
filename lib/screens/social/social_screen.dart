@@ -312,6 +312,7 @@ class _SocialScreenState extends State<SocialScreen>
                         const SizedBox(width: 10),
                         NeoIconTile(
                           icon: Icons.arrow_forward_rounded,
+                          semanticLabel: 'Pesquisar jogadores',
                           backgroundColor: AppColors.accentPink,
                           iconColor: Colors.white,
                           size: 48,

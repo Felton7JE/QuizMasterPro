@@ -772,6 +772,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
         actions: [
           NeoIconTile(
             icon: Icons.bookmarks_rounded,
+            semanticLabel: 'Minhas dúvidas guardadas',
             backgroundColor: AppColors.accentGold,
             iconColor: AppColors.onBrightInk,
             size: 36,
@@ -1041,6 +1042,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
               if (_selectedPdfBytes != null)
                 NeoIconTile(
                   icon: Icons.close_rounded,
+                  semanticLabel: 'Remover PDF selecionado',
                   backgroundColor: nb.surface,
                   iconColor: AppColors.error,
                   size: 34,
@@ -1112,28 +1114,36 @@ class _StudyModeScreenState extends State<StudyModeScreen>
             runSpacing: 8,
             children: [10, 15, 20, 25, 30].map((count) {
               final isSel = _selectedQuestionCount == count;
-              return GestureDetector(
+              return Semantics(
+                button: true,
+                selected: isSel,
+                label: '$count perguntas',
                 onTap: () => setState(() => _selectedQuestionCount = count),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isSel ? AppColors.accentPink : nb.surfaceAlt,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: nb.border,
-                      width: isSel ? 2 : 1.5,
-                    ),
-                    boxShadow: isSel ? nb.pillShadow() : null,
-                  ),
-                  child: Text(
-                    '$count',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isSel ? Colors.white : nb.ink,
-                      fontWeight: FontWeight.w900,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selectedQuestionCount = count),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isSel ? AppColors.accentPink : nb.surfaceAlt,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: nb.border,
+                          width: isSel ? 2 : 1.5,
+                        ),
+                        boxShadow: isSel ? nb.pillShadow() : null,
+                      ),
+                      child: Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isSel ? Colors.white : nb.ink,
+                          fontWeight: FontWeight.w900,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1155,27 +1165,35 @@ class _StudyModeScreenState extends State<StudyModeScreen>
             runSpacing: 8,
             children: ['FÁCIL', 'MÉDIO', 'DIFÍCIL', 'CONCURSO'].map((diff) {
               final isSel = _selectedDifficulty == diff;
-              return GestureDetector(
+              return Semantics(
+                button: true,
+                selected: isSel,
+                label: 'Dificuldade $diff',
                 onTap: () => setState(() => _selectedDifficulty = diff),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isSel ? AppColors.accentSky : nb.surfaceAlt,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: nb.border,
-                      width: isSel ? 2 : 1.5,
-                    ),
-                    boxShadow: isSel ? nb.pillShadow() : null,
-                  ),
-                  child: Text(
-                    diff,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isSel ? AppColors.onBrightInk : nb.ink,
-                      fontWeight: FontWeight.w900,
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selectedDifficulty = diff),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isSel ? AppColors.accentSky : nb.surfaceAlt,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: nb.border,
+                          width: isSel ? 2 : 1.5,
+                        ),
+                        boxShadow: isSel ? nb.pillShadow() : null,
+                      ),
+                      child: Text(
+                        diff,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: isSel ? AppColors.onBrightInk : nb.ink,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1306,6 +1324,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                     ),
                     NeoIconTile(
                       icon: Icons.menu_book_rounded,
+                      semanticLabel: 'Guia de estudo de ${quiz.title}',
                       backgroundColor: AppColors.accentSky,
                       iconColor: AppColors.onBrightInk,
                       size: 36,
@@ -1323,6 +1342,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                     if (quiz.shareCode != null) ...[
                       NeoIconTile(
                         icon: Icons.share_rounded,
+                        semanticLabel: 'Partilhar ${quiz.title}',
                         backgroundColor: AppColors.accentGold,
                         iconColor: AppColors.onBrightInk,
                         size: 36,
@@ -1333,6 +1353,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                     ],
                     NeoIconTile(
                       icon: Icons.delete_outline_rounded,
+                      semanticLabel: 'Eliminar ${quiz.title}',
                       backgroundColor: nb.surfaceAlt,
                       iconColor: AppColors.error,
                       size: 36,
@@ -1770,6 +1791,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                                     right: 8,
                                     child: NeoIconTile(
                                       icon: Icons.delete_rounded,
+                                      semanticLabel: 'Remover ${manual.name}',
                                       backgroundColor: AppColors.error,
                                       iconColor: Colors.white,
                                       size: 32,

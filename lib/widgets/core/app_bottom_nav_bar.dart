@@ -102,38 +102,46 @@ class _BottomNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final nb = context.nb;
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: Semantics(
+        button: true,
+        selected: isActive,
+        label: label,
         onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: isActive
-              ? BoxDecoration(
-                  color: nb.pillPink,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: nb.border, width: 1.5),
-                  boxShadow: nb.pillShadow(),
-                )
-              : null,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: isActive ? nb.ink : nb.mutedInk,
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: isActive
+                  ? BoxDecoration(
+                      color: nb.pillPink,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: nb.border, width: 1.5),
+                      boxShadow: nb.pillShadow(),
+                    )
+                  : null,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: isActive ? nb.ink : nb.mutedInk,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isActive ? FontWeight.w900 : FontWeight.w700,
+                      color: isActive ? nb.ink : nb.mutedInk,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isActive ? FontWeight.w900 : FontWeight.w700,
-                  color: isActive ? nb.ink : nb.mutedInk,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -21,6 +21,7 @@ import '../../theme/neo_brutal_theme.dart';
 import '../../utils/format_utils.dart';
 import '../../widgets/neo/neo_widgets.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import '../../utils/accessibility_utils.dart';
 import '../../utils/snackbar_utils.dart';
 
 class SoloQuizGameScreen extends StatefulWidget {
@@ -415,6 +416,17 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
       }
     }
 
+    if (optionIndex < 0) {
+      AccessibilityUtils.announce(context, 'Tempo esgotado.');
+    } else {
+      AccessibilityUtils.announce(
+        context,
+        isCorrect
+            ? 'Resposta correta! Mais $pointsEarned pontos.'
+            : 'Resposta incorreta.',
+      );
+    }
+
     setState(() {
       _hasAnswered = true;
       _isSubmittingAnswer = false;
@@ -673,6 +685,7 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
             padding: const EdgeInsets.only(right: 12),
             child: NeoPill(
               label: '${_timeRemaining}s',
+              semanticLabel: 'Tempo restante: $_timeRemaining segundos',
               icon: Icons.timer_rounded,
               backgroundColor: timerColor,
               textColor: AppColors.onBrightInk,
@@ -778,24 +791,37 @@ class _SoloQuizGameScreenState extends State<SoloQuizGameScreen>
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Column(
                           children: [
-                            NeoCard(
-                              backgroundColor: nb.heroBg,
-                              borderColor: _gameData!.isBossLevel
-                                  ? AppColors.accentCoral
-                                  : (isGoldenLast ? AppColors.accentGold : nb.border),
-                              borderWidth: (isGoldenLast || _gameData!.isBossLevel) ? 2.5 : 2,
-                              padding: const EdgeInsets.all(18),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: Text(
-                                  currentQuestion['questionText'] ?? '',
-                                  style: TextStyle(
-                                    color: nb.ink,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.32,
+                            Semantics(
+                              liveRegion: true,
+                              header: true,
+                              label:
+                                  'Pergunta ${_currentQuestionIndex + 1} de ${_gameData!.questions.length}: ${currentQuestion['questionText'] ?? ''}',
+                              child: ExcludeSemantics(
+                                child: NeoCard(
+                                  backgroundColor: nb.heroBg,
+                                  borderColor: _gameData!.isBossLevel
+                                      ? AppColors.accentCoral
+                                      : (isGoldenLast
+                                          ? AppColors.accentGold
+                                          : nb.border),
+                                  borderWidth:
+                                      (isGoldenLast || _gameData!.isBossLevel)
+                                          ? 2.5
+                                          : 2,
+                                  padding: const EdgeInsets.all(18),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: Text(
+                                      currentQuestion['questionText'] ?? '',
+                                      style: TextStyle(
+                                        color: nb.ink,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.32,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
                                   ),
-                                  textAlign: TextAlign.center,
                                 ),
                               ),
                             ),

@@ -36,6 +36,22 @@ class NeoAnswerOption extends StatefulWidget {
 class _NeoAnswerOptionState extends State<NeoAnswerOption> {
   bool _pressed = false;
 
+  String _buildSemanticLabel() {
+    final base = 'Opção ${widget.letter}: ${widget.text}';
+    final statusSuffix = switch (widget.state) {
+      NeoAnswerState.idle => '',
+      NeoAnswerState.selected => ', selecionada',
+      NeoAnswerState.correct => ', correta',
+      NeoAnswerState.wrong => ', incorreta',
+      NeoAnswerState.dimmed => '',
+    };
+    final trailing =
+        (widget.trailingText != null && widget.trailingText!.isNotEmpty)
+            ? ', ${widget.trailingText}'
+            : '';
+    return '$base$statusSuffix$trailing';
+  }
+
   @override
   Widget build(BuildContext context) {
     final nb = context.nb;
@@ -155,18 +171,29 @@ class _NeoAnswerOptionState extends State<NeoAnswerOption> {
       ),
     );
 
-    if (isLocked) return card;
+    final interactiveCard = isLocked
+        ? card
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) {
+              setState(() => _pressed = false);
+              HapticFeedback.lightImpact();
+              widget.onTap?.call();
+            },
+            onTapCancel: () => setState(() => _pressed = false),
+            child: card,
+          );
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        HapticFeedback.lightImpact();
-        widget.onTap?.call();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: card,
+    return Semantics(
+      button: !isLocked,
+      enabled: !isLocked,
+      selected: widget.state == NeoAnswerState.selected,
+      label: _buildSemanticLabel(),
+      onTap: isLocked ? null : widget.onTap,
+      child: ExcludeSemantics(
+        child: interactiveCard,
+      ),
     );
   }
 }
