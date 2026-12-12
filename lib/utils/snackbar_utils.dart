@@ -243,11 +243,11 @@ class _NeoToastCardState extends State<_NeoToastCard>
         child: child,
       ),
       child: Semantics(
-        liveRegion: true,
         container: true,
         child: Material(
           color: Colors.transparent,
           child: GestureDetector(
+            excludeFromSemantics: true,
             onTap: widget.onDismiss,
             child: Container(
               constraints: const BoxConstraints(maxWidth: 460),
@@ -282,36 +282,46 @@ class _NeoToastCardState extends State<_NeoToastCard>
                   ),
                   const SizedBox(width: 11),
                   Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.message,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            height: 1.25,
-                          ),
-                        ),
-                        if (widget.subtitle != null &&
-                            widget.subtitle!.trim().isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            widget.subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: subColor,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
+                    child: Semantics(
+                      liveRegion: true,
+                      container: true,
+                      label: (widget.subtitle != null &&
+                              widget.subtitle!.trim().isNotEmpty)
+                          ? '${widget.message}. ${widget.subtitle}'
+                          : widget.message,
+                      child: ExcludeSemantics(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.message,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                height: 1.25,
+                              ),
                             ),
-                          ),
-                        ],
-                      ],
+                            if (widget.subtitle != null &&
+                                widget.subtitle!.trim().isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: subColor,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   if (widget.actionLabel != null && widget.onAction != null) ...[

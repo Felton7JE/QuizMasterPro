@@ -188,7 +188,7 @@ class _NeoAnswerOptionState extends State<NeoAnswerOption> {
     return Semantics(
       button: !isLocked,
       enabled: !isLocked,
-      selected: widget.state == NeoAnswerState.selected,
+      selected: widget.state == NeoAnswerState.selected ? true : null,
       label: _buildSemanticLabel(),
       onTap: isLocked ? null : widget.onTap,
       child: ExcludeSemantics(

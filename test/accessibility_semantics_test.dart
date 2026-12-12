@@ -634,6 +634,7 @@ void main() {
 
         tester.semantics.tap(find.semantics.byLabel('Mostrar Aviso'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
         await tester.pump(const Duration(milliseconds: 300));
 
         final toastNode =

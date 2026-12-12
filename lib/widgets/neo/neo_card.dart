@@ -101,7 +101,6 @@ class _NeoCardState extends State<NeoCard> {
 
     return Semantics(
       container: true,
-      onTap: widget.onTap,
       child: gesture,
     );
   }
