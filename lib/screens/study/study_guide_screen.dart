@@ -179,12 +179,14 @@ class StudyGuideScreen extends StatelessWidget {
                         iconSize: 18,
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        'Resumo Estruturado',
-                        style: TextStyle(
-                          color: nb.ink,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
+                      Expanded(
+                        child: Text(
+                          'Resumo',
+                          style: TextStyle(
+                            color: nb.ink,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                     ],
@@ -255,14 +257,17 @@ class StudyGuideScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Conceitos-Chave (Prévia)',
-                          style: TextStyle(
-                            color: nb.ink,
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w900,
+                        Expanded(
+                          child: Text(
+                            'Conceitos-Chave (Prévia)',
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           '${quiz.flashcards.length} cartões',
                           style: TextStyle(

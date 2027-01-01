@@ -325,6 +325,10 @@ class ApiService {
           throw ApiException('Conflito: $errorMessage');
         case 500:
           throw ApiException(errorMessage != 'Erro $statusCode' ? errorMessage : 'Erro interno do servidor');
+        case 502:
+        case 503:
+        case 504:
+          throw ApiException('Servidor temporariamente indisponível. Tente novamente em instantes.');
         default:
           throw ApiException(errorMessage);
       }
@@ -380,6 +384,10 @@ class ApiService {
           throw ApiException('Conflito: $errorMessage');
         case 500:
           throw ApiException(errorMessage != 'Erro $statusCode' ? errorMessage : 'Erro interno do servidor');
+        case 502:
+        case 503:
+        case 504:
+          throw ApiException('Servidor temporariamente indisponível. Tente novamente em instantes.');
         default:
           throw ApiException(errorMessage);
       }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:toastification/toastification.dart';
 import 'package:quizmaster_pro/screens/multiplayer/create_room_screen.dart';
@@ -69,7 +70,6 @@ import './screens/economy/resource_download_screen.dart';
 import './services/asset_manager_service.dart';
 import './screens/modes/solo_modes_screen.dart';
 import './screens/modes/online_modes_screen.dart';
-import './screens/modes/study_modes_screen.dart';
 import './screens/auth/onboarding_screen.dart';
 
 void main() {
@@ -222,6 +222,17 @@ class MeuQuizApp extends StatelessWidget {
         builder: (context, themeProvider, _) => ToastificationWrapper(
           child: MaterialApp(
             title: 'Meu Quiz +',
+            locale: const Locale('pt', 'BR'),
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('pt', 'BR'),
+              Locale('pt', 'PT'),
+              Locale('pt'),
+            ],
           debugShowCheckedModeBanner: false,
           builder: (context, child) {
             return OfflineBannerWrapper(
@@ -237,7 +248,6 @@ class MeuQuizApp extends StatelessWidget {
           '/intro': (context) => const HomeScreen(),
           '/solo_modes': (context) => const SoloModesScreen(),
           '/online_modes': (context) => const OnlineModesScreen(),
-          '/study_modes': (context) => const StudyModesScreen(),
           '/menu': (context) => const MainNavigationScreen(),
           '/nickname_setup': (context) => const NicknameScreen(),
           '/create-room': (context) => const CreateRoomScreen(),

@@ -589,8 +589,8 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
               const SizedBox(height: 8),
               Text(
                 _sessionReviewedCount > 0
-                    ? 'Avaliaste $_sessionReviewedCount cartões ($_sessionMasteredCount dominados, $_sessionMissedCount para rever).'
-                    : 'Escolhe outro filtro acima ou testa o teu conhecimento no Quiz.',
+                    ? 'Você avaliou $_sessionReviewedCount cartões ($_sessionMasteredCount dominados, $_sessionMissedCount para rever).'
+                    : 'Escolha outro filtro acima ou teste no Quiz.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: nb.mutedInk,
@@ -831,12 +831,15 @@ class _StudyFlashcardsScreenState extends State<StudyFlashcardsScreen>
             children: [
               Icon(Icons.psychology_rounded, size: 16, color: nb.ink),
               const SizedBox(width: 6),
-              Text(
-                'Como foi? Marca abaixo: Errei, Difícil ou Dominei',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: nb.ink,
-                  fontWeight: FontWeight.w800,
+              Flexible(
+                child: Text(
+                  'Como foi? Marque abaixo: Errei, Difícil ou Dominei',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: nb.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],

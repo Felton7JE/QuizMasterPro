@@ -187,8 +187,7 @@ class _RankingScreenState extends State<RankingScreen> {
                                       ),
                                       children: [
                                         const TextSpan(
-                                            text:
-                                                'Veja os melhores jogadores do '),
+                                            text: 'Os melhores jogadores do '),
                                         AppLogoText.getSpan(
                                             fontSize: isSmallScreen ? 13.5 : 15),
                                       ],
@@ -197,6 +196,7 @@ class _RankingScreenState extends State<RankingScreen> {
                                 ],
                               ),
                             ),
+                            const SizedBox(width: 8),
                             NeoPill(
                               label: 'Top ${_topPlayers.length + _allPlayers.length}',
                               icon: Icons.emoji_events_rounded,

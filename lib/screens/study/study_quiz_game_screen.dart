@@ -155,6 +155,8 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
       quizId: widget.quiz.id,
       score: _score,
       correctCount: _correctCount,
+      totalQuestions: widget.quiz.questions.length,
+      shareCode: widget.quiz.shareCode,
       userId: auth.currentUser?.id,
       authProvider: auth,
     );
@@ -294,26 +296,32 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        NeoPill(
-                          label: currentQ.topic.toUpperCase(),
-                          backgroundColor: nb.pillBlue,
-                          textColor: nb.ink,
-                        ),
-                        if (!_isAnswered)
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
                           NeoPill(
-                            label:
-                                _showHint ? 'Ocultar Dica' : 'Dica do Tutor',
-                            icon: Icons.lightbulb_outline_rounded,
-                            backgroundColor: nb.pillGold,
+                            label: currentQ.topic.toUpperCase(),
+                            backgroundColor: nb.pillBlue,
                             textColor: nb.ink,
-                            iconColor: AppColors.accentGold,
-                            onTap: () =>
-                                setState(() => _showHint = !_showHint),
                           ),
-                      ],
+                          if (!_isAnswered)
+                            NeoPill(
+                              label:
+                                  _showHint ? 'Ocultar Dica' : 'Dica do Tutor',
+                              icon: Icons.lightbulb_outline_rounded,
+                              backgroundColor: nb.pillGold,
+                              textColor: nb.ink,
+                              iconColor: AppColors.accentGold,
+                              onTap: () =>
+                                  setState(() => _showHint = !_showHint),
+                            ),
+                        ],
+                      ),
                     ),
                     if (_showHint && !_isAnswered) ...[
                       const SizedBox(height: 12),
@@ -588,7 +596,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Acertaste $_correctCount de $total questões',
+                          'Acertou $_correctCount de $total questões',
                           style: TextStyle(
                             color: nb.mutedInk,
                             fontSize: 14,
@@ -662,7 +670,7 @@ class _StudyQuizGameScreenState extends State<StudyQuizGameScreen>
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Gabarito & Justificativas do Tutor IA',
+                      'Revisão das Respostas',
                       style: TextStyle(
                         color: nb.ink,
                         fontSize: 16.5,

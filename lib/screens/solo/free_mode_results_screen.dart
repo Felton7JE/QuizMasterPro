@@ -113,7 +113,7 @@ class _FreeModeResultsScreenState extends State<FreeModeResultsScreen> with Sing
           Row(
             children: [
               Text(
-                'Acurácia',
+                'Precisão',
                 style: TextStyle(
                   fontSize: isSmallScreen ? 13 : 15,
                   color: nb.mutedInk,

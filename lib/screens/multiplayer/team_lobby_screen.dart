@@ -1174,12 +1174,14 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen>
                   children: [
                     const LoadingLogo(size: 32),
                     const SizedBox(width: 12),
-                    Text(
-                      'Atribuindo equipe automaticamente...',
-                      style: TextStyle(
-                        fontSize: isSmallScreen ? 13 : 15,
-                        color: nb.mutedInk,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        'Sorteando equipes...',
+                        style: TextStyle(
+                          fontSize: isSmallScreen ? 13 : 15,
+                          color: nb.mutedInk,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -2372,7 +2374,11 @@ class _TeamLobbyScreenState extends State<TeamLobbyScreen>
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisCount: isSmallScreen ? 1 : 2,
-              childAspectRatio: isSmallScreen ? 4.2 : 2.6,
+              mainAxisExtent: (70 *
+                      MediaQuery.textScalerOf(context)
+                          .scale(1.0)
+                          .clamp(1.0, 1.4))
+                  .ceilToDouble(),
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
               children: [

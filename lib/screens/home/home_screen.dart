@@ -28,7 +28,14 @@ class HomeScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  AppLogoText(fontSize: isSmallScreen ? 20 : 24),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: AppLogoText(fontSize: isSmallScreen ? 20 : 24),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   NeoPill(
                     label: 'Entrar',
                     icon: Icons.play_arrow_rounded,
@@ -59,7 +66,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       child: const Text(
-                        'ARENA DE QUIZ INTERATIVA',
+                        'QUIZ SOLO E ONLINE',
                         style: TextStyle(
                           color: AppColors.onBrightInk,
                           fontSize: 10.5,
@@ -82,7 +89,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Crie salas, jogue em equipas ou estude com flashcards gerados por IA.',
+                      'Crie salas com código, jogue em equipe ou estude com seus PDFs.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: isSmallScreen ? 14 : 16,
@@ -119,23 +126,23 @@ class HomeScreen extends StatelessWidget {
                   accentColor: AppColors.accentPink,
                   title: 'Multiplayer ao Vivo',
                   description:
-                      'Duelos 1v1, Equipas ou Salas estilo Kahoot com até 20 jogadores.',
+                      'Duelos 1v1, Equipes ou Salas estilo Kahoot com até 20 jogadores.',
                 ),
                 const SizedBox(height: 12),
                 const FeatureCard(
                   icon: Icons.school_rounded,
                   accentColor: AppColors.accentMint,
-                  title: 'Estudo Inteligente',
+                  title: 'Modo Estudo',
                   description:
-                      'Transforme PDFs e matérias em quizzes e flashcards em segundos.',
+                      'Use seus PDFs e resumos para montar quizzes e flashcards.',
                 ),
                 const SizedBox(height: 12),
                 const FeatureCard(
                   icon: Icons.emoji_events_rounded,
                   accentColor: AppColors.accentSky,
-                  title: 'Temporadas & Bosses',
+                  title: 'Temporadas & Chefes',
                   description:
-                      'Avance nos mapas temáticos e desbloqueie selos exclusivos.',
+                      'Avance nos mapas temáticos e libere selos no Passe.',
                 ),
               ] else
                 const Row(
@@ -192,7 +199,7 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 12),
               CategoryCard(
                 title: 'Online & Salas',
-                subtitle: 'Desafia amigos em 1v1, Equipa ou Arena',
+                subtitle: 'Desafie amigos em 1v1, Equipe ou Arena',
                 icon: Icons.public_rounded,
                 gradient: const [AppColors.accentSky, AppColors.accentSky],
                 onTap: () => Navigator.pushNamed(context, '/login'),
@@ -200,7 +207,7 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 12),
               CategoryCard(
                 title: 'Estudo com IA',
-                subtitle: 'Gera quizzes e flashcards a partir de PDFs',
+                subtitle: 'Gere quizzes e flashcards usando PDFs',
                 icon: Icons.school_rounded,
                 gradient: const [AppColors.accentMint, AppColors.accentMint],
                 onTap: () => Navigator.pushNamed(context, '/login'),

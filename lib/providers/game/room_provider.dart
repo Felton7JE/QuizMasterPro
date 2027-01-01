@@ -44,6 +44,7 @@ class RoomProvider extends ChangeNotifier {
     required bool allowReconnection,
     int? entryFee,
     required int hostId, // Changed to int
+    String? studyShareCode,
   }) async {
     debugPrint('DEBUG RoomProvider: ===== INÍCIO createRoom =====');
     debugPrint('DEBUG RoomProvider: hostId = $hostId');
@@ -76,6 +77,7 @@ class RoomProvider extends ChangeNotifier {
         allowReconnection: allowReconnection,
         entryFee: entryFee,
         hostId: hostId,
+        studyShareCode: studyShareCode,
       );
       
       debugPrint('DEBUG RoomProvider: SUCESSO - Request criado');

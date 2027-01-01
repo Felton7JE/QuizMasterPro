@@ -148,92 +148,130 @@ class GameModeCard extends StatelessWidget {
 
     return NeoCard(
       padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              NeoIconTile(
-                icon: icon,
-                backgroundColor: accent,
-                size: 40,
-                iconSize: 20,
-              ),
-              const Spacer(),
-              if (badge != null)
-                NeoPill(
-                  label: badge!,
-                  backgroundColor: badge == 'Popular' || badge == 'Quente'
-                      ? AppColors.accentGold
-                      : AppColors.accentMint,
-                  textColor: AppColors.onBrightInk,
-                  fontSize: 10,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
+              Row(
+                children: [
+                  NeoIconTile(
+                    icon: icon,
+                    backgroundColor: accent,
+                    size: 40,
+                    iconSize: 20,
                   ),
+                  const Spacer(),
+                  if (badge != null)
+                    NeoPill(
+                      label: badge!,
+                      backgroundColor: badge == 'Popular' || badge == 'Quente'
+                          ? AppColors.accentGold
+                          : AppColors.accentMint,
+                      textColor: AppColors.onBrightInk,
+                      fontSize: 10,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: nb.ink,
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: nb.mutedInk,
+                  height: 1.3,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  NeoPill(
+                    label: players,
+                    icon: Icons.group_rounded,
+                    backgroundColor: nb.surfaceAlt,
+                    fontSize: 10.5,
+                  ),
+                  NeoPill(
+                    label: duration,
+                    icon: Icons.timer_outlined,
+                    backgroundColor: nb.surfaceAlt,
+                    fontSize: 10.5,
+                  ),
+                  NeoPill(
+                    label: categories,
+                    icon: Icons.category_rounded,
+                    backgroundColor: nb.surfaceAlt,
+                    fontSize: 10.5,
+                  ),
+                ],
+              ),
+              if (constraints.hasBoundedHeight) const Spacer(),
+              const SizedBox(height: 12),
+              NeoButton(
+                fullWidth: true,
+                height: 42,
+                variant: btnVariant,
+                label: btnLabel,
+                onPressed: onTap,
+              ),
             ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-              color: nb.ink,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: nb.mutedInk,
-              height: 1.3,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              NeoPill(
-                label: players,
-                icon: Icons.group_rounded,
-                backgroundColor: nb.surfaceAlt,
-                fontSize: 10.5,
-              ),
-              NeoPill(
-                label: duration,
-                icon: Icons.timer_outlined,
-                backgroundColor: nb.surfaceAlt,
-                fontSize: 10.5,
-              ),
-              NeoPill(
-                label: categories,
-                icon: Icons.category_rounded,
-                backgroundColor: nb.surfaceAlt,
-                fontSize: 10.5,
-              ),
-            ],
-          ),
-          const Spacer(),
-          const SizedBox(height: 10),
-          NeoButton(
-            fullWidth: true,
-            height: 42,
-            variant: btnVariant,
-            label: btnLabel,
-            onPressed: onTap,
-          ),
-        ],
+          );
+        },
       ),
+    );
+  }
+}
+
+/// Organiza cards de modo em lista no celular (sem corte por proporção) e grade em telas largas.
+class GameModeGrid extends StatelessWidget {
+  final List<Widget> children;
+
+  const GameModeGrid({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    if (width <= 600) {
+      return Column(
+        children: [
+          for (int i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(height: 14),
+            children[i],
+          ],
+        ],
+      );
+    }
+
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.4);
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 14,
+      mainAxisSpacing: 14,
+      mainAxisExtent: (265 * textScale).ceilToDouble(),
+      children: children,
     );
   }
 }

@@ -258,6 +258,8 @@ class StudyQuizService {
     required String quizId,
     required int score,
     required int correctCount,
+    int? totalQuestions,
+    String? shareCode,
     String? userId,
   }) async {
     // 1. Atualiza no cache local
@@ -285,6 +287,9 @@ class StudyQuizService {
             'quizId': quizId,
             'score': score,
             'correctCount': correctCount,
+            if (totalQuestions != null) 'totalQuestions': totalQuestions,
+            if (shareCode != null && shareCode.isNotEmpty)
+              'shareCode': shareCode,
           }),
         ).timeout(const Duration(seconds: 8));
         if (response.statusCode == 200) {
@@ -300,6 +305,35 @@ class StudyQuizService {
       }
     }
     return false;
+  }
+
+  /// Busca o ranking dos jogadores de um quiz partilhado
+  Future<List<Map<String, dynamic>>> getSharedQuizRanking(
+      String shareCode) async {
+    final cleanCode = shareCode.trim().toUpperCase();
+    if (cleanCode.isEmpty) return [];
+
+    try {
+      final uri = Uri.parse(
+          '${AppConfig.baseUrl}/api/study/shared/$cleanCode/ranking');
+      final response = await _client
+          .get(uri, headers: _authHeaders())
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is List) {
+          return decoded
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Erro ao carregar ranking do quiz partilhado: $e');
+      }
+    }
+    return [];
   }
 
   // ─────────────────────────────────────────────────────────────────────────

@@ -245,7 +245,7 @@ class _StudyDoubtsScreenState extends State<StudyDoubtsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Quando tiveres dúvida numa questão do Modo IA, toca no ícone de marcador para guardá-la aqui e rever depois.',
+                  'Quando tiver dúvida em uma questão no Estudo, toque no marcador para salvar aqui e revisar depois.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: nb.mutedInk,
@@ -305,20 +305,27 @@ class _StudyDoubtsScreenState extends State<StudyDoubtsScreen> {
                   children: [
                     Row(
                       children: [
-                        NeoPill(
-                          label: doubt.topic,
-                          backgroundColor: nb.pillBlue,
-                          textColor: nb.ink,
-                          fontSize: 11,
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              NeoPill(
+                                label: doubt.topic,
+                                backgroundColor: nb.pillBlue,
+                                textColor: nb.ink,
+                                fontSize: 11,
+                              ),
+                              NeoPill(
+                                label: doubt.difficulty,
+                                backgroundColor: nb.pillGold,
+                                textColor: nb.ink,
+                                fontSize: 11,
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(width: 8),
-                        NeoPill(
-                          label: doubt.difficulty,
-                          backgroundColor: nb.pillGold,
-                          textColor: nb.ink,
-                          fontSize: 11,
-                        ),
-                        const Spacer(),
                         NeoIconTile(
                           icon: Icons.delete_outline_rounded,
                           semanticLabel: 'Remover dúvida',

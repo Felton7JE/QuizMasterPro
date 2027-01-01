@@ -386,6 +386,9 @@ class _FriendProfileModalState extends State<FriendProfileModal> {
     final nb = context.nb;
     final titles =
         _purchasedItems.where((i) => i['storeItem']?['type'] == 'TITLE').toList();
+    final frames = _purchasedItems
+        .where((i) => i['storeItem']?['type'] == 'PROFILE_FRAME')
+        .toList();
     final banners = _purchasedItems
         .where((i) => i['storeItem']?['type'] == 'BANNER')
         .toList();
@@ -407,27 +410,36 @@ class _FriendProfileModalState extends State<FriendProfileModal> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Coleção',
-            style: TextStyle(
-              color: nb.ink,
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
+          Semantics(
+            header: true,
+            child: Text(
+              'Coleção (${_purchasedItems.length})',
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
           const SizedBox(height: 12),
           if (titles.isNotEmpty)
-            _buildItemsRow(context, 'Títulos', titles, Icons.label_rounded),
-          if (banners.isNotEmpty)
-            _buildItemsRow(context, 'Banners', banners, Icons.image_rounded),
-          if (avatars.isNotEmpty)
-            _buildItemsRow(context, 'Avatares', avatars, Icons.person_rounded),
-          if (phrases.isNotEmpty)
             _buildItemsRow(
-                context, 'Frases', phrases, Icons.chat_bubble_rounded),
+                context, 'Títulos (${titles.length})', titles, Icons.label_rounded),
+          if (frames.isNotEmpty)
+            _buildItemsRow(context, 'Molduras (${frames.length})', frames,
+                Icons.crop_square_rounded),
+          if (banners.isNotEmpty)
+            _buildItemsRow(context, 'Banners (${banners.length})', banners,
+                Icons.image_rounded),
+          if (avatars.isNotEmpty)
+            _buildItemsRow(context, 'Avatares (${avatars.length})', avatars,
+                Icons.person_rounded),
+          if (phrases.isNotEmpty)
+            _buildItemsRow(context, 'Frases (${phrases.length})', phrases,
+                Icons.chat_bubble_rounded),
           if (emotes.isNotEmpty)
-            _buildItemsRow(context, 'Emojis & Reações', emotes,
-                Icons.sentiment_satisfied_alt_rounded),
+            _buildItemsRow(context, 'Emojis & Reações (${emotes.length})',
+                emotes, Icons.sentiment_satisfied_alt_rounded),
         ],
       ),
     );

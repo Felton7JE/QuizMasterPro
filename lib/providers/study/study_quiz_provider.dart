@@ -91,19 +91,19 @@ class StudyQuizProvider with ChangeNotifier {
   String? _validateCanGenerate(AuthProvider authProvider) {
     final user = authProvider.currentUser;
     if (user == null) {
-      return 'Tens de ter sessão iniciada para gerar quizzes com IA.';
+      return 'Faça login para gerar quizzes com IA.';
     }
     if (hasReachedDailyLimit(user)) {
-      return 'Atingiste o teu limite diário de ${getMaxDailyQuizzes(user)} quizzes de IA para hoje. O contador zera à meia-noite (00:00).';
+      return 'Você atingiu o limite de ${getMaxDailyQuizzes(user)} quizzes por dia. Volte à meia-noite (00:00).';
     }
     final remainingCooldown = getRemainingSecondsCooldown(user);
     if (remainingCooldown > 0) {
-      return 'Intervalo de segurança ativo! Aguarda ${formatCooldownTime(remainingCooldown)} min para gerar o próximo quiz.';
+      return 'Aguarde ${formatCooldownTime(remainingCooldown)} min para gerar o próximo quiz.';
     }
     final hasFreeTicket = user.freeAiQuizTickets > 0 &&
         user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
     if (!user.isVip && !hasFreeTicket && user.crystals < generationCostCrystals) {
-      return 'Contas gratuitas necessitam de $generationCostCrystals Cristais 🔮 (ou 2 anúncios premiados) por quiz gerado.';
+      return 'Você precisa de $generationCostCrystals cristais (ou 2 anúncios premiados) para gerar este quiz.';
     }
     return null;
   }
@@ -229,6 +229,8 @@ class StudyQuizProvider with ChangeNotifier {
     required String quizId,
     required int score,
     required int correctCount,
+    int? totalQuestions,
+    String? shareCode,
     String? userId,
     AuthProvider? authProvider,
   }) async {
@@ -236,12 +238,18 @@ class StudyQuizProvider with ChangeNotifier {
       quizId: quizId,
       score: score,
       correctCount: correctCount,
+      totalQuestions: totalQuestions,
+      shareCode: shareCode,
       userId: userId,
     );
     if (synced && authProvider != null) {
       await authProvider.refreshUser();
     }
     await loadQuizzes();
+  }
+
+  Future<List<Map<String, dynamic>>> getSharedQuizRanking(String shareCode) {
+    return _service.getSharedQuizRanking(shareCode);
   }
 
   /// Alterna estado de fixação do flashcard

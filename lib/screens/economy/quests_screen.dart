@@ -70,7 +70,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                 unselectedLabelColor: nb.mutedInk,
                 labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                 unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                isScrollable: false,
+                isScrollable: MediaQuery.of(context).size.width < 380,
                 tabs: const [
                   Tab(text: 'Diárias'),
                   Tab(text: 'Mensais'),
@@ -441,7 +441,7 @@ class _QuestsScreenState extends State<QuestsScreen> {
                               context,
                               RewardItemData(
                                 title: 'Título Equipado!',
-                                subtitle: 'Agora estás usando o título "${title.name}"!',
+                                subtitle: 'Você está usando o título "${title.name}"!',
                                 mainIcon: Icons.military_tech_rounded,
                                 mainColor: AppColors.accentGold,
                               ),

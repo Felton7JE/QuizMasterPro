@@ -155,7 +155,7 @@ class _StudyPlansListScreenState extends State<StudyPlansListScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Ainda não tens planos de estudo.',
+                  'Você ainda não tem planos de estudo.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: nb.ink,
@@ -165,7 +165,7 @@ class _StudyPlansListScreenState extends State<StudyPlansListScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Cria um novo plano guiado por IA!',
+                  'Crie seu primeiro plano de estudo.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: nb.mutedInk,

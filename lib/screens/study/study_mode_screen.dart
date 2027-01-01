@@ -7,14 +7,18 @@ import '../../widgets/core/app_bottom_nav_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:quizmaster_pro/widgets/core/loading_logo.dart';
+import '../../models/room_model.dart';
 import '../../models/study_quiz_model.dart';
 import '../../models/user_model.dart';
 import '../../providers/core/auth_provider.dart';
+import '../../providers/game/category_provider.dart';
+import '../../providers/game/room_provider.dart';
 import '../../providers/study/study_quiz_provider.dart';
 import '../../services/ad_service.dart';
 import '../../services/study_quiz_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/neo_brutal_theme.dart';
+import '../../utils/format_utils.dart';
 import '../../utils/snackbar_utils.dart';
 import '../../widgets/economy/crystal_balance_chip.dart';
 import '../../widgets/economy/energy_recharge_modal.dart';
@@ -271,7 +275,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
       if (mounted) {
         AppSnackBar.showError(
           context,
-          'Ficheiro PDF indisponível localmente. Seleciona-o novamente na aba Manuais.',
+          'PDF indisponível localmente. Selecione o arquivo novamente na aba Manuais.',
         );
       }
       return;
@@ -364,7 +368,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
     if (content.isEmpty && topic.isEmpty) {
       AppSnackBar.showWarning(
         context,
-        'Anexa um PDF, digita um tema de estudo ou cola as tuas anotações.',
+        'Anexe um PDF, informe um tema ou cole suas anotações.',
       );
       return;
     }
@@ -372,7 +376,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
     if (content.length > _maxTextChars) {
       AppSnackBar.showWarning(
         context,
-        'Por favor, cola um texto menor (máx. $_maxTextChars caracteres). Para materiais grandes, anexa o PDF completo!',
+        'Cole um texto menor (máx. $_maxTextChars caracteres). Para materiais grandes, anexe o PDF.',
       );
       return;
     }
@@ -404,7 +408,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
     if (code.isEmpty) {
       AppSnackBar.showWarning(
         context,
-        'Digita o código do quiz (ex: STUDY-12345).',
+        'Digite o código do quiz (ex: STUDY-12345).',
       );
       return;
     }
@@ -498,8 +502,8 @@ class _StudyModeScreenState extends State<StudyModeScreen>
         ),
         content: Text(
           canWatchMore
-              ? 'Precisas de 5 Cristais para gerar com IA.\n\nTambém podes assistir $requiredAds anúncios premiados para ganhar 1 Quiz IA grátis (progresso salvo: $progress/$requiredAds • máx. 2/dia)!'
-              : 'Para gerar quizzes inteligentes com a IA precisas de 5 Cristais.\nPodes obter cristais ou assinar VIP na loja do jogo!',
+              ? 'Você precisa de 5 cristais para gerar com IA.\n\nTambém pode assistir a $requiredAds anúncios para ganhar 1 quiz grátis (progresso: $progress/$requiredAds • máx. 2 por dia).'
+              : 'Você precisa de 5 cristais para gerar quizzes com IA.\nRecarregue ou ative o VIP na loja.',
           style: TextStyle(
             color: nb.mutedInk,
             fontWeight: FontWeight.w600,
@@ -589,11 +593,18 @@ class _StudyModeScreenState extends State<StudyModeScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     NeoPill(
                       label: isVip ? 'VIP Ilimitado' : 'Conta Padrão',
@@ -605,8 +616,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                       textColor: isVip ? AppColors.onBrightInk : nb.ink,
                       iconColor: isVip ? AppColors.onBrightInk : nb.mutedInk,
                     ),
-                    if (!isVip) ...[
-                      const SizedBox(width: 8),
+                    if (!isVip)
                       NeoPill(
                         label: 'Ser VIP',
                         backgroundColor: AppColors.accentGold,
@@ -617,21 +627,19 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                               builder: (_) => const StoreScreen()),
                         ),
                       ),
-                    ],
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Quizzes hoje: $usedQuizzes / $maxQuizzes',
-                style: TextStyle(
-                  color: nb.ink,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                Text(
+                  'Quizzes hoje: $usedQuizzes / $maxQuizzes',
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Container(
@@ -672,7 +680,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Teto diário de segurança atingido. Volta amanhã às 00:00!',
+                      'Limite de hoje atingido. Volte amanhã às 00:00!',
                       style: TextStyle(
                         color: AppColors.error,
                         fontSize: 12,
@@ -701,7 +709,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Cooldown de segurança ativo: próximo quiz em $cooldownText min.',
+                      'Aguarde $cooldownText min para gerar o próximo quiz.',
                       style: TextStyle(
                         color: nb.ink,
                         fontSize: 12,
@@ -721,8 +729,8 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                 Flexible(
                   child: Text(
                     isVip
-                        ? 'Geração rápida disponível (0 cristais) • Cooldown: 3m'
-                        : 'Geração rápida disponível (5 cristais) • Cooldown: 6m',
+                        ? 'Pronto para gerar (grátis com VIP) • Espera: 3 min'
+                        : 'Pronto para gerar (5 cristais) • Espera: 6 min',
                     style: TextStyle(
                       color: nb.mutedInk,
                       fontSize: 12,
@@ -758,7 +766,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                'Modo Estudo Inteligente',
+                'Modo Estudo',
                 style: TextStyle(
                   fontSize: 17.5,
                   fontWeight: FontWeight.w900,
@@ -837,14 +845,14 @@ class _StudyModeScreenState extends State<StudyModeScreen>
         user.dailyAiAdQuizzesUsed < user.dailyAiAdQuizzesLimit;
 
     final String generateLabel = hasReachedLimit
-        ? 'Teto Diário Atingido (Volta Amanhã)'
+        ? 'Limite de Hoje Atingido'
         : isCooldown
-            ? 'Aguarde Cooldown (${study.getFormattedCooldown(user)})'
+            ? 'Aguarde (${study.getFormattedCooldown(user)})'
             : isVip
-                ? 'Gerar Quiz com IA (Grátis VIP)'
+                ? 'Gerar Quiz (Grátis VIP)'
                 : hasFreeTicket
-                    ? 'Gerar Quiz com IA (Grátis Ticket)'
-                    : 'Gerar Quiz com IA (5 Cristais)';
+                    ? 'Gerar Quiz (Ticket Grátis)'
+                    : 'Gerar Quiz (5 Cristais)';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(18),
@@ -871,47 +879,47 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Aprende mais rápido com o Tutor IA',
+                        'Tutor IA',
                         style: TextStyle(
                           color: nb.ink,
                           fontWeight: FontWeight.w900,
                           fontSize: 14.5,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
-                        'Carrega um PDF ou escolhe um tema. A IA cria o teste, flashcards 3D e explicações didáticas.',
+                        'Tire dúvidas sobre o tema ou PDF no chat.',
                         style: TextStyle(
                           color: nb.mutedInk,
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      NeoPill(
-                        label: 'Abrir Tutor Guiado (Chat)',
-                        icon: Icons.chat_bubble_outline_rounded,
-                        backgroundColor: AppColors.accentSky,
-                        textColor: AppColors.onBrightInk,
-                        iconColor: AppColors.onBrightInk,
-                        onTap: () {
-                          final topic = _topicController.text.trim().isNotEmpty
-                              ? _topicController.text.trim()
-                              : 'Qualquer Matéria';
-                          final notes = _contentController.text.trim();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => StudyTutorScreen(
-                                topic: topic,
-                                contextText: notes,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
                     ],
                   ),
+                ),
+                const SizedBox(width: 8),
+                NeoPill(
+                  label: 'Abrir Chat',
+                  icon: Icons.chat_bubble_outline_rounded,
+                  backgroundColor: AppColors.accentSky,
+                  textColor: AppColors.onBrightInk,
+                  iconColor: AppColors.onBrightInk,
+                  onTap: () {
+                    final topic = _topicController.text.trim().isNotEmpty
+                        ? _topicController.text.trim()
+                        : 'Qualquer Matéria';
+                    final notes = _contentController.text.trim();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => StudyTutorScreen(
+                          topic: topic,
+                          contextText: notes,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -941,10 +949,10 @@ class _StudyModeScreenState extends State<StudyModeScreen>
             const SizedBox(height: 12),
             NeoButton(
               label: user.freeAiQuizTickets > 0
-                  ? 'Tens ${user.freeAiQuizTickets} Quiz IA Grátis pronto! (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})'
+                  ? 'Usar Quiz Grátis (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})'
                   : (user.dailyAiAdQuizzesUsed >= user.dailyAiAdQuizzesLimit)
-                      ? 'Limite diário por anúncios atingido (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})'
-                      : 'Ver Anúncio (${user.aiAdProgress}/${user.aiAdRequired}) → Quiz Grátis (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})',
+                      ? 'Limite por anúncio atingido hoje (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})'
+                      : 'Ver anúncio (${user.aiAdProgress}/${user.aiAdRequired}) • Quiz grátis (${user.dailyAiAdQuizzesUsed}/${user.dailyAiAdQuizzesLimit})',
               icon: Icons.play_circle_fill_rounded,
               variant: NeoButtonVariant.mint,
               fullWidth: true,
@@ -967,30 +975,43 @@ class _StudyModeScreenState extends State<StudyModeScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Modelos Prontos de Estudo (1 Clique)',
-          style: TextStyle(
-            color: nb.ink,
-            fontWeight: FontWeight.w900,
-            fontSize: 14,
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: studyPresets.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final p = studyPresets[index];
-              return NeoPill(
-                label: p['name']!,
-                backgroundColor: nb.surface,
-                textColor: nb.ink,
-                onTap: () => _applyPreset(p),
-              );
-            },
+        NeoCard(
+          padding: EdgeInsets.zero,
+          backgroundColor: nb.surface,
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              title: Text(
+                'Exemplos rápidos',
+                style: TextStyle(
+                  color: nb.ink,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                ),
+              ),
+              children: [
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: studyPresets.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final p = studyPresets[index];
+                      return NeoPill(
+                        label: p['name']!,
+                        backgroundColor: nb.surfaceAlt,
+                        textColor: nb.ink,
+                        onTap: () => _applyPreset(p),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -1015,7 +1036,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _selectedPdfName ?? 'Gerar direto de um PDF (Opcional)',
+                      _selectedPdfName ?? 'Gerar direto de um PDF (opcional)',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1027,8 +1048,8 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                     const SizedBox(height: 2),
                     Text(
                       _selectedPdfBytes != null
-                          ? '${(_selectedPdfBytes!.length / 1024).toStringAsFixed(1)} KB anexado • A IA lerá o documento'
-                          : 'Carrega sebentas, apostilas ou slides até 25 MB',
+                          ? '${(_selectedPdfBytes!.length / 1024).toStringAsFixed(1)} KB anexado • Pronto para gerar'
+                          : 'PDFs, apostilas ou slides até 25 MB',
                       style: TextStyle(
                         color: nb.mutedInk,
                         fontWeight: FontWeight.w600,
@@ -1073,9 +1094,9 @@ class _StudyModeScreenState extends State<StudyModeScreen>
         NeoInputField(
           controller: _contentController,
           maxLines: 4,
-          labelText: 'Texto / Anotações (Opcional)',
+          labelText: 'Texto / Anotações (opcional)',
           hintText:
-              'Cole apontamentos de aula ou resumos (até $_maxTextChars chars)...',
+              'Cole resumos ou anotações da aula (até $_maxTextChars caracteres)...',
         ),
       ],
     );
@@ -1089,24 +1110,30 @@ class _StudyModeScreenState extends State<StudyModeScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Número de Questões',
-                style: TextStyle(
-                  color: nb.ink,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13.5,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Número de Questões',
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                  ),
                 ),
-              ),
-              NeoPill(
-                label: '15-30 Qs recomendadas',
-                backgroundColor: nb.pillGold,
-                textColor: nb.ink,
-                fontSize: 10.5,
-              ),
-            ],
+                NeoPill(
+                  label: '15–30 recomendadas',
+                  backgroundColor: nb.pillGold,
+                  textColor: nb.ink,
+                  fontSize: 10.5,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -1234,7 +1261,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Nenhum quiz de estudo gerado',
+                  'Nenhum quiz de estudo salvo',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: nb.ink,
@@ -1244,7 +1271,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Cria o teu primeiro quiz com IA na aba "Criar com IA" usando PDF ou qualquer matéria!',
+                  'Gere seu primeiro quiz na aba "Criar com IA" usando um PDF ou qualquer matéria.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: nb.mutedInk,
@@ -1397,6 +1424,39 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                     ),
                   ],
                 ),
+                if (quiz.shareCode != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: NeoButton(
+                          label: 'Jogar em Sala',
+                          icon: Icons.groups_rounded,
+                          variant: NeoButtonVariant.gold,
+                          fullWidth: true,
+                          height: 38,
+                          fontSize: 12,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          onPressed: () => _showPlayInRoomModal(context, quiz),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: NeoButton(
+                          label: 'Ranking',
+                          icon: Icons.leaderboard_rounded,
+                          variant: NeoButtonVariant.sky,
+                          fullWidth: true,
+                          height: 38,
+                          fontSize: 12,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          onPressed: () =>
+                              _showSharedRankingModal(context, quiz),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1443,7 +1503,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Revê e treina questões difíceis guardadas no estudo',
+                    'Revise questões difíceis que você salvou',
                     style: TextStyle(
                       color: nb.mutedInk,
                       fontWeight: FontWeight.w600,
@@ -1480,12 +1540,14 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                   iconSize: 18,
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  'Importar Quiz de Colega',
-                  style: TextStyle(
-                    color: nb.ink,
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w900,
+                Expanded(
+                  child: Text(
+                    'Importar Quiz de Colega',
+                    style: TextStyle(
+                      color: nb.ink,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
               ],
@@ -1533,7 +1595,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                 const LoadingLogo(size: 56),
                 const SizedBox(height: 18),
                 Text(
-                  'O Tutor IA está a analisar o conteúdo...',
+                  'Montando seu quiz...',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: nb.ink,
@@ -1543,7 +1605,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'A extrair conceitos, estruturar perguntas, gerar distratores e flashcards didáticos.',
+                  'Organizando perguntas, alternativas e flashcards do material.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: nb.mutedInk,
@@ -1554,6 +1616,257 @@ class _StudyModeScreenState extends State<StudyModeScreen>
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  void _showPlayInRoomModal(BuildContext context, CustomStudyQuiz quiz) {
+    final nb = context.nb;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: nb.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: nb.border, width: 2.2),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Jogar Quiz em Sala',
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              quiz.title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.accentPink,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 18),
+            NeoButton(
+              label: 'Criar Sala Duelo 1v1',
+              icon: Icons.flash_on_rounded,
+              variant: NeoButtonVariant.primary,
+              fullWidth: true,
+              height: 48,
+              onPressed: () {
+                Navigator.pop(ctx);
+                _createStudyRoom(quiz, GameMode.DUEL, 2, '/duel-lobby');
+              },
+            ),
+            const SizedBox(height: 10),
+            NeoButton(
+              label: 'Criar Sala Arena (Kahoot)',
+              icon: Icons.groups_rounded,
+              variant: NeoButtonVariant.gold,
+              fullWidth: true,
+              height: 48,
+              onPressed: () {
+                Navigator.pop(ctx);
+                _createStudyRoom(quiz, GameMode.KAHOOT, 10, '/kahoot-lobby');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _createStudyRoom(
+    CustomStudyQuiz quiz,
+    GameMode mode,
+    int maxPlayers,
+    String lobbyRoute,
+  ) async {
+    final auth = context.read<AuthProvider>();
+    final roomProv = context.read<RoomProvider>();
+    final catProv = context.read<CategoryProvider>();
+    final user = auth.currentUser;
+    if (user == null) {
+      AppSnackBar.showError(context, 'Faça login para criar uma sala.');
+      return;
+    }
+
+    if (catProv.categories.isEmpty) {
+      await catProv.loadCategories();
+    }
+    final catIds = catProv.categories.isNotEmpty
+        ? [catProv.categories.first.id]
+        : <int>[1];
+
+    final ok = await roomProv.createRoom(
+      roomName: quiz.title,
+      gameMode: mode,
+      difficulty: Difficulty.MEDIUM,
+      maxPlayers: maxPlayers,
+      questionTime: 20,
+      questionCount: quiz.questions.length.clamp(1, 30),
+      categoryIds: catIds,
+      assignmentType: 'CHOOSE',
+      categoryAssignmentMode: 'AUTO',
+      allowSpectators: true,
+      enableChat: true,
+      showRealTimeRanking: true,
+      allowReconnection: true,
+      hostId: int.tryParse(user.id) ?? 0,
+      studyShareCode: quiz.shareCode,
+    );
+
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pushNamed(context, lobbyRoute);
+    } else {
+      AppSnackBar.showError(
+        context,
+        roomProv.error ?? 'Não foi possível criar a sala.',
+      );
+    }
+  }
+
+  void _showSharedRankingModal(BuildContext context, CustomStudyQuiz quiz) {
+    final nb = context.nb;
+    final study = context.read<StudyQuizProvider>();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: nb.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: nb.border, width: 2.2),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Ranking do Quiz',
+              style: TextStyle(
+                color: nb.ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${quiz.title} • ${quiz.shareCode}',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: nb.mutedInk,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: study.getSharedQuizRanking(quiz.shareCode ?? ''),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: LoadingLogo(size: 44),
+                  );
+                }
+                final list = snapshot.data ?? [];
+                if (list.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Text(
+                      'Nenhuma pontuação registrada ainda neste quiz.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: nb.mutedInk,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  );
+                }
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: list.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final entry = list[i];
+                      final name = FormatUtils.formatPublicUsername(
+                        entry['username']?.toString(),
+                      );
+                      final score = entry['score'] ?? 0;
+                      final correct = entry['correctCount'] ?? 0;
+                      final total = entry['totalQuestions'] ?? 0;
+                      return NeoCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        backgroundColor: nb.surfaceAlt,
+                        child: Row(
+                          children: [
+                            NeoPill(
+                              label: '#${i + 1}',
+                              backgroundColor: i == 0
+                                  ? AppColors.accentGold
+                                  : nb.surface,
+                              textColor:
+                                  i == 0 ? AppColors.onBrightInk : nb.ink,
+                              tabularNumbers: true,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: nb.ink,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            if (total > 0) ...[
+                              Text(
+                                '$correct/$total',
+                                style: TextStyle(
+                                  color: nb.mutedInk,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              '$score pts',
+                              style: const TextStyle(
+                                color: AppColors.accentPink,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -1610,29 +1923,34 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Código de Acesso:',
-                          style: TextStyle(
-                            color: nb.mutedInk,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Código de Acesso:',
+                            style: TextStyle(
+                              color: nb.mutedInk,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          quiz.shareCode ?? 'N/A',
-                          style: TextStyle(
-                            color: nb.ink,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 17,
-                            letterSpacing: 1,
+                          const SizedBox(height: 2),
+                          Text(
+                            quiz.shareCode ?? 'N/A',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 17,
+                              letterSpacing: 1,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 10),
                     NeoButton(
                       label: 'Copiar',
                       icon: Icons.copy_rounded,
@@ -1644,7 +1962,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                         Navigator.pop(ctx);
                         AppSnackBar.showSuccess(
                           context,
-                          'Código ${quiz.shareCode} copiado! Envia para o teu amigo.',
+                          'Código ${quiz.shareCode} copiado! Envie para seu amigo.',
                         );
                       },
                     ),
@@ -1653,7 +1971,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
               ),
               const SizedBox(height: 14),
               Text(
-                'Teus amigos podem colar este código na aba "Meus Quizzes" para estudar a mesma matéria!',
+                'Seus amigos podem colar este código em "Meus Quizzes" para estudar a mesma matéria.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: nb.mutedInk,
@@ -1671,6 +1989,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
 
   Widget _buildMyManualsTab(BuildContext context) {
     final nb = context.nb;
+    final isVerySmall = MediaQuery.of(context).size.width < 360;
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -1679,27 +1998,33 @@ class _StudyModeScreenState extends State<StudyModeScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Os Meus Manuais',
-                style: TextStyle(
-                  color: nb.ink,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
+              Expanded(
+                child: Text(
+                  'Meus Manuais',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: isVerySmall ? 19 : 22,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               NeoButton(
                 label: 'Adicionar',
                 icon: Icons.add_rounded,
                 variant: NeoButtonVariant.mint,
                 height: 40,
                 fontSize: 13,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 onPressed: _pickManualFile,
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            'Carrega os teus manuais PDF, lê e gera quizzes diretamente a partir do texto que selecionares.',
+            'Envie seus PDFs, leia aqui e gere quizzes direto do texto.',
             style: TextStyle(
               color: nb.mutedInk,
               fontSize: 13.5,
@@ -1725,7 +2050,8 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            'Ainda não tens manuais.',
+                            'Nenhum manual salvo ainda.',
+                            textAlign: TextAlign.center,
                             style: TextStyle(
                               color: nb.ink,
                               fontSize: 16,
@@ -1734,7 +2060,7 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                           ),
                           const SizedBox(height: 14),
                           NeoButton(
-                            label: 'Carregar Primeiro Manual',
+                            label: 'Enviar Primeiro Manual',
                             icon: Icons.upload_file_rounded,
                             variant: NeoButtonVariant.primary,
                             onPressed: _pickManualFile,
@@ -1744,12 +2070,11 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                     ),
                   )
                 : GridView.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       crossAxisSpacing: 14,
                       mainAxisSpacing: 14,
-                      childAspectRatio: 0.68,
+                      childAspectRatio: isVerySmall ? 0.62 : 0.68,
                     ),
                     itemCount: _myManuals.length,
                     itemBuilder: (context, index) {
@@ -1836,6 +2161,8 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                                           fullWidth: true,
                                           height: 34,
                                           fontSize: 11.5,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6),
                                           onPressed: () {
                                             Navigator.push(
                                               context,
@@ -1858,6 +2185,8 @@ class _StudyModeScreenState extends State<StudyModeScreen>
                                           fullWidth: true,
                                           height: 34,
                                           fontSize: 11.5,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6),
                                           onPressed: () => _generateQuizFromManual(manual),
                                         ),
                                       ),

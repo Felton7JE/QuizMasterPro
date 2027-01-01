@@ -363,11 +363,15 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
                   childCount: bannerItems.length,
                 ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.65,
+                  mainAxisExtent: (228 *
+                          MediaQuery.textScalerOf(context)
+                              .scale(1.0)
+                              .clamp(1.0, 1.4))
+                      .ceilToDouble(),
                 ),
               ),
             ),
@@ -409,11 +413,15 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
                   childCount: emoteItems.length,
                 ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.84,
+                  mainAxisExtent: (182 *
+                          MediaQuery.textScalerOf(context)
+                              .scale(1.0)
+                              .clamp(1.0, 1.4))
+                      .ceilToDouble(),
                 ),
               ),
             ),
@@ -526,11 +534,15 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
                   childCount: frameItems.length,
                 ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.82,
+                  mainAxisExtent: (208 *
+                          MediaQuery.textScalerOf(context)
+                              .scale(1.0)
+                              .clamp(1.0, 1.4))
+                      .ceilToDouble(),
                 ),
               ),
             ),
@@ -976,7 +988,7 @@ class _StoreScreenState extends State<StoreScreen>
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Vantagens Exclusivas VIP:',
+                  'Vantagens do Passe VIP:',
                   style: TextStyle(
                     color: nb.ink,
                     fontWeight: FontWeight.w800,
@@ -984,11 +996,11 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
                 ),
                 const SizedBox(height: 8),
-                _buildVipPerkRow(Icons.auto_awesome_rounded, '10 Quizzes de Estudo IA por dia (0 Cristais)'),
-                _buildVipPerkRow(Icons.timer_outlined, 'Cooldown Ultrarrápido de apenas 3 minutos'),
-                _buildVipPerkRow(Icons.verified_rounded, 'Selo VIP Dourado oficial em todos os modos e rankings'),
-                _buildVipPerkRow(Icons.stars_rounded, 'Bónus de 2x XP e multiplicador de recompensas'),
-                _buildVipPerkRow(Icons.block_rounded, 'Livre de anúncios obrigatórios ao fim das partidas'),
+                _buildVipPerkRow(Icons.auto_awesome_rounded, 'Até 10 quizzes IA por dia sem gastar cristais'),
+                _buildVipPerkRow(Icons.timer_outlined, 'Espera reduzida de 3 minutos entre quizzes'),
+                _buildVipPerkRow(Icons.verified_rounded, 'Selo VIP dourado no perfil e nos rankings'),
+                _buildVipPerkRow(Icons.stars_rounded, 'XP em dobro nas partidas'),
+                _buildVipPerkRow(Icons.block_rounded, 'Sem anúncios após as partidas'),
                 const SizedBox(height: 16),
                 if (isVip)
                   const SizedBox(
@@ -1039,24 +1051,21 @@ class _StoreScreenState extends State<StoreScreen>
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          _buildReferralCard(user, auth),
-          const SizedBox(height: 16),
-          _buildPromoCodeCard(context, auth),
-          const SizedBox(height: 20),
-          _buildCrystalToCoinConverterCard(context, auth),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Pacotes de Cristais Mágicos',
-                style: TextStyle(
-                  color: nb.ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+              Expanded(
+                child: Text(
+                  'Pacotes de Cristais',
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               NeoPill(
                 label: '💎 $crystals',
                 backgroundColor: AppColors.accentSky,
@@ -1144,6 +1153,46 @@ class _StoreScreenState extends State<StoreScreen>
               ),
             );
           }),
+          const SizedBox(height: 12),
+          NeoCard(
+            padding: EdgeInsets.zero,
+            backgroundColor: nb.surface,
+            child: Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                leading: const NeoIconTile(
+                  icon: Icons.tune_rounded,
+                  backgroundColor: AppColors.accentSky,
+                  size: 36,
+                  iconSize: 18,
+                ),
+                title: Text(
+                  'Mais opções',
+                  style: TextStyle(
+                    color: nb.ink,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                subtitle: Text(
+                  'Convites, códigos e converter cristais',
+                  style: TextStyle(
+                    color: nb.mutedInk,
+                    fontSize: 11.5,
+                  ),
+                ),
+                children: [
+                  _buildCrystalToCoinConverterCard(context, auth),
+                  const SizedBox(height: 12),
+                  _buildReferralCard(user, auth),
+                  const SizedBox(height: 12),
+                  _buildPromoCodeCard(context, auth),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
         ],
       ),
@@ -1219,7 +1268,7 @@ class _StoreScreenState extends State<StoreScreen>
           ),
           const SizedBox(height: 12),
           Text(
-            'Partilha o teu código único com colegas. Quando eles se cadastrarem e resgatarem o teu código, vocês dois ganham!',
+            'Compartilhe seu código com amigos. Quando se cadastrarem e usarem o código, vocês dois ganham.',
             style: TextStyle(color: nb.mutedInk, fontSize: 12, height: 1.4),
           ),
           const SizedBox(height: 14),
@@ -1233,30 +1282,35 @@ class _StoreScreenState extends State<StoreScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'TEU CÓDIGO DE CONVITE',
-                      style: TextStyle(
-                        color: nb.mutedInk,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SEU CÓDIGO DE CONVITE',
+                        style: TextStyle(
+                          color: nb.mutedInk,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      referralCode,
-                      style: TextStyle(
-                        color: nb.ink,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2,
+                      const SizedBox(height: 2),
+                      Text(
+                        referralCode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 NeoButton(
                   label: 'Copiar',
                   icon: Icons.copy_rounded,
@@ -1276,22 +1330,27 @@ class _StoreScreenState extends State<StoreScreen>
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Progresso: $inCycle/5 convites',
-                style: TextStyle(color: nb.ink, fontSize: 12, fontWeight: FontWeight.w800),
-              ),
-              Text(
-                'Faltam $needed para +15 💎',
-                style: const TextStyle(
-                  color: AppColors.accentSky,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'Progresso: $inCycle/5 convites',
+                  style: TextStyle(color: nb.ink, fontSize: 12, fontWeight: FontWeight.w800),
                 ),
-              ),
-            ],
+                Text(
+                  'Faltam $needed para +15 💎',
+                  style: const TextStyle(
+                    color: AppColors.accentSky,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           Container(
@@ -1365,7 +1424,7 @@ class _StoreScreenState extends State<StoreScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Insere o código de convite fornecido pelo teu amigo para receberes 5 Cristais Mágicos de boas-vindas!',
+                'Digite o código de convite de um amigo para ganhar 5 cristais.',
                 style: TextStyle(color: nb.mutedInk, fontSize: 13),
               ),
               const SizedBox(height: 14),
@@ -1428,7 +1487,7 @@ class _StoreScreenState extends State<StoreScreen>
               style: TextStyle(color: nb.ink, fontSize: 18, fontWeight: FontWeight.w800),
             ),
             content: Text(
-              'Precisas de 50 Cristais para desbloquear o status VIP.\nTens atualmente ${user.crystals} Cristais.',
+              'Você precisa de 50 cristais para liberar o VIP.\nSaldo atual: ${user.crystals} cristais.',
               style: TextStyle(color: nb.mutedInk),
             ),
             actions: [
@@ -1459,7 +1518,7 @@ class _StoreScreenState extends State<StoreScreen>
             style: TextStyle(color: nb.ink, fontSize: 18, fontWeight: FontWeight.w800),
           ),
           content: Text(
-            'Desejas gastar 50 Cristais para ativar permanentemente o teu Passe VIP Meu Quiz +?',
+            'Quer usar 50 cristais para ativar o Passe VIP no Meu Quiz +?',
             style: TextStyle(color: nb.mutedInk),
           ),
           actions: [
@@ -1480,10 +1539,10 @@ class _StoreScreenState extends State<StoreScreen>
                 if (success) {
                   AppSnackBar.showReward(
                     context,
-                    'Parabéns! O teu Status VIP foi ativado permanentemente!',
+                    'Passe VIP ativado!',
                   );
                 } else {
-                  AppSnackBar.showError(context, 'Erro ao ativar VIP. Tenta novamente mais tarde.');
+                  AppSnackBar.showError(context, 'Erro ao ativar VIP. Tente novamente mais tarde.');
                 }
               },
             ),
@@ -1533,10 +1592,6 @@ class _StoreScreenState extends State<StoreScreen>
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
-                      'Troque Cristais por Moedas com bónus nos pacotes maiores',
-                      style: TextStyle(color: nb.mutedInk, fontSize: 12),
-                    ),
                   ],
                 ),
               ),
@@ -1547,11 +1602,15 @@ class _StoreScreenState extends State<StoreScreen>
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: packs.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
-              childAspectRatio: 1.75,
+              mainAxisExtent: (86 *
+                      MediaQuery.textScalerOf(context)
+                          .scale(1.0)
+                          .clamp(1.0, 1.4))
+                  .ceilToDouble(),
             ),
             itemBuilder: (ctx, idx) {
               final pack = packs[idx];
@@ -1569,7 +1628,7 @@ class _StoreScreenState extends State<StoreScreen>
                   if (!canAfford) {
                     AppSnackBar.showError(
                       context,
-                      'Cristais insuficientes. Precisas de $crystalsCost Cristais.',
+                      'Cristais insuficientes. Você precisa de $crystalsCost cristais.',
                     );
                     return;
                   }
@@ -1626,16 +1685,21 @@ class _StoreScreenState extends State<StoreScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '🪙 $coinsGain',
-                          style: TextStyle(
-                            color: nb.ink,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        Flexible(
+                          child: Text(
+                            '🪙 $coinsGain',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: nb.ink,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
-                        if (badge.isNotEmpty)
+                        if (badge.isNotEmpty) ...[
+                          const SizedBox(width: 4),
                           NeoPill(
                             label: badge,
                             backgroundColor:
@@ -1644,6 +1708,7 @@ class _StoreScreenState extends State<StoreScreen>
                             fontSize: 9,
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -1694,14 +1759,6 @@ class _StoreScreenState extends State<StoreScreen>
                         color: nb.ink,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      'Ganhe cristais via desenvolvedor ou eventos',
-                      style: TextStyle(
-                        color: nb.mutedInk,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],

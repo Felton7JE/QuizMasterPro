@@ -55,7 +55,9 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     if (widget.initialMode == 'duel') {
       _maxPlayers = 2;
     }
-    _roomNameController.text = 'Quiz em Equipe - Teste';
+    _roomNameController.text = _selectedMode == 'duel'
+        ? 'Duelo 1v1'
+        : (_selectedMode == 'kahoot' ? 'Arena Quiz' : 'Sala em Equipe');
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<CategoryProvider>(context, listen: false).loadCategories();

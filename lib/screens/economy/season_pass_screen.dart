@@ -269,7 +269,7 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Ao ativar o Passe VIP, você desbloqueia a trilha de recompensas exclusivas, 10 quizzes IA por dia e dobra seus prêmios!',
+                'Libere as recompensas VIP da temporada, 10 quizzes IA por dia e prêmios em dobro.',
                 style: TextStyle(color: nb.mutedInk, fontSize: 13, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 14),
@@ -280,7 +280,13 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Compra direta:', style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w600)),
+                    Expanded(
+                      child: Text(
+                        'Compra direta:',
+                        style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     NeoPill(
                       label: vipPrice,
                       backgroundColor: AppColors.accentGold,
@@ -298,7 +304,13 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Ou com Cristais:', style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w600)),
+                    Expanded(
+                      child: Text(
+                        'Ou com Cristais:',
+                        style: TextStyle(color: nb.mutedInk, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     const NeoPill(
                       label: '💎 $vipCrystalCost Cristais',
                       backgroundColor: AppColors.accentSky,

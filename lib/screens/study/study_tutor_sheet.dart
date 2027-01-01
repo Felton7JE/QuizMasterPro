@@ -163,9 +163,9 @@ class _StudyTutorPanelState extends State<StudyTutorPanel> {
   final ScrollController _scrollController = ScrollController();
   final List<TutorChatMessage> _messages = [];
   List<String> _suggestions = [
-    'Explica de forma mais simples',
-    'Dá um exemplo prático',
-    'Faz-me uma pergunta-teste',
+    'Explique de forma mais simples',
+    'Dê um exemplo prático',
+    'Faça uma pergunta de teste',
   ];
   String _selectedMode = 'SOCRATIC';
   bool _isSending = false;
@@ -184,7 +184,7 @@ class _StudyTutorPanelState extends State<StudyTutorPanel> {
         TutorChatMessage(
           role: 'assistant',
           content:
-              'Olá! Estou aqui para te guiar em "${widget.topic}". O que queres compreender melhor passo a passo?',
+              'Sobre "${widget.topic}", qual parte você quer revisar ou praticar agora?',
         ),
       );
     }

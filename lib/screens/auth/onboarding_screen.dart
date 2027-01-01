@@ -20,9 +20,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     {
       'title': 'Bem-vindo ao',
       'subtitle': 'MeuQuiz+',
-      'tag': 'ARENA DE CONHECIMENTO',
+      'tag': 'BEM-VINDO',
       'description':
-          'Testa a tua mente, completa missões diárias, sobe no pódio e mostra quem domina cada tema.',
+          'Responda quizzes, suba no ranking e complete missões todos os dias.',
       'icon': Icons.emoji_events_rounded,
       'color': AppColors.accentGold,
     },
@@ -31,25 +31,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'subtitle': 'Estudo com IA',
       'tag': 'JORNADA + FLASHCARDS',
       'description':
-          'Avança no mapa enfrentando bosses ou envia resumos e PDFs para gerar flashcards e quizzes.',
+          'Enfrente chefes no mapa solo ou gere flashcards e quizzes com seus PDFs.',
       'icon': Icons.map_rounded,
       'color': AppColors.accentMint,
     },
     {
       'title': 'Duelos ao Vivo &',
       'subtitle': 'Salas com Amigos',
-      'tag': '1V1 · EQUIPA · ARENA',
+      'tag': '1V1 · EQUIPE · ARENA',
       'description':
-          'Cria salas com código PIN, desafia amigos em 1v1 ou participa de partidas simultâneas até 20 pessoas.',
+          'Crie salas com código e jogue em 1v1, equipe ou arena com até 20 pessoas.',
       'icon': Icons.public_rounded,
       'color': AppColors.accentSky,
     },
     {
-      'title': 'Coleciona Selos,',
+      'title': 'Colecione Selos,',
       'subtitle': 'Moedas & VIP',
       'tag': 'PERSONALIZAÇÃO',
       'description':
-          'Desbloqueia avatares, títulos e molduras na Loja e ativa o Passe da Temporada.',
+          'Libere avatares, títulos e molduras na Loja e suba no Passe da Temporada.',
       'icon': Icons.storefront_rounded,
       'color': AppColors.accentPink,
     },
@@ -109,114 +109,125 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 itemBuilder: (context, index) {
                   final slide = _slides[index];
                   final color = slide['color'] as Color;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 16,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        NeoCard(
-                          backgroundColor: color,
-                          borderRadius: 26,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 28,
-                            vertical: 34,
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: (constraints.maxHeight - 32)
+                                .clamp(0.0, double.infinity),
                           ),
                           child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Container(
-                                width: 92,
-                                height: 92,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(24),
-                                  border: Border.all(
-                                    color: AppColors.onBrightInk,
-                                    width: 2,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: AppColors.onBrightInk,
-                                      offset: Offset(3, 4),
-                                      blurRadius: 0,
+                              NeoCard(
+                                backgroundColor: color,
+                                borderRadius: 26,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 28,
+                                  vertical: 30,
+                                ),
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      width: 84,
+                                      height: 84,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(24),
+                                        border: Border.all(
+                                          color: AppColors.onBrightInk,
+                                          width: 2,
+                                        ),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: AppColors.onBrightInk,
+                                            offset: Offset(3, 4),
+                                            blurRadius: 0,
+                                          ),
+                                        ],
+                                      ),
+                                      child: Icon(
+                                        slide['icon'] as IconData,
+                                        size: 44,
+                                        color: AppColors.onBrightInk,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        border: Border.all(
+                                          color: AppColors.onBrightInk,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        slide['tag'] as String,
+                                        style: const TextStyle(
+                                          color: AppColors.onBrightInk,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
-                                child: Icon(
-                                  slide['icon'] as IconData,
-                                  size: 48,
-                                  color: AppColors.onBrightInk,
+                              ),
+                              const SizedBox(height: 24),
+                              Text(
+                                slide['title'] as String,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: nb.mutedInk,
                                 ),
                               ),
-                              const SizedBox(height: 18),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: AppColors.onBrightInk,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Text(
-                                  slide['tag'] as String,
-                                  style: const TextStyle(
-                                    color: AppColors.onBrightInk,
-                                    fontSize: 10.5,
+                              const SizedBox(height: 4),
+                              if (index == 0)
+                                const AppLogoText(
+                                  fontSize: 28,
+                                  textAlign: TextAlign.center,
+                                )
+                              else
+                                Text(
+                                  slide['subtitle'] as String,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 28,
                                     fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.6,
+                                    color: nb.ink,
+                                    letterSpacing: -0.5,
                                   ),
+                                ),
+                              const SizedBox(height: 12),
+                              Text(
+                                slide['description'] as String,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  color: nb.mutedInk,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.45,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 30),
-                        Text(
-                          slide['title'] as String,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: nb.mutedInk,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        if (index == 0)
-                          const AppLogoText(
-                            fontSize: 28,
-                            textAlign: TextAlign.center,
-                          )
-                        else
-                          Text(
-                            slide['subtitle'] as String,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              color: nb.ink,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        const SizedBox(height: 14),
-                        Text(
-                          slide['description'] as String,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            color: nb.mutedInk,
-                            fontWeight: FontWeight.w600,
-                            height: 1.45,
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   );
                 },
               ),

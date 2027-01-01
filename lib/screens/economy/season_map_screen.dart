@@ -334,28 +334,37 @@ class _SeasonMapScreenState extends State<SeasonMapScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (data != null)
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        NeoPill(
-                          label: 'Lvl ${data.currentLevel}',
-                          icon: Icons.star_rounded,
-                          backgroundColor: AppColors.accentGold,
-                          textColor: AppColors.onBrightInk,
-                          iconColor: AppColors.onBrightInk,
-                          tabularNumbers: true,
-                        ),
-                        NeoPill(
-                          label: '${data.seasonPoints} PTs',
-                          icon: Icons.bolt_rounded,
-                          backgroundColor: AppColors.accentSky,
-                          textColor: AppColors.onBrightInk,
-                          iconColor: AppColors.onBrightInk,
-                          tabularNumbers: true,
-                        ),
-                      ],
+                  if (data != null) ...[
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.of(context).size.width * 0.52,
+                      ),
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          NeoPill(
+                            label: 'Lvl ${data.currentLevel}',
+                            icon: Icons.star_rounded,
+                            backgroundColor: AppColors.accentGold,
+                            textColor: AppColors.onBrightInk,
+                            iconColor: AppColors.onBrightInk,
+                            tabularNumbers: true,
+                          ),
+                          NeoPill(
+                            label: '${data.seasonPoints} PTs',
+                            icon: Icons.bolt_rounded,
+                            backgroundColor: AppColors.accentSky,
+                            textColor: AppColors.onBrightInk,
+                            iconColor: AppColors.onBrightInk,
+                            tabularNumbers: true,
+                          ),
+                        ],
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),

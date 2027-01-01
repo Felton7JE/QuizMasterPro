@@ -11,8 +11,6 @@ class OnlineModesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nb = context.nb;
-    final width = MediaQuery.of(context).size.width;
-    final crossAxisCount = width > 600 ? 2 : 1;
 
     return NeoScaffold(
       //bottomNavigationBar: const AppBottomNavBar(),
@@ -49,18 +47,12 @@ class OnlineModesScreen extends StatelessWidget {
               onPressed: () => Navigator.pushNamed(context, '/join-room'),
             ),
             const SizedBox(height: 18),
-            GridView.count(
-              crossAxisCount: crossAxisCount,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: width > 600 ? 1.08 : 1.38,
-              children: const [
+            const GameModeGrid(
+              children: [
                 GameModeCard(
                   icon: Icons.group_rounded,
-                  title: 'Modo Equipa',
-                  description: 'Equipas de até 16 jogadores em várias categorias.',
+                  title: 'Modo Equipe',
+                  description: 'Equipes de até 16 jogadores em várias categorias.',
                   players: '4-16',
                   duration: '15-30m',
                   categories: 'Livre',
@@ -70,7 +62,7 @@ class OnlineModesScreen extends StatelessWidget {
                 GameModeCard(
                   icon: Icons.flash_on_rounded,
                   title: 'Duelo 1v1',
-                  description: 'Confronto direto de velocidade e conhecimento.',
+                  description: 'Disputa direta de velocidade e acerto.',
                   players: '2',
                   duration: '5-15m',
                   categories: 'Livre',

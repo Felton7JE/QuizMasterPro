@@ -91,7 +91,7 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
                             const SizedBox(width: 14),
                             Expanded(
                               child: Text(
-                                'A nossa IA vai gerar um roteiro de estudo diário personalizado para ti.',
+                                'Monte um roteiro diário por tema para organizar seus estudos.',
                                 style: TextStyle(
                                   color: nb.ink,
                                   fontSize: 13.5,
@@ -104,7 +104,7 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
                       ),
                       const SizedBox(height: 22),
                       Text(
-                        'Qual é o tema que queres estudar?',
+                        'Qual tema você quer estudar?',
                         style: TextStyle(
                           color: nb.ink,
                           fontWeight: FontWeight.w900,
@@ -122,14 +122,17 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Quantos dias queres estudar?',
-                            style: TextStyle(
-                              color: nb.ink,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 14.5,
+                          Expanded(
+                            child: Text(
+                              'Quantos dias de estudo?',
+                              style: TextStyle(
+                                color: nb.ink,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 14.5,
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           NeoPill(
                             label: '$_days dias',
                             backgroundColor: AppColors.accentGold,
@@ -202,7 +205,7 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
               const LoadingLogo(size: 64),
               const SizedBox(height: 20),
               Text(
-                'A IA está a criar o teu plano perfeito...',
+                'Montando seu plano de estudo...',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: nb.ink,
@@ -212,7 +215,7 @@ class _CreateStudyPlanScreenState extends State<CreateStudyPlanScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Isto pode demorar alguns segundos.',
+                'Aguarde alguns segundos.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: nb.mutedInk,

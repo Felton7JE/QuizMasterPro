@@ -636,9 +636,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               subtitle: Text(
-                themeProvider.isDarkMode
-                    ? 'Tema carvão editorial ativo'
-                    : 'Tema creme editorial ativo',
+                themeProvider.isDarkMode ? 'Ativado' : 'Desativado',
                 style: TextStyle(color: nb.mutedInk, fontSize: 12),
               ),
               secondary: Icon(
@@ -876,14 +874,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: nb.mutedInk,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: nb.mutedInk,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       '$percent%',
                       style: const TextStyle(

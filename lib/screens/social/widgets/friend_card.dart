@@ -85,57 +85,74 @@ class FriendCard extends StatelessWidget {
         onTap: () => _showProfileModal(context),
         child: Row(
           children: [
-            Stack(
-              children: [
-                CosmeticAvatar(
-                  radius: 24,
-                  avatarUrl: friend.avatar,
-                  username: displayName,
-                  isVip: false,
-                ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color:
-                          friend.isOnline ? AppColors.accentMint : nb.mutedInk,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: nb.surface, width: 2),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 14),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayName,
-                    style: TextStyle(
-                      color: nb.ink,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15.5,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              child: Semantics(
+                button: true,
+                label:
+                    'Ver perfil de $displayName, nível ${friend.level}, ${friend.currentLeague}',
+                onTap: () => _showProfileModal(context),
+                child: ExcludeSemantics(
+                  child: Row(
+                    children: [
+                      Stack(
+                        children: [
+                          CosmeticAvatar(
+                            radius: 24,
+                            avatarUrl: friend.avatar,
+                            username: displayName,
+                            isVip: false,
+                          ),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: friend.isOnline
+                                    ? AppColors.accentMint
+                                    : nb.mutedInk,
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: nb.surface, width: 2),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayName,
+                              style: TextStyle(
+                                color: nb.ink,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Nível ${friend.level} • ${friend.currentLeague}',
+                              style: TextStyle(
+                                color: nb.mutedInk,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Nível ${friend.level} • ${friend.currentLeague}',
-                    style: TextStyle(
-                      color: nb.mutedInk,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Semantics(
               button: true,
               label: 'Remover $displayName dos amigos',

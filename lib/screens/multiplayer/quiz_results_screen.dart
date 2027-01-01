@@ -1442,7 +1442,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
             backgroundColor: nb.background,
             items: [
               NeoStatItem(
-                label: 'ACURÁCIA',
+                label: 'PRECISÃO',
                 value: '${_accuracy.toStringAsFixed(1)}%',
                 icon: Icons.track_changes_rounded,
                 accentColor: AppColors.accentMint,
@@ -1486,7 +1486,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen>
           Row(
             children: [
               Text(
-                'Acurácia',
+                'Precisão',
                 style: TextStyle(
                   fontSize: isSmallScreen ? 13 : 15,
                   color: nb.mutedInk,

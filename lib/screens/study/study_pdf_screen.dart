@@ -58,61 +58,67 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
     final overlayState = Overlay.of(context);
     _overlayEntry = OverlayEntry(
       builder: (context) {
+        final screenSize = MediaQuery.of(context).size;
         double top = details.globalSelectedRegion!.top - 64;
         if (top < kToolbarHeight + 20) {
           top = details.globalSelectedRegion!.bottom + 10;
         }
+        final maxLeft = (screenSize.width - 250).clamp(12.0, double.infinity);
 
         return Positioned(
           top: top,
-          left: details.globalSelectedRegion!.left.clamp(12.0, 220.0),
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: nb.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: nb.border, width: 2),
-                boxShadow: nb.cardShadow(),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextButton.icon(
-                    icon: const Icon(Icons.quiz_rounded,
-                        color: AppColors.accentPink, size: 19),
-                    label: Text(
-                      'Gerar Quiz',
-                      style: TextStyle(
-                        color: nb.ink,
-                        fontWeight: FontWeight.w800,
+          left: details.globalSelectedRegion!.left.clamp(12.0, maxLeft),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: screenSize.width - 24),
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: nb.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: nb.border, width: 2),
+                  boxShadow: nb.cardShadow(),
+                ),
+                child: Wrap(
+                  spacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      icon: const Icon(Icons.quiz_rounded,
+                          color: AppColors.accentPink, size: 19),
+                      label: Text(
+                        'Gerar Quiz',
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
+                      onPressed: () {
+                        _hideSelectionMenu();
+                        _pdfViewerController.clearSelection();
+                        _generateFromSelection(isSummary: false);
+                      },
                     ),
-                    onPressed: () {
-                      _hideSelectionMenu();
-                      _pdfViewerController.clearSelection();
-                      _generateFromSelection(isSummary: false);
-                    },
-                  ),
-                  Container(width: 1.5, height: 22, color: nb.border),
-                  TextButton.icon(
-                    icon: const Icon(Icons.menu_book_rounded,
-                        color: AppColors.accentMint, size: 19),
-                    label: Text(
-                      'Resumir',
-                      style: TextStyle(
-                        color: nb.ink,
-                        fontWeight: FontWeight.w800,
+                    TextButton.icon(
+                      icon: const Icon(Icons.menu_book_rounded,
+                          color: AppColors.accentMint, size: 19),
+                      label: Text(
+                        'Resumir',
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
+                      onPressed: () {
+                        _hideSelectionMenu();
+                        _pdfViewerController.clearSelection();
+                        _generateFromSelection(isSummary: true);
+                      },
                     ),
-                    onPressed: () {
-                      _hideSelectionMenu();
-                      _pdfViewerController.clearSelection();
-                      _generateFromSelection(isSummary: true);
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -319,7 +325,7 @@ class _StudyPdfScreenState extends State<StudyPdfScreen> {
                         const LoadingLogo(size: 72),
                         const SizedBox(height: 18),
                         Text(
-                          'A IA está a ler e a preparar o conteúdo...\nIsto pode demorar alguns segundos.',
+                          'Preparando conteúdo do PDF...\nAguarde alguns segundos.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: nb.ink,

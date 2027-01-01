@@ -82,7 +82,11 @@ class _MenuScreenState extends State<MenuScreen> {
     return NeoScaffold(
       appBar: NeoAppBar(
         showBack: false,
-        titleWidget: const AppLogoText(fontSize: 19),
+        titleWidget: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: AppLogoText(fontSize: 19),
+        ),
         actions: [
           NeoPill(
             label: themeProvider.isDarkMode ? 'Noite' : 'Dia',
@@ -193,7 +197,7 @@ class _MenuScreenState extends State<MenuScreen> {
         'Flashcards & PDFs',
         Icons.school_rounded,
         AppColors.accentLime,
-        '/study_modes',
+        '/study-mode',
       ),
       (
         'Modo Livre',
@@ -220,11 +224,13 @@ class _MenuScreenState extends State<MenuScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: modes.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.32,
+            mainAxisExtent: (118 *
+                    MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5))
+                .ceilToDouble(),
           ),
           itemBuilder: (context, index) {
             final (title, subtitle, icon, color, route) = modes[index];

@@ -708,7 +708,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 1.15,
+              mainAxisExtent: (116 *
+                      MediaQuery.textScalerOf(context)
+                          .scale(1.0)
+                          .clamp(1.0, 1.4))
+                  .ceilToDouble(),
               children: children,
             ),
           ],
@@ -1514,7 +1518,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 backgroundColor: nb.surface,
                 child: Center(
                   child: Text(
-                    'Ainda não jogaste nenhuma partida.',
+                    'Você ainda não jogou nenhuma partida.',
                     style: TextStyle(
                       color: nb.mutedInk,
                       fontWeight: FontWeight.w700,

@@ -108,6 +108,7 @@ class _SocialScreenState extends State<SocialScreen>
         title: 'Social',
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: MediaQuery.of(context).size.width < 420,
           indicatorColor: AppColors.accentPink,
           indicatorWeight: 3,
           labelColor: nb.ink,
@@ -388,6 +389,8 @@ class _SocialScreenState extends State<SocialScreen>
                                             ),
                                             NeoButton(
                                               label: 'Adicionar',
+                                              semanticLabel:
+                                                  'Adicionar $publicName aos amigos',
                                               variant: NeoButtonVariant.primary,
                                               height: 38,
                                               fontSize: 12.5,

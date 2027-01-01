@@ -10,8 +10,6 @@ class SoloModesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nb = context.nb;
-    final width = MediaQuery.of(context).size.width;
-    final crossAxisCount = width > 600 ? 2 : 1;
 
     return NeoScaffold(
       //bottomNavigationBar: const AppBottomNavBar(),
@@ -22,7 +20,7 @@ class SoloModesScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Aventura a Solo',
+              'Aventura Solo',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
@@ -31,7 +29,7 @@ class SoloModesScreen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Jogue no seu ritmo, derrote bosses e avance no passe da temporada.',
+              'Jogue no seu ritmo, derrote chefes e avance no passe da temporada.',
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
@@ -39,18 +37,12 @@ class SoloModesScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            GridView.count(
-              crossAxisCount: crossAxisCount,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: width > 600 ? 1.08 : 1.38,
-              children: const [
+            const GameModeGrid(
+              children: [
                 GameModeCard(
                   icon: Icons.map_rounded,
                   title: 'Aventura Solo',
-                  description: 'Enfrente bosses e passe níveis no mapa',
+                  description: 'Enfrente chefes e avance níveis no mapa',
                   players: 'Solo',
                   duration: 'Sem limite',
                   categories: 'Todas',
@@ -60,21 +52,12 @@ class SoloModesScreen extends StatelessWidget {
                 GameModeCard(
                   icon: Icons.workspace_premium_rounded,
                   title: 'Passe da Temporada',
-                  description: 'Desbloqueie recompensas exclusivas',
+                  description: 'Libere prêmios e fases temáticas',
                   players: 'Solo',
                   duration: 'Temporada',
                   categories: 'Temática',
                   badge: 'Evento',
                   gameMode: 'season',
-                ),
-                GameModeCard(
-                  icon: Icons.quiz_rounded,
-                  title: 'Modo Livre',
-                  description: 'Treino infinito, sobrevivência e tempo',
-                  players: 'Solo',
-                  duration: 'Infinito',
-                  categories: 'Livre',
-                  gameMode: 'free',
                 ),
               ],
             ),

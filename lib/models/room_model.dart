@@ -289,6 +289,7 @@ class CreateRoomRequest {
   final bool allowReconnection;
   final int? entryFee;
   final int hostId; // Changed from String to int
+  final String? studyShareCode;
 
   CreateRoomRequest({
     required this.roomName,
@@ -308,6 +309,7 @@ class CreateRoomRequest {
     required this.allowReconnection,
     this.entryFee,
     required this.hostId,
+    this.studyShareCode,
   });
 
   Map<String, dynamic> toJson() {
@@ -329,6 +331,8 @@ class CreateRoomRequest {
       'allowReconnection': allowReconnection,
       'entryFee': entryFee,
       'hostId': hostId,
+      if (studyShareCode != null && studyShareCode!.isNotEmpty)
+        'studyShareCode': studyShareCode,
     };
   }
 }

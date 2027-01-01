@@ -97,15 +97,17 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Detalhes da Sala',
-                      style: TextStyle(
-                        color: nb.ink,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                    Expanded(
+                      child: Text(
+                        'Detalhes da Sala',
+                        style: TextStyle(
+                          color: nb.ink,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     if (hasPassword)
                       const NeoPill(
                         label: 'Privada',
@@ -168,12 +170,14 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                         size: 20,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        'Entrada: ${room.entryFee ?? 0} moedas',
-                        style: TextStyle(
-                          color: nb.ink,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
+                      Expanded(
+                        child: Text(
+                          'Entrada: ${room.entryFee ?? 0} moedas',
+                          style: TextStyle(
+                            color: nb.ink,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ],
